@@ -70,7 +70,7 @@
     return { ok: false, error: 'Practice mode: that needs the real dialler.' };
   }
 
-  /* practice copy of the shared calendar: Mon–Fri 13:00–20:30 UK, 30-min slots, two made-up bookings by other reps */
+  /* practice copy of the shared calendar: Mon–Fri 08:00–21:30 UK, 30-min slots, two made-up bookings by other reps */
   function demoTaken() {
     var out = D.bookings.filter(function (b) { return ['Cancelled', 'Rescheduled'].indexOf(b.result) === -1; }).map(function (b) { return { id: b.id, at: b.at, host: b.host || 'Fred & Taiwo', by: 'You', mine: true, clinic: b.clinic }; });
     if (!D.fake) { var t = Date.now(), d = new Date(t + 864e5), k = 0; D.fake = []; while (D.fake.length < 2 && k < 10) { var dd = new Date(d.getTime() + k * 864e5); if ([0, 6].indexOf(dd.getUTCDay()) === -1) D.fake.push({ id: 'F' + k, at: ukAt(dd.toISOString().slice(0, 10), D.fake.length ? 18 * 60 : 14 * 60), host: 'Fred & Taiwo', by: D.fake.length ? 'Anil' : 'Kyle' }); k++; } }
@@ -82,7 +82,7 @@
     for (var i = 0; i <= 14; i++) {
       var d0 = new Date(t0 + i * 864e5), key = d0.toISOString().slice(0, 10), dow = new Date(key + 'T12:00:00Z').getUTCDay(); if (dow === 0 || dow === 6) continue;
       var list = [];
-      for (var m = 13 * 60; m <= 20 * 60 + 30; m += 30) {
+      for (var m = 8 * 60; m <= 21 * 60 + 30; m += 30) {
         var at = ukAt(key, m); if (at < t0 + 30 * 60000) continue;
         var b = tk.filter(function (x) { return x.at === at; })[0];
         list.push({ at: at, uk: ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2), theirs: lead ? tzTime(lead.tz, new Date(at)) : '', hosts: [b ? { host: 'Fred & Taiwo', by: b.by, mine: !!b.mine, clinic: b.mine ? b.clinic : '' } : { host: 'Fred & Taiwo' }] });

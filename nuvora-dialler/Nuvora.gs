@@ -53,8 +53,8 @@ var SETTINGS = [
   ['Second call with', 'Fred & Taiwo', 'Who takes the booked call. One name = one shared calendar. Comma-separated (e.g. Fred, Taiwo) = a calendar each.'],
   ['Slot minutes', 30, 'Length of each bookable slot. A slot can only be booked once per calendar.'],
   ['Slot days', 'Mon,Tue,Wed,Thu,Fri', 'Days the second call can be booked.'],
-  ['First slot (UK)', '13:00', 'PLACEHOLDER: set to Fred/Taiwo\'s real hours.'],
-  ['Last slot (UK)', '20:30', 'PLACEHOLDER: last slot start time, UK.'],
+  ['First slot (UK)', '08:00', 'Harvey 29 Nov: 8am–10pm UK for now.'],
+  ['Last slot (UK)', '21:30', 'Last slot START time, UK (21:30 so the call ends by 22:00).'],
   ['Days ahead to book', 14, 'How far ahead reps can book.']
 ];
 var FRED_RESULTS = ['Booked', 'Held', 'No-show', 'Cancelled', 'Rescheduled', 'Closed'];
@@ -337,7 +337,7 @@ function slotCfg_(s) {
   var hosts = String(s['Second call with'] || 'Fred & Taiwo').split(',').map(function (x) { return x.trim(); }).filter(String);
   var hm = function (v) { if (v instanceof Date) return v.getHours() * 60 + v.getMinutes(); var m = String(v || '').match(/(\d{1,2})[:.](\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
   return { hosts: hosts.length ? hosts : ['Fred & Taiwo'], mins: Number(s['Slot minutes']) || 30, days: String(s['Slot days'] || 'Mon,Tue,Wed,Thu,Fri').split(',').map(function (x) { return x.trim().slice(0, 3); }),
-    first: hm(s['First slot (UK)'] || '13:00'), last: hm(s['Last slot (UK)'] || '20:30'), ahead: Number(s['Days ahead to book']) || 14 };
+    first: hm(s['First slot (UK)'] || '08:00'), last: hm(s['Last slot (UK)'] || '21:30'), ahead: Number(s['Days ahead to book']) || 14 };
 }
 function slotOk_(cfg, at) {
   if (at.getTime() < Date.now()) return false;

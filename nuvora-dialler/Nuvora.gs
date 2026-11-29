@@ -285,7 +285,14 @@ function outcome_(w, req) {
   if (!lead || (String(lead['Assigned to']).toLowerCase() !== w.email && !w.staff)) return { ok: false, error: 'Lead not found.' };
   var set = { Status: st };
   if (req.notes != null) set['Rep notes'] = String(req.notes).slice(0, 1000);
-  if (st === 'Call back') set['Call back at'] = String(req.when || '').slice(0, 60);
+  if (st === 'Call back') {
+    var cb = req.at ? new Date(Number(req.at)) : null;
+    if (cb && !isNaN(cb.getTime())) {
+      var mineCb = t.rows.filter(function (r) { return String(r['Lead ID']) !== String(lead['Lead ID']) && String(r['Assigned to']).toLowerCase() === w.email && r.Status === 'Call back' && r['Call back at'] instanceof Date && r['Call back at'].getTime() === cb.getTime(); })[0];
+      if (mineCb) return { ok: false, taken: true, error: 'You\'ve already got a call-back then (' + mineCb.Clinic + '). Pick another time.' };
+      set['Call back at'] = cb;
+    } else set['Call back at'] = String(req.when || '').slice(0, 60);
+  }
   if (st === 'Booked') {
     var at = req.at ? new Date(Number(req.at)) : null, cfg = slotCfg_(settings_()), host = String(req.host || cfg.hosts[0]);
     if (!at || isNaN(at.getTime())) return { ok: false, error: 'Pick a slot for the call.' };
@@ -350,6 +357,7 @@ function taken_(rows, cfg) {
 }
 /** Every slot for the next N days, per calendar, with who has taken it. Reps see who booked it, not which clinic (unless it's theirs). */
 function slots_(w, s, req) {
+  if (req.kind === 'cb') return cbSlots_(w, s, req);
   var cfg = slotCfg_(s), t = rows_(ss_().getSheetByName('Leads')), tk = taken_(t.rows, cfg), map = {};
   tk.forEach(function (b) { map[b.host + '|' + b.at] = b; });
   var lead = req.id ? t.rows.filter(function (r) { return String(r['Lead ID']) === String(req.id); })[0] : null, tz = lead ? tzOf_(lead) : '';
@@ -366,6 +374,30 @@ function slots_(w, s, req) {
     if (list.length) days.push({ date: key, label: Utilities.formatDate(d0, 'UTC', 'EEE d MMM'), slots: list });
   }
   return { ok: true, hosts: cfg.hosts, mins: cfg.mins, days: days };
+}
+/** Call-back calendar: every day, 30-min slots, 08:00–21:30 UK. Shows the rep's own call-backs + Fred/Taiwo calls (can't double up),
+ *  the other lads' call-backs (just so everyone sees the team's day), and greys out times the clinic is shut. */
+function cbSlots_(w, s, req) {
+  var cfg = slotCfg_(s), t = rows_(ss_().getSheetByName('Leads')), now = Date.now(), map = {}, names = {};
+  rows_(ss_().getSheetByName('Dialers')).rows.forEach(function (d) { if (d.Email) names[String(d.Email).toLowerCase()] = String(d.Name); });
+  t.rows.forEach(function (r) {
+    var mine = String(r['Assigned to']).toLowerCase() === w.email;
+    if (r.Status === 'Call back' && r['Call back at'] instanceof Date) (map[r['Call back at'].getTime()] = map[r['Call back at'].getTime()] || []).push({ kind: 'Call back', mine: mine, by: mine ? 'You' : (names[String(r['Assigned to']).toLowerCase()] || String(r['Assigned to']).split('@')[0]), clinic: mine ? r.Clinic : '' });
+    if (mine && r['Call with Fred (UK)'] instanceof Date && FREE_RESULTS.indexOf(String(r['Fred call result'])) === -1) (map[r['Call with Fred (UK)'].getTime()] = map[r['Call with Fred (UK)'].getTime()] || []).push({ kind: 'Second call', mine: true, by: 'You', clinic: r.Clinic });
+  });
+  var lead = req.id ? t.rows.filter(function (r) { return String(r['Lead ID']) === String(req.id); })[0] : null, tz = lead ? tzOf_(lead) : '';
+  var early = Number(s['Earliest hour (their time)']) || 8, late = Number(s['Latest hour (their time)']) || 20, cut = Number(s['UK cut-off hour']) || 22;
+  var days = [], start = new Date(Utilities.formatDate(new Date(), UK, "yyyy-MM-dd'T'00:00:00") + 'Z');
+  for (var i = 0; i <= cfg.ahead; i++) {
+    var d0 = new Date(start.getTime() + i * 864e5), key = Utilities.formatDate(d0, 'UTC', 'yyyy-MM-dd'), list = [];
+    for (var m = cfg.first; m <= cfg.last; m += 30) {
+      var at = ukToDate_(key, m); if (at.getTime() < now + 10 * 60000) continue;
+      var h = tz ? hourIn_(tz, at) : 12, open = h >= early && h < late && m < cut * 60;
+      list.push({ at: at.getTime(), uk: Utilities.formatDate(at, UK, 'HH:mm'), theirs: tz ? Utilities.formatDate(at, tz, 'h:mm a') : '', open: open, items: map[at.getTime()] || [] });
+    }
+    if (list.length) days.push({ date: key, label: Utilities.formatDate(d0, 'UTC', 'EEE d MMM'), slots: list });
+  }
+  return { ok: true, kind: 'cb', days: days };
 }
 /** yyyy-MM-dd + minutes after midnight, UK clock time -> Date (handles BST). */
 function ukToDate_(key, mins) {

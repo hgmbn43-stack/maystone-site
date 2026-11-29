@@ -25,7 +25,14 @@ var TX = 'https://api.telnyx.com/v2/';
 
 var LEAD_HEAD = ['Lead ID', 'Clinic', 'Owner', 'Phone', 'Email', 'Website', 'City', 'State', 'Timezone', 'Nuvora notes', 'Week',
   'Assigned to', 'Assigned at', 'Status', 'Tries', 'Tries today', 'Last called', 'Call back at', 'Booked for', 'Rep notes',
-  'Booked by', 'Booked on', 'Call with Fred (UK)', 'Fred call result'];
+  'Booked by', 'Booked on', 'Call with Fred (UK)', 'Fred call result',
+  // 29 Nov v3: shared calendar + the rep's brief for the second call + what happened on it
+  'Call with', 'Spoke to', 'Decision maker joining', 'Clinic size', 'Gets patients from', 'Current agency', 'Room for more',
+  'Quiet days', 'Treatments to grow', 'What interested them', 'Worries raised', 'Best contact', 'Temperature', 'Brief for the call',
+  'Second call notes', 'Next step'];
+var BRIEF = { spoke: 'Spoke to', dm: 'Decision maker joining', size: 'Clinic size', source: 'Gets patients from', agency: 'Current agency',
+  room: 'Room for more', quiet: 'Quiet days', grow: 'Treatments to grow', why: 'What interested them', worries: 'Worries raised',
+  contact: 'Best contact', temp: 'Temperature', brief: 'Brief for the call' };
 var CALL_HEAD = ['Call ID', 'Rep email', 'Rep', 'Lead ID', 'Clinic', 'To', 'From', 'Started', 'Answered', 'Ended', 'Seconds',
   'Billable mins', 'Est cost $', 'Telnyx call ID', 'Result', 'Practice'];
 var DIALER_HEAD = ['Name', 'Email', 'On trial', 'US number', 'Calendly link', 'Telnyx credential ID', 'Notes'];
@@ -42,9 +49,16 @@ var SETTINGS = [
   ['Partner share of costs', 0.5, '50/50 agreed 28 Nov 2026.'],
   ['Daily spend limit $', 10, 'Set on the Telnyx calling profile as a safety cap.'],
   ['Trades yes rate', 0.057, 'Previews booked per trade call dialled: 66 of 1,161 (our own data, 25 Nov 2026). Used to make the leaderboard fair across offers.'],
-  ['Min dials before weighting', 200, 'Until Nuvora has this many real dials, a Nuvora booking scores the same as a preview.']
+  ['Min dials before weighting', 200, 'Until Nuvora has this many real dials, a Nuvora booking scores the same as a preview.'],
+  ['Second call with', 'Fred & Taiwo', 'Who takes the booked call. One name = one shared calendar. Comma-separated (e.g. Fred, Taiwo) = a calendar each.'],
+  ['Slot minutes', 30, 'Length of each bookable slot. A slot can only be booked once per calendar.'],
+  ['Slot days', 'Mon,Tue,Wed,Thu,Fri', 'Days the second call can be booked.'],
+  ['First slot (UK)', '13:00', 'PLACEHOLDER: set to Fred/Taiwo\'s real hours.'],
+  ['Last slot (UK)', '20:30', 'PLACEHOLDER: last slot start time, UK.'],
+  ['Days ahead to book', 14, 'How far ahead reps can book.']
 ];
 var FRED_RESULTS = ['Booked', 'Held', 'No-show', 'Cancelled', 'Rescheduled', 'Closed'];
+var FREE_RESULTS = ['Cancelled', 'Rescheduled'];   // these give the slot back
 var STATUSES = ['New', 'No answer', 'Voicemail', 'Call back', 'Booked', 'Not interested', 'Wrong number', 'Do not call'];
 var CLOSED = ['Booked', 'Not interested', 'Wrong number', 'Do not call', 'Duplicate'];
 
@@ -174,6 +188,7 @@ function doPost(e) {
     if (a === 'nvEnd') return out_(withLock_(function () { return end_(w, s, req); }));
     if (a === 'nvOutcome') return out_(withLock_(function () { return outcome_(w, req); }));
     if (a === 'nvBookings') return out_(bookings_(w, false));
+    if (a === 'nvSlots') return out_(slots_(w, s, req));
     if (!w.staff) return out_({ ok: false, error: 'Staff only.' });
     if (a === 'nvAdmin') return out_(admin_(s));
     if (a === 'nvTestStart') return out_(testStart_(w, d, s, req));
@@ -272,11 +287,18 @@ function outcome_(w, req) {
   if (req.notes != null) set['Rep notes'] = String(req.notes).slice(0, 1000);
   if (st === 'Call back') set['Call back at'] = String(req.when || '').slice(0, 60);
   if (st === 'Booked') {
-    var at = req.at ? new Date(Number(req.at)) : null;
-    if (!at || isNaN(at.getTime())) return { ok: false, error: 'Add the day and time of the call with Fred.' };
+    var at = req.at ? new Date(Number(req.at)) : null, cfg = slotCfg_(settings_()), host = String(req.host || cfg.hosts[0]);
+    if (!at || isNaN(at.getTime())) return { ok: false, error: 'Pick a slot for the call.' };
+    if (cfg.hosts.indexOf(host) === -1) return { ok: false, error: 'Pick who the call is with.' };
+    if (!slotOk_(cfg, at)) return { ok: false, error: 'That time isn\'t a bookable slot.' };
+    var clash = taken_(t.rows, cfg).filter(function (b) { return b.host === host && b.at === at.getTime() && b.id !== String(lead['Lead ID']); })[0];
+    if (clash) return { ok: false, taken: true, error: 'Someone just booked that slot (' + clash.by + '). Pick another.' };
+    var b = req.brief || {};
+    if (!String(b.spoke || '').trim() || !String(b.room || '').trim() || !String(b.why || '').trim()) return { ok: false, error: 'Fill in who you spoke to, room for more and what interested them.' };
     set['Booked for'] = Utilities.formatDate(at, UK, 'EEE d MMM HH:mm') + ' UK';
-    set['Call with Fred (UK)'] = at; set['Booked by'] = w.name; set['Booked on'] = new Date();
-    if (!String(lead['Fred call result'] || '').trim()) set['Fred call result'] = 'Booked';
+    set['Call with Fred (UK)'] = at; set['Call with'] = host; set['Booked by'] = w.name; set['Booked on'] = new Date();
+    set['Fred call result'] = 'Booked';
+    Object.keys(BRIEF).forEach(function (k) { if (b[k] != null) set[BRIEF[k]] = String(b[k]).slice(0, 600); });
   }
   setCells_(sh, t.head, lead._row, set);
   if (req.callId) {
@@ -294,7 +316,8 @@ function bookings_(w, all) {
     .map(function (r) { var tz = tzOf_(r), at = r['Call with Fred (UK)'];
       return { id: String(r['Lead ID']), clinic: r.Clinic, owner: r.Owner, city: r.City, state: r.State, phone: all ? String(r.Phone) : '', by: r['Booked by'],
         on: r['Booked on'] instanceof Date ? r['Booked on'].getTime() : 0, at: at.getTime(), uk: Utilities.formatDate(at, UK, 'EEE d MMM, HH:mm'),
-        theirs: tz ? Utilities.formatDate(at, tz, 'EEE h:mm a') : '', result: r['Fred call result'] || 'Booked', notes: r['Rep notes'] }; })
+        theirs: tz ? Utilities.formatDate(at, tz, 'EEE h:mm a') : '', result: r['Fred call result'] || 'Booked', notes: r['Rep notes'],
+        host: r['Call with'] || '', brief: brief_(r), after: r['Second call notes'] || '', next: r['Next step'] || '' }; })
     .sort(function (a, b) { return (a.at < now) - (b.at < now) || (a.at >= now ? a.at - b.at : b.at - a.at); });
   return { ok: true, bookings: list, results: FRED_RESULTS };
 }
@@ -302,7 +325,54 @@ function mark_(req) {
   var r = String(req.result || ''); if (FRED_RESULTS.indexOf(r) === -1) return { ok: false, error: 'Pick a result.' };
   var sh = ss_().getSheetByName('Leads'), t = rows_(sh), lead = t.rows.filter(function (x) { return String(x['Lead ID']) === String(req.id); })[0];
   if (!lead) return { ok: false, error: 'Lead not found.' };
-  setCells_(sh, t.head, lead._row, { 'Fred call result': r }); return { ok: true };
+  var set = { 'Fred call result': r };
+  if (req.after != null) set['Second call notes'] = String(req.after).slice(0, 2000);
+  if (req.next != null) set['Next step'] = String(req.next).slice(0, 300);
+  setCells_(sh, t.head, lead._row, set); return { ok: true };
+}
+function brief_(r) { var o = {}; Object.keys(BRIEF).forEach(function (k) { if (r[BRIEF[k]] !== '' && r[BRIEF[k]] != null) o[k] = String(r[BRIEF[k]]); }); return o; }
+
+/* ---------------- shared calendar for the second call ---------------- */
+function slotCfg_(s) {
+  var hosts = String(s['Second call with'] || 'Fred & Taiwo').split(',').map(function (x) { return x.trim(); }).filter(String);
+  var hm = function (v) { if (v instanceof Date) return v.getHours() * 60 + v.getMinutes(); var m = String(v || '').match(/(\d{1,2})[:.](\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
+  return { hosts: hosts.length ? hosts : ['Fred & Taiwo'], mins: Number(s['Slot minutes']) || 30, days: String(s['Slot days'] || 'Mon,Tue,Wed,Thu,Fri').split(',').map(function (x) { return x.trim().slice(0, 3); }),
+    first: hm(s['First slot (UK)'] || '13:00'), last: hm(s['Last slot (UK)'] || '20:30'), ahead: Number(s['Days ahead to book']) || 14 };
+}
+function slotOk_(cfg, at) {
+  if (at.getTime() < Date.now()) return false;
+  var day = Utilities.formatDate(at, UK, 'EEE'), mins = Number(Utilities.formatDate(at, UK, 'H')) * 60 + Number(Utilities.formatDate(at, UK, 'm'));
+  return cfg.days.indexOf(day) !== -1 && mins >= cfg.first && mins <= cfg.last && (mins - cfg.first) % cfg.mins === 0 && at.getTime() < Date.now() + (cfg.ahead + 1) * 864e5;
+}
+function taken_(rows, cfg) {
+  return rows.filter(function (r) { return r['Call with Fred (UK)'] instanceof Date && FREE_RESULTS.indexOf(String(r['Fred call result'])) === -1; })
+    .map(function (r) { return { id: String(r['Lead ID']), at: r['Call with Fred (UK)'].getTime(), host: String(r['Call with'] || cfg.hosts[0]), by: String(r['Booked by'] || '').split(' ')[0], email: String(r['Assigned to']).toLowerCase(), clinic: r.Clinic }; });
+}
+/** Every slot for the next N days, per calendar, with who has taken it. Reps see who booked it, not which clinic (unless it's theirs). */
+function slots_(w, s, req) {
+  var cfg = slotCfg_(s), t = rows_(ss_().getSheetByName('Leads')), tk = taken_(t.rows, cfg), map = {};
+  tk.forEach(function (b) { map[b.host + '|' + b.at] = b; });
+  var lead = req.id ? t.rows.filter(function (r) { return String(r['Lead ID']) === String(req.id); })[0] : null, tz = lead ? tzOf_(lead) : '';
+  var days = [], now = Date.now(), start = new Date(Utilities.formatDate(new Date(), UK, "yyyy-MM-dd'T'00:00:00") + 'Z');
+  for (var i = 0; i <= cfg.ahead; i++) {
+    var d0 = new Date(start.getTime() + i * 864e5), key = Utilities.formatDate(d0, 'UTC', 'yyyy-MM-dd'), dow = Utilities.formatDate(d0, 'UTC', 'EEE');
+    if (cfg.days.indexOf(dow) === -1) continue;
+    var list = [];
+    for (var m = cfg.first; m <= cfg.last; m += cfg.mins) {
+      var at = ukToDate_(key, m); if (at.getTime() < now + 30 * 60000) continue;
+      list.push({ at: at.getTime(), uk: Utilities.formatDate(at, UK, 'HH:mm'), theirs: tz ? Utilities.formatDate(at, tz, 'h:mm a') : '',
+        hosts: cfg.hosts.map(function (h) { var b = map[h + '|' + at.getTime()]; return b ? { host: h, by: b.by, mine: b.email === w.email, clinic: (w.staff || b.email === w.email) ? b.clinic : '' } : { host: h }; }) });
+    }
+    if (list.length) days.push({ date: key, label: Utilities.formatDate(d0, 'UTC', 'EEE d MMM'), slots: list });
+  }
+  return { ok: true, hosts: cfg.hosts, mins: cfg.mins, days: days };
+}
+/** yyyy-MM-dd + minutes after midnight, UK clock time -> Date (handles BST). */
+function ukToDate_(key, mins) {
+  var guess = new Date(key + 'T00:00:00Z').getTime() + mins * 60000;
+  var shown = Number(Utilities.formatDate(new Date(guess), UK, 'H')) * 60 + Number(Utilities.formatDate(new Date(guess), UK, 'm'));
+  var off = ((shown - mins) % 1440 + 1440) % 1440; if (off > 720) off -= 1440;
+  return new Date(guess - off * 60000);
 }
 
 /* ---------------- one leaderboard across offers ----------------

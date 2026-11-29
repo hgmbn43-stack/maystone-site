@@ -24,7 +24,8 @@ var UK = 'Europe/London';
 var TX = 'https://api.telnyx.com/v2/';
 
 var LEAD_HEAD = ['Lead ID', 'Clinic', 'Owner', 'Phone', 'Email', 'Website', 'City', 'State', 'Timezone', 'Nuvora notes', 'Week',
-  'Assigned to', 'Assigned at', 'Status', 'Tries', 'Tries today', 'Last called', 'Call back at', 'Booked for', 'Rep notes'];
+  'Assigned to', 'Assigned at', 'Status', 'Tries', 'Tries today', 'Last called', 'Call back at', 'Booked for', 'Rep notes',
+  'Booked by', 'Booked on', 'Call with Fred (UK)', 'Fred call result'];
 var CALL_HEAD = ['Call ID', 'Rep email', 'Rep', 'Lead ID', 'Clinic', 'To', 'From', 'Started', 'Answered', 'Ended', 'Seconds',
   'Billable mins', 'Est cost $', 'Telnyx call ID', 'Result', 'Practice'];
 var DIALER_HEAD = ['Name', 'Email', 'On trial', 'US number', 'Calendly link', 'Telnyx credential ID', 'Notes'];
@@ -39,8 +40,11 @@ var SETTINGS = [
   ['Cost per minute $', 0.009, 'Telnyx US outbound ~$0.007 + browser $0.002 (checked 29 Nov 2026).'],
   ['Number cost per month $', 1, 'Per US number.'],
   ['Partner share of costs', 0.5, '50/50 agreed 28 Nov 2026.'],
-  ['Daily spend limit $', 10, 'Set on the Telnyx calling profile as a safety cap.']
+  ['Daily spend limit $', 10, 'Set on the Telnyx calling profile as a safety cap.'],
+  ['Trades yes rate', 0.057, 'Previews booked per trade call dialled: 66 of 1,161 (our own data, 25 Nov 2026). Used to make the leaderboard fair across offers.'],
+  ['Min dials before weighting', 200, 'Until Nuvora has this many real dials, a Nuvora booking scores the same as a preview.']
 ];
+var FRED_RESULTS = ['Booked', 'Held', 'No-show', 'Cancelled', 'Rescheduled', 'Closed'];
 var STATUSES = ['New', 'No answer', 'Voicemail', 'Call back', 'Booked', 'Not interested', 'Wrong number', 'Do not call'];
 var CLOSED = ['Booked', 'Not interested', 'Wrong number', 'Do not call', 'Duplicate'];
 
@@ -73,7 +77,7 @@ function setup() {
   if (!ss) { ss = SpreadsheetApp.create('Maystone – Nuvora dialler'); p.setProperty('SHEET_ID', ss.getId()); }
   tab_(ss, 'Leads', LEAD_HEAD);
   var d = tab_(ss, 'Dialers', DIALER_HEAD);
-  if (d.getLastRow() < 2) d.getRange(2, 1, 3, 3).setValues([['Dylan', '', true], ['Anil', '', true], ['Gabriel', '', true]]);
+  if (d.getLastRow() < 2) d.getRange(2, 1, 3, 3).setValues([['Anil', '', true], ['Gabriel', '', true], ['Kyle', '', true]]);   // 29 Nov: Dylan off Nuvora, Kyle on
   tab_(ss, 'Calls', CALL_HEAD);
   var s = tab_(ss, 'Settings', ['Setting', 'Value', 'What it does']);
   var have = s.getLastRow() > 1 ? s.getRange(2, 1, s.getLastRow() - 1, 1).getValues().map(function (r) { return r[0]; }) : [];
@@ -159,6 +163,7 @@ function doPost(e) {
     var w = who_(req.session); if (!w) return out_({ ok: false, auth: false, error: 'Please log in again.' });
     var a = String(req.action || '');
     if (a === 'nvMe') return out_(me_(w));
+    if (a === 'nvBoard') return out_(board_());
     var d = dialer_(w), s = settings_();
     var on = w.staff || (d && d['On trial'] === true);
     if (!on) return out_({ ok: false, error: 'You\'re not on the Nuvora trial.' });
@@ -168,12 +173,16 @@ function doPost(e) {
     if (a === 'nvToken') return out_(token_(w, d, s));
     if (a === 'nvEnd') return out_(withLock_(function () { return end_(w, s, req); }));
     if (a === 'nvOutcome') return out_(withLock_(function () { return outcome_(w, req); }));
+    if (a === 'nvBookings') return out_(bookings_(w, false));
     if (!w.staff) return out_({ ok: false, error: 'Staff only.' });
     if (a === 'nvAdmin') return out_(admin_(s));
     if (a === 'nvTestStart') return out_(testStart_(w, d, s, req));
     if (a === 'nvSetKey') return out_(setKey_(req.key));
     if (a === 'nvSetupTelnyx') return out_(withLock_(function () { return setupTelnyx_(s); }));
     if (a === 'nvSaveDialer') return out_(saveDialer_(req));
+    if (a === 'nvSetDialer') return out_(withLock_(function () { return setDialer_(req); }));
+    if (a === 'nvAllBookings') return out_(bookings_(w, true));
+    if (a === 'nvMark') return out_(withLock_(function () { return mark_(req); }));
     return out_({ ok: false, error: 'Unknown action.' });
   } catch (err) { console.error(err); return out_({ ok: false, error: 'Something went wrong: ' + err.message }); }
 }
@@ -262,7 +271,13 @@ function outcome_(w, req) {
   var set = { Status: st };
   if (req.notes != null) set['Rep notes'] = String(req.notes).slice(0, 1000);
   if (st === 'Call back') set['Call back at'] = String(req.when || '').slice(0, 60);
-  if (st === 'Booked') set['Booked for'] = String(req.when || '').slice(0, 60) || 'Booked ' + Utilities.formatDate(new Date(), UK, 'dd/MM HH:mm');
+  if (st === 'Booked') {
+    var at = req.at ? new Date(Number(req.at)) : null;
+    if (!at || isNaN(at.getTime())) return { ok: false, error: 'Add the day and time of the call with Fred.' };
+    set['Booked for'] = Utilities.formatDate(at, UK, 'EEE d MMM HH:mm') + ' UK';
+    set['Call with Fred (UK)'] = at; set['Booked by'] = w.name; set['Booked on'] = new Date();
+    if (!String(lead['Fred call result'] || '').trim()) set['Fred call result'] = 'Booked';
+  }
   setCells_(sh, t.head, lead._row, set);
   if (req.callId) {
     var cs = ss_().getSheetByName('Calls'), ct = rows_(cs), c = ct.rows.filter(function (r) { return r['Call ID'] === req.callId; })[0];
@@ -272,6 +287,55 @@ function outcome_(w, req) {
 }
 
 /* ---------------- admin: costs, dialers, Telnyx setup ---------------- */
+/* ---------------- bookings with Fred ---------------- */
+function bookings_(w, all) {
+  var t = rows_(ss_().getSheetByName('Leads')), now = Date.now();
+  var list = t.rows.filter(function (r) { return r['Call with Fred (UK)'] instanceof Date && (all || String(r['Assigned to']).toLowerCase() === w.email); })
+    .map(function (r) { var tz = tzOf_(r), at = r['Call with Fred (UK)'];
+      return { id: String(r['Lead ID']), clinic: r.Clinic, owner: r.Owner, city: r.City, state: r.State, phone: all ? String(r.Phone) : '', by: r['Booked by'],
+        on: r['Booked on'] instanceof Date ? r['Booked on'].getTime() : 0, at: at.getTime(), uk: Utilities.formatDate(at, UK, 'EEE d MMM, HH:mm'),
+        theirs: tz ? Utilities.formatDate(at, tz, 'EEE h:mm a') : '', result: r['Fred call result'] || 'Booked', notes: r['Rep notes'] }; })
+    .sort(function (a, b) { return (a.at < now) - (b.at < now) || (a.at >= now ? a.at - b.at : b.at - a.at); });
+  return { ok: true, bookings: list, results: FRED_RESULTS };
+}
+function mark_(req) {
+  var r = String(req.result || ''); if (FRED_RESULTS.indexOf(r) === -1) return { ok: false, error: 'Pick a result.' };
+  var sh = ss_().getSheetByName('Leads'), t = rows_(sh), lead = t.rows.filter(function (x) { return String(x['Lead ID']) === String(req.id); })[0];
+  if (!lead) return { ok: false, error: 'Lead not found.' };
+  setCells_(sh, t.head, lead._row, { 'Fred call result': r }); return { ok: true };
+}
+
+/* ---------------- one leaderboard across offers ----------------
+ * Points for a "yes" are scaled by how hard that yes is to get. Trades: previews booked per dial (Settings, from our own data).
+ * Nuvora: Fred calls booked per real dial, once there are enough dials. Until then a Nuvora booking = 1 point, same as a preview. */
+function board_() {
+  var c = CacheService.getScriptCache(), hit = c.get('board'); if (hit) return JSON.parse(hit);
+  var s = settings_(), calls = rows_(ss_().getSheetByName('Calls')).rows.filter(function (r) { return r.Practice !== true && String(r['Lead ID']) !== 'TEST'; });
+  var dials = calls.length, booked = calls.filter(function (r) { return r.Result === 'Booked'; }).length;
+  var rate = dials ? booked / dials : 0, trades = Number(s['Trades yes rate']) || 0, enough = dials >= (Number(s['Min dials before weighting']) || 200);
+  var weight = 1;
+  if (enough && rate > 0 && trades > 0) weight = Math.max(1, Math.min(5, Math.round((trades / rate) * 2) / 2));
+  var mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  var week = {};
+  rows_(ss_().getSheetByName('Leads')).rows.forEach(function (r) {
+    if (!(r['Booked on'] instanceof Date) || r['Booked on'] < mon || !r['Booked by']) return;
+    var k = String(r['Booked by']); week[k] = (week[k] || 0) + 1;
+  });
+  var out = { ok: true, weight: weight, enough: enough, dials: dials, rate: Math.round(rate * 1000) / 10, tradesRate: Math.round(trades * 1000) / 10, week: week };
+  c.put('board', JSON.stringify(out), 120); return out;
+}
+
+/** Admin "who's on Nuvora" switch: adds the rep to Dialers if new, or turns them on/off. */
+function setDialer_(req) {
+  var name = String(req.name || '').trim(), email = String(req.email || '').trim().toLowerCase(); if (!name || !email) return { ok: false, error: 'Missing rep.' };
+  var sh = ss_().getSheetByName('Dialers'), t = rows_(sh), d = t.rows.filter(function (r) { return String(r.Email).toLowerCase() === email; })[0]
+    || t.rows.filter(function (r) { return !String(r.Email).trim() && String(r.Name).split(' ')[0].toLowerCase() === name.split(' ')[0].toLowerCase(); })[0];
+  if (d) setCells_(sh, t.head, d._row, { Email: email, 'On trial': req.on === true });
+  else { var row = t.head.map(function (h) { return h === 'Name' ? name : h === 'Email' ? email : h === 'On trial' ? req.on === true : ''; }); sh.appendRow(row); }
+  CacheService.getScriptCache().remove('board');
+  return { ok: true, message: name + (req.on ? ' is on Nuvora.' : ' is off Nuvora.') + (req.on ? ' Press "Set up Telnyx" to give them a number and calling login.' : '') };
+}
+
 function admin_(s) {
   var calls = rows_(ss_().getSheetByName('Calls')).rows, dialers = rows_(ss_().getSheetByName('Dialers')).rows, months = {};
   calls.forEach(function (c) {

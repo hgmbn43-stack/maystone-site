@@ -11,13 +11,15 @@ const srv = http.createServer((q, s) => {
 const fails = []; const check = (ok, w) => { console.log((ok ? 'PASS ' : 'FAIL ') + w); if (!ok) fails.push(w); };
 async function run(b, admin, fn, time) {
   const ctx = await b.newContext(Object.assign({}, devices[admin ? 'Desktop Chrome' : 'iPhone 13'])); let errs = [];
-  await ctx.addInitScript(() => { try { localStorage.setItem('maystone.session', 'test-session-not-real'); localStorage.removeItem('maystone.nv'); } catch (e) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('maystone.session', 'test-session-not-real'); localStorage.removeItem('maystone.nv'); localStorage.removeItem('maystone.offer'); localStorage.removeItem('maystone.acx'); } catch (e) {} });
   await ctx.route('**/*', async r => {
     const u = r.request().url();
     if (u.startsWith('http://localhost:' + PORT)) return r.continue();
     if (!u.includes('script.google.com')) return r.abort();
     const q = JSON.parse(r.request().postData() || '{}'); let out = { ok: true };
-    if (q.action === 'me') out = { ok: true, admin, manager: false, hasPassword: true, user: { name: admin ? 'Harvey Matthews' : 'Dylan Test', email: 'test@example.com', role: admin ? 'Admin' : 'Rep' }, mine: { previews: 0, sales: 0, pending: 0, cleared: 0, paidOut: 0 }, training: [], events: [], dash: { week: [{ d: 'Mon', n: 0 }], feed: [], previewsToday: 0, callsToday: 0 }, leaderboard: [], rank: 1 };
+    if (q.action === 'me') out = { ok: true, admin, manager: false, hasPassword: true, user: { name: admin ? 'Harvey Matthews' : 'Dylan Test', email: 'test@example.com', role: admin ? 'Admin' : 'Rep' }, mine: { previews: 0, sales: 0, pending: 0, cleared: 0, paidOut: 0 }, training: [], events: [], dash: { week: [{ d: 'Mon', n: 0 }], feed: [], previewsToday: 0, callsToday: 0 }, leaderboard: [{ name: 'Kyle Test', role: 'Rep', previews: 3, sales: 0, rank: 1 }, { name: 'Dylan Test', role: 'Rep', previews: 1, sales: 0, rank: 2, me: true }], rank: 2 };
+    if (q.action === 'leads') out = { ok: true, leads: [] };
+    if (q.action === 'academy') out = { ok: true, passMark: 8, modules: [], videos: [] };
     if (q.action === 'adminOverview') out = { ok: false };
     if (q.action === 'adminPreviews') out = { ok: true, previews: [] };
     if (q.action === 'closerList') out = { ok: true, now: Date.now(), me: 'Harvey', counts: {}, labels: {}, rows: [] };
@@ -32,35 +34,64 @@ async function run(b, admin, fn, time) {
 }
 (async () => {
   const b = await chromium.launch();
+  const U = 'http://localhost:' + PORT + '/login-test/';
   // Tuesday 1 Dec 2026, 18:00 UK = 13:00 New York, 10:00 Los Angeles
   await run(b, false, async p => {
-    await p.goto('http://localhost:' + PORT + '/login-test/'); await p.waitForTimeout(2500);
-    const nav = p.locator('[data-go="nuvora"]').first();
-    check(await nav.count() > 0, 'trial rep sees the Nuvora menu item');
-    await nav.click(); await p.waitForTimeout(800);
-    check(/Calling for Nuvora Scaling/.test(await p.locator('.nv-ban').innerText()), 'screen says "Calling for Nuvora Scaling"');
-    check(await p.locator('.nv-card').count() >= 4, 'leads show (' + await p.locator('.nv-card').count() + ' callable now)');
-    await p.locator('.nv-card').first().click(); await p.waitForTimeout(300);
+    await p.goto(U); await p.waitForTimeout(2500);
+    check(await p.locator('[data-go="nuvora"]').count() === 0, 'no separate Nuvora menu item any more');
+    check(await p.locator('.nv-home [data-offer="nuvora"]').count() === 1, 'home page has the offer picker');
+    await p.locator('[data-go="leads"]').first().click(); await p.waitForTimeout(800);
+    check(await p.locator('[data-offer]').count() === 2, 'Leads has the Trades | Nuvora switch');
+    check(await p.locator('#ms-leads').count() === 1, 'trades call list shows by default');
+    await p.locator('[data-offer="nuvora"]').first().click(); await p.waitForTimeout(900);
+    check(/Nuvora Scaling/.test(await p.locator('.nv-hero').innerText()), 'Nuvora screen says who you\'re calling for');
+    const n = await p.locator('.nv-row').count();
+    check(n >= 4, 'callable clinics listed (' + n + ')');
+    await p.screenshot({ path: '/tmp/nv_list.png' });
+    await p.locator('.nv-row').first().click(); await p.waitForTimeout(300);
     await p.locator('[data-nv="dial"]').click(); await p.waitForTimeout(600);
     check(/Ringing/.test(await p.locator('[data-nvstate]').innerText()), 'practice call rings');
     await p.waitForTimeout(3200);
     check(/Connected/.test(await p.locator('[data-nvstate]').innerText()), 'practice call connects with a timer');
+    await p.screenshot({ path: '/tmp/nv_call.png' });
     await p.locator('[data-nv="hang"]').click(); await p.waitForTimeout(400);
-    await p.locator('[data-nvs="Booked"]').click(); await p.locator('[data-nvwhen]').fill('Tue 2pm'); await p.locator('[data-nv="save"]').click(); await p.waitForTimeout(600);
-    check(/Done \(1\)/.test(await p.locator('.nv-f').innerText()), 'outcome saved (lead moved to Done)');
-    await p.locator('.nv-card').first().click(); await p.waitForTimeout(300); await p.screenshot({ path: '/tmp/nv_rep.png', fullPage: false });
+    await p.locator('[data-nvs="Booked"]').click();
+    await p.locator('[data-nv="save"]').click(); await p.waitForTimeout(300);
+    check(/day and time/.test(await p.locator('.nv-msg').innerText()), 'Booked needs the Fred call time');
+    await p.locator('[data-nvwhen]').fill('2026-12-03T19:30'); await p.waitForTimeout(100);
+    check(/their time/.test(await p.locator('[data-nvtheirs]').innerText()), 'shows the clinic\'s own time for the booking');
+    await p.locator('[data-nv="save"]').click(); await p.waitForTimeout(800);
+    await p.locator('[data-nvt="booked"]').click(); await p.waitForTimeout(500);
+    const bk = await p.locator('.nv-bk').first().innerText();
+    check(/19:30/.test(bk), 'rep sees the booking with Fred at 19:30 UK');
+    await p.locator('[data-go="board"]').first().click(); await p.waitForTimeout(600);
+    check(/points/.test(await p.locator('#ms-main').innerText()), 'leaderboard ranks on points across offers');
+    await p.locator('[data-go="tasks"]').first().click(); await p.waitForTimeout(1200);
+    const ac = await p.locator('#ms-main').innerText();
+    check(/Nuvora training/.test(ac) && /Sales skills/.test(ac), 'Academy shows Nuvora role track + Sales skills');
+    await p.locator('[data-mod="X-SK1"]').click(); await p.waitForTimeout(800);
+    check(/myth/.test(await p.locator('.ac-lesson').innerText()), 'tone module flags the 93% myth');
+    await p.locator('[data-start="X-SK1"]').click(); await p.waitForTimeout(500);
+    for (const a of [1, 1, 1, 1, 1, 2]) { await p.locator('[data-opt="' + a + '"]').click(); await p.waitForTimeout(350); }
+    await p.locator('[data-submit]').click(); await p.waitForTimeout(800);
+    check(/Perfect score|Passed/.test(await p.locator('.ac-res').innerText()), 'skills test marks and passes');
   }, '2026-12-01T18:00:00Z');
   await run(b, false, async p => {
-    await p.goto('http://localhost:' + PORT + '/login-test/'); await p.waitForTimeout(2500);
-    await p.locator('[data-go="nuvora"]').first().click(); await p.waitForTimeout(800);
-    check(/Calls closed/.test(await p.locator('.nv-ban').innerText()), 'after 22:00 UK the dialler says calls are closed');
-    check(await p.locator('.nv-card').count() === 0, 'and no lead is callable');
+    await p.goto(U); await p.waitForTimeout(2500);
+    await p.locator('[data-go="leads"]').first().click(); await p.waitForTimeout(500);
+    await p.locator('[data-offer="nuvora"]').first().click(); await p.waitForTimeout(900);
+    check(/Calls closed/.test(await p.locator('.nv-hero').innerText()), 'after 22:00 UK the dialler says calls are closed');
+    check(await p.locator('[data-nvt="now"] em').innerText() === '0', 'and no lead is callable');
   }, '2026-12-01T22:30:00Z');
   await run(b, true, async p => {
-    await p.goto('http://localhost:' + PORT + '/login-test/'); await p.waitForTimeout(2500);
+    await p.goto(U); await p.waitForTimeout(2500);
+    await p.evaluate(() => { window.MSBridge.admin = () => ({ users: [{ name: 'Anil Test', email: 'a@x', role: 'Rep', status: 'Active' }, { name: 'Gabriel Test', email: 'g@x', role: 'Rep', status: 'Active' }, { name: 'Kyle Test', email: 'k@x', role: 'Rep', status: 'Active' }, { name: 'Dylan Test', email: 'd@x', role: 'Rep', status: 'Active' }] }); });
     await p.locator('[data-tab="nuvora"]').click(); await p.waitForTimeout(1500);
-    check(/Nuvora dialler/.test(await p.locator('#a-nuvora').innerText()), 'admin Nuvora tab shows setup, dialers and costs');
-    check(await p.locator('#a-nuvora .nv-tbl tr').count() >= 4, 'three trial dialers listed');
+    const t = await p.locator('#a-nuvora').innerText();
+    check(/Who's on Nuvora/.test(t) && /Calls booked with Fred/.test(t), 'admin pane has team switches and bookings');
+    check(await p.locator('#a-nuvora .nv-sw.on').count() === 3, 'Anil, Gabriel, Kyle on; Dylan off');
+    await p.locator('#a-nuvora [data-swn="Dylan Test"]').click(); await p.waitForTimeout(300);
+    check(await p.locator('#a-nuvora .nv-sw.on').count() === 4, 'one tap puts someone on Nuvora');
     await p.screenshot({ path: '/tmp/nv_admin.png', fullPage: true });
   }, '2026-12-01T18:00:00Z');
   await b.close(); srv.close();

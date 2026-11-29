@@ -34,7 +34,7 @@ async function run(b, admin, fn, time) {
 }
 (async () => {
   const b = await chromium.launch();
-  const U = 'http://localhost:' + PORT + '/login-test/';
+  const U = 'http://localhost:' + PORT + '/login-test/?demo';
   // Tuesday 1 Dec 2026, 18:00 UK = 13:00 New York, 10:00 Los Angeles
   await run(b, false, async p => {
     await p.goto(U); await p.waitForTimeout(2500);

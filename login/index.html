@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en-GB">
 <head>
+<meta name="robots" content="noindex">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex">
 <title>Team login – Maystone Sales Group</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#142D4C">
@@ -639,10 +639,12 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       <button role="tab" aria-selected="false" data-tab="academy">Academy</button>
       <button role="tab" aria-selected="false" data-tab="events">Group calls</button>
       <button role="tab" aria-selected="false" data-tab="previews">Previews</button>
+      <button role="tab" aria-selected="false" data-tab="nuvora">Nuvora</button>
       <button role="tab" aria-selected="false" data-tab="myview">What reps see</button>
     </div>
 
     <div data-pane="closer" hidden><div id="a-closer"></div></div>
+    <div data-pane="nuvora" hidden><div id="a-nuvora"></div></div>
 
     <div data-pane="overview">
       <div class="tiles" id="a-tiles"></div>
@@ -773,7 +775,9 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 </main>
 <footer class="wrap">© 2026 Maystone Sales Group · <a href="../#privacy">Privacy</a></footer>
 
-<script src="academy.js"></script>
+<script src="academy-extra.js"></script><script src="academy.js"></script>
+<script>window.NV_API = 'https://script.google.com/macros/s/AKfycbxH9utj2bLpS5FyX1Ji8nh_JA1py97--XyiJyHhnM7W7RpikakkfJui-9y-tIt7Hz69Sg/exec';</script>
+<script src="nuvora.js"></script>
 <script>
 (function () {
   var API = 'https://script.google.com/macros/s/AKfycbyTMyA_Ut2nhNpUGAPh0Yt-DcIBOSwLOyFFeKCAOWDEAsJX8HpJdHxuADivs71IWXY/exec';
@@ -811,7 +815,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       .then(function (res) { if (res && res.auth === false) { logout(true); } return res; })
       .catch(function () { return { ok: false, error: 'Couldn\'t reach the login system. Check your connection and try again.' }; });
   }
-  window.MSBridge = { api: api };
+  window.MSBridge = { api: api, session: function () { return state.session; }, admin: function () { return state.admin; }, toast: msToast, confetti: msConfetti };
 
   /* ---------- speed: show the last answer straight away, then refresh quietly (25 Nov) ---------- */
   var FAST = {}, FAST_KEEP = ['me', 'adminOverview', 'adminPreviews', 'closerList'], FAST_READS = ['me', 'leads', 'callbacks', 'adminOverview', 'adminPreviews', 'closerList', 'closerLead', 'module', 'slide', 'academy', 'academyModule'];
@@ -931,6 +935,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     return '<div class="dx-rw' + (light ? ' light' : '') + '" style="width:' + size + 'px;height:' + size + 'px"><svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true"><defs><linearGradient id="dxg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB18F"/><stop offset="1" stop-color="#E0531F"/></linearGradient></defs><circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="' + (light ? '#EEF2F6' : 'rgba(255,255,255,.12)') + '" stroke-width="10"/><circle class="dx-arc" cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="url(#dxg)" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + c + '" style="--c:' + c + ';--o:' + (c * (1 - pct)) + '" stroke-dashoffset="' + (c * (1 - pct)) + '" transform="rotate(-90 ' + h + ' ' + h + ')"/></svg><div class="dx-rl">' + html + '</div></div>';
   }
   function renderRep(m, el, preview) {
+    if (window.MSNuvora) MSNuvora.init(m, function () { if (el.isConnected) renderRep(m, el, preview); });
     if (!preview) { state.repM = m;
       try { var sk = 'maystone.sold.' + m.user.email, was = localStorage.getItem(sk); if (was !== null && m.mine.sales > Number(was)) msConfetti(), msToast('<b>You just earned £100</b><span>A preview you booked has turned into a sale. Nice one!</span>', true); localStorage.setItem(sk, m.mine.sales); } catch (e) {} }
     var first = String(m.user.name || '').split(' ')[0] || 'there';
@@ -958,9 +963,12 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       return '<div class="ms-group"><div class="ms-ghd"><h3>' + esc(g) + (g === 'Start here' ? '' : ' training') + '</h3>' + (locked ? '<span class="ms-lockpill">' + ICON.lock + 'Reach ' + esc(g) + ' to unlock</span>' : '<span class="ms-count">' + items.filter(function (t) { return t.done; }).length + ' / ' + items.length + ' complete</span>') + '</div>' + items.map(function (t) { return taskCard(t, n++); }).join('') + '</div>';
     }).join('') || '<div class="ms-empty">No modules yet. Harvey will add your training soon.</div>';
 
-    var podium = m.leaderboard.slice(0, 3), rest = m.leaderboard.slice(3);
-    var boardHTML = m.leaderboard.length ? '<div class="ms-podium">' + [1, 0, 2].map(function (i) { var b = podium[i]; if (!b) return '<div></div>'; return '<div class="ms-pod p' + (i + 1) + (b.me ? ' me' : '') + '"><div class="ms-pav">' + esc((b.name || '?').charAt(0)) + '</div><b>' + esc(b.name) + '</b><small>' + esc(b.role) + '</small><div class="ms-pstep"><span class="ms-medal">' + ['🥇', '🥈', '🥉'][i] + '</span><em>' + b.previews + ' previews</em></div></div>'; }).join('') + '</div>' +
-      (rest.length ? '<div class="ms-list">' + rest.map(function (b) { return '<div class="ms-lrow' + (b.me ? ' me' : '') + '"><span class="ms-lr">' + b.rank + '</span><span class="ms-ln"><b>' + esc(b.name) + (b.me ? ' (you)' : '') + '</b><small>' + esc(b.role) + '</small></span><span class="ms-lv"><b>' + b.previews + '</b><small>previews</small></span><span class="ms-lv"><b>' + b.sales + '</b><small>sold</small></span></div>'; }).join('') + '</div>' : '')
+    var NVB = window.MSNuvora && MSNuvora.board(m.leaderboard), BL = NVB ? NVB.list : m.leaderboard;
+    var pts = function (b) { return NVB ? b.points + (b.points === 1 ? ' point' : ' points') : b.previews + ' previews'; };
+    var NVON = window.MSNuvora && MSNuvora.on();
+    var podium = BL.slice(0, 3), rest = BL.slice(3);
+    var boardHTML = BL.length ? '<div class="ms-podium">' + [1, 0, 2].map(function (i) { var b = podium[i]; if (!b) return '<div></div>'; return '<div class="ms-pod p' + (i + 1) + (b.me ? ' me' : '') + '"><div class="ms-pav">' + esc((b.name || '?').charAt(0)) + '</div><b>' + esc(b.name) + '</b><small>' + esc(b.role) + '</small><div class="ms-pstep"><span class="ms-medal">' + ['🥇', '🥈', '🥉'][i] + '</span><em>' + pts(b) + '</em></div>' + (NVB && b.nuvora ? '<small class="nvb-sub">' + b.previews + ' previews · ' + b.nuvora + ' Nuvora</small>' : '') + '</div>'; }).join('') + '</div>' +
+      (rest.length ? '<div class="ms-list">' + rest.map(function (b) { return '<div class="ms-lrow' + (b.me ? ' me' : '') + '"><span class="ms-lr">' + b.rank + '</span><span class="ms-ln"><b>' + esc(b.name) + (b.me ? ' (you)' : '') + '</b><small>' + esc(b.role) + '</small></span>' + (NVB ? '<span class="ms-lv"><b>' + b.points + '</b><small>points</small></span>' : '') + '<span class="ms-lv"><b>' + b.previews + '</b><small>previews</small></span>' + (NVB && b.nuvora ? '<span class="ms-lv"><b>' + b.nuvora + '</b><small>Nuvora</small></span>' : '') + '<span class="ms-lv"><b>' + b.sales + '</b><small>sold</small></span></div>'; }).join('') + '</div>' : '')
       : '<div class="ms-empty">The board fills up as reps book previews and make sales. Your first sale puts you on it.</div>';
 
     var ladderHTML = '<div class="ms-ladder">' + LADDER.map(function (r, i) { return '<div class="ms-rung' + (i < lvlIdx ? ' past' : i === lvlIdx ? ' now' : '') + '"><span>Level ' + (i + 1) + '</span><b>' + r + '</b>' + (i === lvlIdx ? '<em>You are here</em>' : '') + '</div>'; }).join('') + '</div>';
@@ -1024,12 +1032,12 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
           '<div class="ms-panel"><h3>Your account</h3><div class="st-acc">' + [['Name', m.user.name], ['Email', m.user.email], ['Level', m.user.role], ['Selling for', m.user.partner || 'Maystone'], ['Member since', m.joined || '–']].map(function (r) { return '<div><small>' + r[0] + '</small><b>' + esc(r[1] || '–') + '</b></div>'; }).join('') + '</div><p class="ms-p">Need something changed? Email <a href="mailto:harvey@maystone.uk">harvey@maystone.uk</a>.</p><button class="ms-btn ghost" data-logout>Log out</button></div>' +
           '</div>';
       })(),
-      leads:
-        '<div class="ms-phead"><div><p class="ms-kick dark">Leads</p><h2>Your call list.</h2><p class="ms-lead">Every lead on your list. Tap one to call it, log what happened and add notes. Changes save straight to your call list.</p></div><div class="ms-lstats" id="ms-lstats"></div></div><div id="ms-leads"><div class="ms-load"><i></i><i></i><i></i><span>Loading your leads…</span></div></div>',
+      leads: (NVON ? MSNuvora.offerBar() : '') + (NVON && MSNuvora.offer() === 'nuvora' ? '<div id="nv-root"></div>' :
+        '<div class="ms-phead"><div><p class="ms-kick dark">Leads</p><h2>Your call list.</h2><p class="ms-lead">Every lead on your list. Tap one to call it, log what happened and add notes. Changes save straight to your call list.</p></div><div class="ms-lstats" id="ms-lstats"></div></div><div id="ms-leads"><div class="ms-load"><i></i><i></i><i></i><span>Loading your leads…</span></div></div>'),
       calls:
         '<div class="ms-phead"><div><p class="ms-kick dark">Calendar</p><h2>Group calls and your call-backs.</h2><p class="ms-lead">Team group calls and trainings show here for everyone. When a lead says "call me back", book it straight away. Only you can see your call-backs.</p></div><button class="ms-btn acc" data-cbnew>+ Book a call-back</button></div><div id="ms-cal"><div class="ms-load"><i></i><i></i><i></i><span>Loading your calendar…</span></div></div>',
       board:
-        '<div class="ms-phead"><div><p class="ms-kick dark">Leaderboard</p><h2>Who is leading right now.</h2><p class="ms-lead">Ranked on previews booked this week. It resets every Monday, so anyone can be top by Friday. Harvey and Fin are on it too. The week\'s top booker gets a shout-out in the group.</p></div></div>' + boardHTML,
+        '<div class="ms-phead"><div><p class="ms-kick dark">Leaderboard</p><h2>Who is leading right now.</h2><p class="ms-lead">' + (NVB ? 'Ranked on points this week. ' + esc(MSNuvora.boardNote()) + ' ' : 'Ranked on previews booked this week. ') + 'It resets every Monday, so anyone can be top by Friday. Harvey and Fin are on it too. The week\'s top booker gets a shout-out in the group.</p></div></div>' + boardHTML,
       pay:
         '<div class="ms-phead"><div><p class="ms-kick dark">Earnings</p><h2>Your money, explained.</h2><p class="ms-lead">Every sale earns your commission. Here is where each one is.</p></div></div>' +
         '<div class="ms-stats three"><div class="ms-stat"><small>Pending</small><b>' + money(m.mine.pending) + '</b><span>Sale made. Waiting out the customer\'s 14-day refund window.</span></div><div class="ms-stat"><small>Cleared</small><b>' + money(m.mine.cleared) + '</b><span>Past the 14 days. Ready to be paid to you.</span></div><div class="ms-stat good"><small>Paid out</small><b>' + money(m.mine.paidOut) + '</b><span>Sent to your bank account.</span></div></div>' +
@@ -1042,6 +1050,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     var nav = NAV.map(function (x) { return '<button class="ms-nav' + (repTab === x[0] ? ' on' : '') + '" data-go="' + x[0] + '"' + (repTab === x[0] ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + x[2] + '</svg><span data-s="' + (x[3] || x[1]) + '"><b>' + x[1] + '</b></span>' + (x[0] === 'tasks' && next.length ? '<em>' + next.length + '</em>' : '') + '</button>'; }).join('');
     el.innerHTML = '<div class="ms-app' + (preview ? ' preview' : '') + '"><aside class="ms-side"><div class="ms-sidehd"><span class="ms-av">' + esc(first.charAt(0)) + '</span><div><b>' + esc(m.user.name || first) + '</b><small>' + esc(m.user.role) + '</small></div></div><nav class="ms-navs">' + nav + '</nav><button class="ms-nav ms-setl' + (repTab === 'settings' ? ' on' : '') + '" data-go="settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span><b>Settings</b></span></button><div class="ms-sidefoot">Maystone Sales Group<br>Members only</div></aside><div class="ms-main" id="ms-main">' + views[repTab === 'tasks' && viewing ? 'viewer' : repTab] + '</div></div>';
     el.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { if (b.dataset.complete) complete(b.dataset.complete); repView = null; repTab = b.dataset.go; renderRep(m, el, preview); try { el.querySelector('.ms-main').scrollIntoView({ block: 'start' }); window.scrollTo(0, 0); } catch (e) {} }); });
+    if (repTab === 'home' && NVON) el.querySelector('#ms-main').insertAdjacentHTML('afterbegin', '<div class="nv-home"><p class="ms-kick dark" style="margin:0 0 8px">What are you calling today?</p>' + MSNuvora.offerBar() + '</div>');
     if (repTab === 'tasks' && viewing) loadLesson(m, viewing, el, preview);
     if (window.MSAcademy) {
       MSAcademy.setOpts({ m: m, openDoc: function (t) { repTab = 'tasks'; repView = t; renderRep(m, el, preview); window.scrollTo(0, 0); }, openAcademy: function () { repTab = 'tasks'; repView = null; renderRep(m, el, preview); window.scrollTo(0, 0); } });
@@ -1049,7 +1058,8 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       if (repTab === 'home' && el.querySelector('#acad-home')) MSAcademy.mountHome(el.querySelector('#acad-home'));
     }
     if (repTab === 'calls') loadCalendar(el, preview, m);
-    if (repTab === 'leads') loadLeads(el, m);
+    if (repTab === 'leads') { if (el.querySelector('#nv-root')) MSNuvora.mount(el.querySelector('#nv-root'), m); else loadLeads(el, m); }
+    el.querySelectorAll('[data-offer]').forEach(function (b) { b.addEventListener('click', function () { MSNuvora.offer(b.dataset.offer); repTab = 'leads'; renderRep(m, el, preview); }); });
     if (repTab === 'settings') {
       el.querySelectorAll('[data-theme-set]').forEach(function (b) { b.onclick = function () { window.msTheme(b.dataset.themeSet); renderRep(m, el, preview); }; });
       var gf = el.querySelector('[data-goalform]'); if (gf) gf.onsubmit = function (e) { e.preventDefault(); var g = parseInt(gf.g.value, 10); if (!(g > 0 && g < 1000)) return; try { localStorage.setItem('maystone.pgoal', g); } catch (x) {} var ok = gf.nextElementSibling; ok.hidden = false; setTimeout(function () { ok.hidden = true; }, 2500); };
@@ -1665,6 +1675,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     if (b.dataset.tab === 'closer') loadCloser(!!CZ.data);
     if (b.dataset.tab === 'myview' && state.me) repHTML(state.me, $('a-myview'));
     if (b.dataset.tab === 'academy' && window.MSAcademy) MSAcademy.mountAdmin($('a-academy'));
+    if (b.dataset.tab === 'nuvora' && window.MSNuvora && state.me) MSNuvora.mountAdmin($('a-nuvora'), state.me);
   });
 
   function resetUserForm() {

@@ -586,7 +586,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 <link rel="stylesheet" href="../login/academy.css">
 </head>
 <body>
-<div style="background:#5B3FA8;color:#fff;text-align:center;padding:6px 10px;font:600 13px system-ui,sans-serif;position:relative;z-index:99">TEST COPY of the portal (Nuvora dialler). Real logins, real UK data: try the Nuvora switch in Leads, the Board and the Academy. Trades leads here are real, so don't log test calls on them.</div>
+<div style="background:#5B3FA8;color:#fff;text-align:center;padding:6px 10px;font:600 13px system-ui,sans-serif;position:relative;z-index:99">TEST COPY of the portal (Nuvora dialler, connected to the real dialler; add ?demo for practice data). Real logins, real UK data: try the Nuvora switch in Leads, the Board and the Academy. Trades leads here are real, so don't log test calls on them.</div>
 <script>(function(){var t='dark';try{t=localStorage.getItem('maystone.theme')||'dark'}catch(e){}if(t==='auto')t=window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)})();</script>
 <header class="top"><div class="wrap">
   <a class="brand" href="../" aria-label="Maystone Sales Group website">
@@ -778,7 +778,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 <footer class="wrap">© 2026 Maystone Sales Group · <a href="../#privacy">Privacy</a></footer>
 
 <script src="academy-extra.js"></script><script src="academy.js"></script>
-<script>window.NV_API = ''; window.NV_ALLOW_DEMO = true;</script>
+<script>window.NV_API = 'https://script.google.com/macros/s/AKfycbxH9utj2bLpS5FyX1Ji8nh_JA1py97--XyiJyHhnM7W7RpikakkfJui-9y-tIt7Hz69Sg/exec'; window.NV_ALLOW_DEMO = /[?&]demo\b/.test(location.search);</script>
 <script src="nuvora.js"></script>
 <script>
 (function () {

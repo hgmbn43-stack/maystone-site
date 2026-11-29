@@ -3,7 +3,22 @@
 (function () {
   'use strict';
   var B = function () { return window.MSBridge || {}; };
-  var api = function (a, d) { return B().api ? B().api(a, d) : Promise.resolve({ ok: false, error: 'Not ready.' }); };
+  var X = function () { return window.MSAcademyExtra; };
+  var api = function (a, d) {
+    var x = X(), loc = x && d && (x.isLocal(d.id) || (d.token && /^T\d/.test(d.token))) && x.handle(a, d);
+    if (loc) return Promise.resolve(loc);
+    var p = B().api ? B().api(a, d) : Promise.resolve({ ok: false, error: 'Not ready.' });
+    return a === 'academy' ? p.then(withExtra) : p;
+  };
+  /* Role tracks (only for reps on that offer) + Sales skills (everyone), added on top of the server's course. */
+  function withExtra(r) {
+    if (!r || !r.ok || !X()) return r;
+    var tracks = ['skills'].concat(window.MSNuvora && MSNuvora.on() ? ['nuvora'] : []);
+    r.modules = r.modules.filter(function (m) { return !/^X-/.test(m.id); }).concat(X().overview(tracks));
+    return r;
+  }
+  var TRK = { lead: ['L', 'Leaders · module '], nuvora: ['N', 'Nuvora · module '], skills: ['S', 'Sales skills · module '] };
+  var isX = function (id) { return /^X-/.test(String(id || '')); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var DEMOS = {
     DEMO1: { img: 'academy/img/demo1.jpg', name: 'Harbour Heating & Plumbing', trade: 'Plumber', url: 'https://hgmbn43-stack.github.io/maystone-previews/demo/DEMO1-harbour-heating-plumbing/' },
@@ -49,9 +64,9 @@
   function pathHTML(list, nx) {
     return '<div class="ac-path">' + list.map(function (m, i) {
       var lead = m.track === 'lead', stt = m.passed ? 'passed' : m.locked ? 'locked' : (nx && nx.id === m.id) ? 'now' : 'open';
-      var badge = m.passed ? '<span class="ac-badge ok">✓ Passed · best ' + m.best + '/10</span>' : m.locked ? '<span class="ac-badge">🔒 Pass module ' + i + ' to unlock</span>' : m.attempts ? '<span class="ac-badge warn">Best ' + m.best + '/10 · ' + m.attempts + ' attempt' + (m.attempts === 1 ? '' : 's') + '</span>' : '<span class="ac-badge new">' + m.mins + ' min</span>';
+      var badge = m.passed ? '<span class="ac-badge ok">✓ Passed · best ' + m.best + '/' + (m.total || 10) + '</span>' : m.locked ? '<span class="ac-badge">🔒 Pass module ' + i + ' to unlock</span>' : m.attempts ? '<span class="ac-badge warn">Best ' + m.best + '/' + (m.total || 10) + ' · ' + m.attempts + ' attempt' + (m.attempts === 1 ? '' : 's') + '</span>' : '<span class="ac-badge new">' + m.mins + ' min</span>';
       var steps = '<span class="ac-st' + (m.anim ? ' on' : '') + '">▶ Watch</span><span class="ac-st' + (m.lesson ? ' on' : '') + '">✎ Learn</span><span class="ac-st' + (m.passed ? ' on' : '') + '">★ Test</span>';
-      return '<button class="ac-node ' + stt + (lead ? ' lead' : '') + '" ' + (m.locked ? 'disabled' : 'data-mod="' + m.id + '"') + '><span class="ac-num">' + (m.passed ? '✓' : (lead ? 'L' : '') + m.n) + '</span><span class="ac-nb"><small>' + (lead ? 'Leaders · module ' : 'Module ') + m.n + '</small><b>' + esc(m.title) + '</b><em>' + esc(m.tagline) + '</em><span class="ac-steps">' + steps + '</span></span><span class="ac-nr">' + badge + '</span></button>';
+      return '<button class="ac-node ' + stt + (lead ? ' lead' : '') + '" ' + (m.locked ? 'disabled' : 'data-mod="' + m.id + '"') + '><span class="ac-num">' + (m.passed ? '✓' : (TRK[m.track] ? TRK[m.track][0] : '') + m.n) + '</span><span class="ac-nb"><small>' + (TRK[m.track] ? TRK[m.track][1] : 'Module ') + m.n + '</small><b>' + esc(m.title) + '</b><em>' + esc(m.tagline) + '</em><span class="ac-steps">' + steps + '</span></span><span class="ac-nr">' + badge + '</span></button>';
     }).join('') + '</div>';
   }
   function courseHTML() {
@@ -65,6 +80,8 @@
       '<div class="ac-fact"><span class="ac-fact-i">⚡</span><p><b>Did you know?</b> ' + esc(fact[0]) + ' <small>' + esc(fact[1]) + '</small></p></div>' +
       pathHTML(repM, nx) +
       (leadM.length ? '<div class="ac-lhead"><span>Leaders only</span><h3>The leaders track</h3><p>For Harvey and Fin: teaching new reps, coaching, motivation and keeping reps from quitting. Reps can\'t see this.</p></div>' + pathHTML(leadM, nextMod('lead')) : '') +
+      (trackMods('nuvora').length ? '<div class="ac-lhead"><span>Your role: Nuvora Scaling</span><h3>Nuvora training</h3><p>Only reps on the Nuvora offer see this. Pass both before your first evening session.</p></div>' + pathHTML(trackMods('nuvora'), nextMod('nuvora')) : '') +
+      (trackMods('skills').length ? '<div class="ac-lhead"><span>Everyone</span><h3>Sales skills</h3><p>How to sell, not what we sell: tone, questions, objections and getting the yes. Works on any offer.</p></div>' + pathHTML(trackMods('skills'), nextMod('skills')) : '') +
       '<div class="ac-two"><button class="ac-tile" data-go2="videos"><span class="ac-ti">▶</span><b>Learn from the best</b><p>Hand-picked videos from top cold-calling trainers.</p><em>' + vw + ' of ' + o.videos.length + ' watched</em></button>' +
       '<button class="ac-tile" data-go2="library"><span class="ac-ti">📄</span><b>Reference library</b><p>The full call script and decks, word for word.</p><em>Open any time</em></button></div>';
   }
@@ -76,12 +93,12 @@
     var paint = function (r) {
       if (!r.ok) { S.root.innerHTML = '<div class="ms-panel"><p class="ms-p">' + esc(r.error) + '</p><button class="ms-btn ghost" data-go2="course">← Back</button></div>'; bind(); return; }
       S.cache[id] = r; var m = r.module;
-      S.root.innerHTML = '<div class="ac-mhead ms-phead"><div><button class="ms-link back" data-go2="course">← All modules</button><p class="ms-kick dark">' + (meta.track === 'lead' ? 'Leaders · module ' : 'Module ') + meta.n + ' · about ' + m.mins + ' minutes</p><h2>' + esc(m.title) + '</h2><p class="ms-lead">' + esc(m.tagline) + '</p></div>' +
+      S.root.innerHTML = '<div class="ac-mhead ms-phead"><div><button class="ms-link back" data-go2="course">← All modules</button><p class="ms-kick dark">' + (TRK[meta.track] ? TRK[meta.track][1] : 'Module ') + meta.n + ' · about ' + m.mins + ' minutes</p><h2>' + esc(m.title) + '</h2><p class="ms-lead">' + esc(m.tagline) + '</p></div>' +
         '<div class="ac-flow"><a href="#ac-watch" class="ac-fl' + (meta.anim ? ' on' : '') + '"><b>1</b>Watch</a><a href="#ac-learn" class="ac-fl' + (meta.lesson ? ' on' : '') + '"><b>2</b>Learn</a><a href="#ac-test" class="ac-fl' + (meta.passed ? ' on' : '') + '"><b>3</b>Test</a></div></div>' +
         '<section id="ac-watch" class="ac-sec"><div class="ac-sech"><h3>1. Watch: ' + esc(m.anim.title) + '</h3><span>About a minute</span></div><div class="ac-player" id="ac-player"></div></section>' +
         '<section id="ac-learn" class="ac-sec ms-panel"><div class="ac-sech"><h3>2. Learn</h3><span>Grab a notebook – write down every orange box</span></div><article class="ac-lesson">' + lessonHTML(m.lesson) + '</article>' +
         '<div class="ac-done"><button class="ms-btn ' + (meta.lesson ? 'ghost' : 'acc') + '" data-read="' + id + '">' + (meta.lesson ? '✓ Lesson read' : 'I\'ve read it and made my notes ✓') + '</button></div></section>' +
-        '<section id="ac-test" class="ac-sec ac-testcta"><div><h3>3. Test yourself</h3><p>10 questions from a bank of 30. You need ' + S.ov.passMark + ' to pass. Get it wrong and you\'ll get different questions next time.</p>' + (meta.attempts ? '<p class="ac-small">Your best so far: <b>' + meta.best + '/10</b> from ' + meta.attempts + ' attempt' + (meta.attempts === 1 ? '' : 's') + '.' + (meta.passed ? ' Passed ✓' : '') + '</p>' : '') + '</div><button class="ms-btn acc" data-start="' + id + '">' + (meta.passed ? 'Take it again' : meta.attempts ? 'Try again – new questions' : 'Start the test') + ' →</button></section>';
+        '<section id="ac-test" class="ac-sec ac-testcta"><div><h3>3. Test yourself</h3><p>' + (isX(id) ? meta.total + ' questions. You need 5 to pass.' : '10 questions from a bank of 30. You need ' + S.ov.passMark + ' to pass. Get it wrong and you\'ll get different questions next time.') + '</p>' + (meta.attempts ? '<p class="ac-small">Your best so far: <b>' + meta.best + '/' + (meta.total || 10) + '</b> from ' + meta.attempts + ' attempt' + (meta.attempts === 1 ? '' : 's') + '.' + (meta.passed ? ' Passed ✓' : '') + '</p>' : '') + '</div><button class="ms-btn acc" data-start="' + id + '">' + (meta.passed ? 'Take it again' : meta.attempts ? 'Try again – new questions' : 'Start the test') + ' →</button></section>';
       bind();
       S.player = player(document.getElementById('ac-player'), m.anim, function () { if (!meta.anim) { meta.anim = true; api('academyMark', { id: id, what: 'anim' }); var f = S.root.querySelector('.ac-fl'); if (f) f.classList.add('on'); } });
     };
@@ -191,13 +208,13 @@
       '<div class="ac-qcard"><small>Question ' + (t.at + 1) + ' of ' + t.qs.length + '</small><h3>' + esc(q.q) + '</h3><div class="ac-opts">' + q.opts.map(function (o, k) { return '<button class="ac-opt' + (t.ans[t.at] === k ? ' sel' : '') + '" data-opt="' + k + '"><b>' + L[k] + '</b><span>' + esc(o) + '</span></button>'; }).join('') + '</div></div>' +
       '<div class="ac-tnav"><button class="ms-btn ghost" data-step="-1"' + (t.at ? '' : ' disabled') + '>← Back</button>' +
       (t.at < t.qs.length - 1 ? '<button class="ms-btn acc" data-step="1"' + (t.ans[t.at] === null ? ' disabled' : '') + '>Next →</button>' : '<button class="ms-btn acc" data-submit="1"' + (answered < t.qs.length ? ' disabled' : '') + '>Submit my answers ✓</button>') + '</div>' +
-      '<p class="ac-small ac-center">' + answered + ' of ' + t.qs.length + ' answered · you need ' + S.ov.passMark + ' right to pass</p></div>';
+      '<p class="ac-small ac-center">' + answered + ' of ' + t.qs.length + ' answered · you need ' + (isX(t.id) ? 5 : S.ov.passMark) + ' right to pass</p></div>';
   }
   function submit() {
     var t = S.test; S.root.innerHTML = loading('Marking your test…');
     api('academySubmit', { token: t.token, answers: t.ans }).then(function (r) {
       if (!r.ok) { S.root.innerHTML = '<div class="ms-panel"><p class="ms-p">' + esc(r.error) + '</p><button class="ms-btn acc" data-start="' + t.id + '">Start a new test</button></div>'; bind(); return; }
-      S.result = r; S.result.id = t.id; if (r.overview) S.ov = r.overview; S.test = null; go('result');
+      S.result = r; S.result.id = t.id; if (r.overview) S.ov = r.overview; if (isX(t.id)) withExtra(S.ov); S.test = null; go('result');
       if (r.passed) confetti();
     });
   }

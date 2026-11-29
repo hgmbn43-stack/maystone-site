@@ -118,6 +118,7 @@
   function init(m, rerender) {
     if (rerender) NV.cbs.push(rerender);
     if (NV.asked) return; NV.asked = true;
+    if (!API && !window.NV_ALLOW_DEMO) return;   // live portal with no dialler connected: show nothing
     try { var c = JSON.parse(localStorage.getItem('maystone.nv') || 'null'); if (c && c.email === (m && m.user && m.user.email)) NV.me = c.me; } catch (e) {}
     call('nvMe').then(function (r) {
       if (!r || !r.ok) return;

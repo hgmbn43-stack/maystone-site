@@ -967,7 +967,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
     var NVB = window.MSNuvora && MSNuvora.board(m.leaderboard), BL = NVB ? NVB.list : m.leaderboard;
     var pts = function (b) { return NVB ? b.points + (b.points === 1 ? ' point' : ' points') : b.previews + ' previews'; };
-    var NVON = !preview && window.MSNuvora && MSNuvora.on();
+    var NVON = window.MSNuvora && MSNuvora.on();
     var podium = BL.slice(0, 3), rest = BL.slice(3);
     var boardHTML = BL.length ? '<div class="ms-podium">' + [1, 0, 2].map(function (i) { var b = podium[i]; if (!b) return '<div></div>'; return '<div class="ms-pod p' + (i + 1) + (b.me ? ' me' : '') + '"><div class="ms-pav">' + esc((b.name || '?').charAt(0)) + '</div><b>' + esc(b.name) + '</b><small>' + esc(b.role) + '</small><div class="ms-pstep"><span class="ms-medal">' + ['🥇', '🥈', '🥉'][i] + '</span><em>' + pts(b) + '</em></div>' + (NVB && b.nuvora ? '<small class="nvb-sub">' + b.previews + ' previews · ' + b.nuvora + ' Nuvora</small>' : '') + '</div>'; }).join('') + '</div>' +
       (rest.length ? '<div class="ms-list">' + rest.map(function (b) { return '<div class="ms-lrow' + (b.me ? ' me' : '') + '"><span class="ms-lr">' + b.rank + '</span><span class="ms-ln"><b>' + esc(b.name) + (b.me ? ' (you)' : '') + '</b><small>' + esc(b.role) + '</small></span>' + (NVB ? '<span class="ms-lv"><b>' + b.points + '</b><small>points</small></span>' : '') + '<span class="ms-lv"><b>' + b.previews + '</b><small>previews</small></span>' + (NVB && b.nuvora ? '<span class="ms-lv"><b>' + b.nuvora + '</b><small>Nuvora</small></span>' : '') + '<span class="ms-lv"><b>' + b.sales + '</b><small>sold</small></span></div>'; }).join('') + '</div>' : '')

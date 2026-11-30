@@ -28,9 +28,13 @@ var TM_CACHE = 'teamMap:v2';
 
 /* ---------- entry points ---------- */
 
-function teamMap_(me) {
+function teamMap_(me, asName) {
   var m = teamModel_(), staff = isStaff_(me), meKey = sha_(cleanEmail_(me.Email)).slice(0, 12);
   var self = null; m.people.forEach(function (p) { if (p.key === meKey) self = p; });
+  var viewAs = null;
+  if (staff && asName) m.people.forEach(function (p) { if (p.stage !== 'applied' && p.name.toLowerCase() === String(asName).toLowerCase()) viewAs = p; });
+  if (staff && viewAs) { self = viewAs; staff = false; }
+  var asList = isStaff_(me) ? m.people.filter(function (p) { return p.stage !== 'applied' && p.under; }).map(function (p) { return p.name; }) : [];
   if (staff) {
     return { ok: true, mode: 'admin', isAdmin: isAdmin_(me), now: m.now, updated: m.now, centre: m.centre, me: self ? self.name : '',
       people: m.people, left: m.left, ambassadors: m.ambassadors, applications: m.applications, waiting: m.waiting,
@@ -45,7 +49,7 @@ function teamMap_(me) {
   people.forEach(function (p) { if (p.name === self.name) p.under = ''; });
   var waiting = m.waiting.filter(function (w) { return below[w.name]; }).map(strip);
   return { ok: true, mode: 'rep', now: m.now, updated: m.now, centre: self.name, me: self.name, people: people, left: [], ambassadors: [],
-    applications: [], waiting: waiting, refresh: 30 };
+    applications: [], waiting: waiting, refresh: 30, viewingAs: viewAs ? viewAs.name : '', asList: asList };
 }
 
 function teamMapSetUnder_(me, name, under) {

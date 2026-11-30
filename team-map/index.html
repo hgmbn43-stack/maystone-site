@@ -338,6 +338,7 @@ const API='https://script.google.com/macros/s/AKfycbyTMyA_Ut2nhNpUGAPh0Yt-DcIBOS
 const KEY='maystone.session',SEEN='maystone.tm.seenApp';
 const ls={get:k=>{try{return localStorage.getItem(k)||'';}catch(e){return'';}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k);}catch(e){}}};
 let live=true,session=ls.get(KEY),busy=false,first=true,lastOk=0,lastSig='',every=30;const pos={};
+let asName=new URLSearchParams(location.search).get('as')||'';
 const EMBED=/[?&]embed=1/.test(location.search)||window.self!==window.top;
 
 function show(d){
@@ -351,7 +352,7 @@ function show(d){
   if(!editing())renderPanel();
   const reps=people.filter(p=>isRep(p)&&!(d.mode==='rep'&&p.name===d.me));
   const green=reps.filter(p=>status(p)==='dialling').length,yel=reps.filter(p=>status(p)==='quiet').length,red=reps.filter(p=>status(p)==='stuck').length;
-  $('chips').innerHTML=[[reps.length,d.mode==='rep'?'in your team':'reps'],[reps.reduce((t,p)=>t+(p.today||0),0),'calls today'],[reps.reduce((t,p)=>t+(p.calls7||0),0),'calls this week'],[reps.reduce((t,p)=>t+(p.prev7||0),0),'previews this week'],[green,'green'],[yel,'yellow'],[red,'red'],[(d.waiting||[]).length,'applied']]
+  $('chips').innerHTML=[[reps.length,d.viewingAs?'in '+d.viewingAs+'\'s team':(d.mode==='rep'?'in your team':'reps')],[reps.reduce((t,p)=>t+(p.today||0),0),'calls today'],[reps.reduce((t,p)=>t+(p.calls7||0),0),'calls this week'],[reps.reduce((t,p)=>t+(p.prev7||0),0),'previews this week'],[green,'green'],[yel,'yellow'],[red,'red'],[(d.waiting||[]).length,'applied']]
     .map(([n,l])=>`<span class="chip"><b>${esc(n)}</b> ${esc(l)}</span>`).join('');
   $('names').innerHTML=people.map(p=>`<option value="${esc(p.name)}">`).join('');
   document.querySelector('header h1').innerHTML=d.mode==='rep'?'<b>Your</b> team':'<b>Maystone</b> team';
@@ -371,7 +372,7 @@ async function api(body){
 async function pull(){
   if(busy||!session)return;busy=true;
   try{
-    const raw=await api({action:'teamMap',session});
+    const raw=await api({action:'teamMap',session,as:asName||undefined});
     if(raw.auth===false){session='';ls.set(KEY,'');askLogin();return;}
     if(!raw.ok){$('mode').innerHTML='<span class="hint" style="margin:0">'+esc(raw.error||'Portal error')+'</span>';return;}
     every=raw.refresh||30;show(raw);lastOk=Date.now();tick();if(raw.mode==='admin')alertNew(raw.applications||[]);modeButtons();
@@ -395,7 +396,9 @@ function alertNew(apps){
 }
 function modeButtons(){
   const can=window.Notification&&Notification.permission==='default';
-  $('mode').innerHTML=(can&&data&&data.mode==='admin'?'<button id="nb" class="soft">Turn on alerts</button> ':'')+(EMBED?'':'<button id="lo" class="soft">Log out</button>');
+  const pick=data&&data.asList&&data.asList.length&&asName?`<label class="hint" style="margin:0;display:inline-flex;gap:6px;align-items:center">Viewing as <select id="asSel" style="height:34px;border-radius:10px;border:1px solid var(--line);font:700 14px Nunito,sans-serif;padding:0 8px">${data.asList.map(n=>`<option${n===data.viewingAs?' selected':''}>${esc(n)}</option>`).join('')}</select></label> `:'';
+  $('mode').innerHTML=pick+(can&&data&&data.mode==='admin'?'<button id="nb" class="soft">Turn on alerts</button> ':'')+(EMBED?'':'<button id="lo" class="soft">Log out</button>');
+  if($('asSel'))$('asSel').onchange=e=>{asName=e.target.value;first=true;lastSig='';selected=null;pull();};
   if($('nb'))$('nb').onclick=()=>Notification.requestPermission().then(modeButtons);
   if($('lo'))$('lo').onclick=()=>{api({action:'logout',session}).catch(()=>{});session='';ls.set(KEY,'');location.reload();};
 }

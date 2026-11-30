@@ -96,6 +96,7 @@ body.embed header h1{display:none}
 .s-applied{border-color:var(--grey);background:var(--greybg);color:var(--soft);border-style:dashed}
 .s-amb{border-color:var(--purple);background:var(--purplebg);color:var(--purple)}
 .s-boss{border-color:var(--orange);background:var(--orange);color:#fff}
+.s-other{border-color:#C3CAD6;background:#F1F3F6;color:#98A1B0}
 @media(max-width:800px){
  main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 42%}
  aside{border-left:0;border-top:1px solid var(--line)}
@@ -156,20 +157,20 @@ addEventListener('unhandledrejection',e=>{const p=document.getElementById('panel
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const NS='http://www.w3.org/2000/svg';
-const COL={dialling:'#22A45D',quiet:'#E39B12',stuck:'#E0483D',new:'#3B6FE0',applied:'#98A1B0',amb:'#7B5CD6',boss:'#F26A2E'};
-const BG={dialling:'#E3F5EA',quiet:'#FDF1D9',stuck:'#FCE6E3',new:'#E5EDFC',applied:'#F1F3F6',amb:'#EEE9FB',boss:'#F26A2E'};
-const LABEL={dialling:'Green',quiet:'Yellow',stuck:'Red',new:'Just joined',applied:'Applied, no login yet',amb:'Ambassador',boss:'Founder'};
+const COL={other:'#C3CAD6',dialling:'#22A45D',quiet:'#E39B12',stuck:'#E0483D',new:'#3B6FE0',applied:'#98A1B0',amb:'#7B5CD6',boss:'#F26A2E'};
+const BG={other:'#F1F3F6',dialling:'#E3F5EA',quiet:'#FDF1D9',stuck:'#FCE6E3',new:'#E5EDFC',applied:'#F1F3F6',amb:'#EEE9FB',boss:'#F26A2E'};
+const LABEL={other:'Maystone team',dialling:'Green',quiet:'Yellow',stuck:'Red',new:'Just joined',applied:'Applied, no login yet',amb:'Ambassador',boss:'Founder'};
 let data=null,people=[],byName={},today=null,view={x:0,y:0,k:1},selected=null,tab='att',lastStamp='';
 
 const D=s=>new Date(s.slice(0,10)+'T12:00:00');
 function workdaysBetween(a,b){let n=0;const d=new Date(a);d.setDate(d.getDate()+1);while(d<b){const w=d.getDay();if(w&&w<6)n++;d.setDate(d.getDate()+1);}return n;}
 function daysSince(s){return Math.round((today-D(s))/864e5);}
-const CMAP={green:'dialling',yellow:'quiet',red:'stuck',new:'new',applied:'applied',boss:'boss'};
+const CMAP={other:'other',green:'dialling',yellow:'quiet',red:'stuck',new:'new',applied:'applied',boss:'boss'};
 function status(p){return CMAP[p.colour]||(p.under?'quiet':'boss');}
 const initials=p=>(p.full||p.name).split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
 const kids=n=>people.filter(p=>p.under===n);
 const down=n=>kids(n).reduce((a,c)=>a.concat([c],down(c.name)),[]);
-const isRep=p=>p.under&&p.role!=='Ambassador'&&p.stage!=='applied';
+const isRep=p=>p.under&&!p.other&&p.role!=='Ambassador'&&p.stage!=='applied';
 
 /* ---------- layout: each leader's people fan out around them ---------- */
 function layout(){
@@ -241,11 +242,12 @@ function draw(){
   }).join('');
   N.innerHTML=people.map(p=>{
     const s=status(p),sel=p.name===selected,lead=kids(p.name).length;
-    const sub=!p.under?'':p.stage==='applied'?'applied':p.role==='Ambassador'?'ambassador':(p.calls7||0)+' calls '+(trend(p.calls7,p.callsPrev)||'this week');
+    const sub=!p.under||p.other?'':p.stage==='applied'?'applied':p.role==='Ambassador'?'ambassador':(p.calls7||0)+' calls '+(trend(p.calls7,p.callsPrev)||'this week');
     const team=lead&&p.under?`${esc(p.team||p.name+"'s team")} · ${down(p.name).length}`:'';
     const k=Math.max(0.78,Math.min(1.25,p.r/30)),fs=Math.round(14*k),w=Math.max(60,p.name.length*fs*0.64+20*k),ph=Math.round(24*k);
     return `<g data-n="${esc(p.name)}" transform="translate(${p.x},${p.y})" style="cursor:pointer">
       ${sel?`<circle r="${p.r+9}" fill="none" stroke="#16233A" stroke-width="3"/>`:''}
+      ${data.mode==='rep'&&p.name===data.me&&!sel?`<circle r="${p.r+8}" fill="none" stroke="#F26A2E" stroke-width="3" stroke-dasharray="6 5"/>`:''}
       <circle r="${p.r}" fill="${BG[s]}" stroke="${COL[s]}" stroke-width="${s==='boss'?0:4}" ${s==='applied'?'stroke-dasharray="7 5"':''}/>
       <text text-anchor="middle" dy="${Math.round(p.r*0.2)}" style="font:800 ${Math.round(p.r*0.55)}px Nunito,sans-serif;fill:${s==='boss'?'#fff':COL[s]}">${esc(initials(p))}</text>
       <rect x="${-w/2}" y="${p.r+6}" width="${w}" height="${ph}" rx="${ph/2}" fill="#fff" stroke="#E1E5EC"/>
@@ -286,11 +288,13 @@ function attention(){
   const applied=data.waiting||[];
   const sec=(t,hint,arr)=>arr.length?`<h2>${t}<span class="n">${arr.length}</span></h2><p class="hint">${hint}</p>${arr.join('')}`:'';
   const under=p=>p.under&&p.under!==data.me&&p.under!==data.centre?' · '+p.under+"'s team":'';
-  return sec('Red','Give them a push.',red.map(p=>item(p,p.calls7+' calls',p.why+(p.lastAt?' · last call '+ago(p.lastAt):'')+under(p))))
+  const meP=data.mode==='rep'&&byName[data.me];
+  const you=meP?`<h2>You</h2>${item(meP,(meP.calls7||0)+' calls',(meP.why||'')+(meP.lastAt?' · last call '+ago(meP.lastAt):''))}`:'';
+  return you+(sec('Red','Give them a push.',red.map(p=>item(p,p.calls7+' calls',p.why+(p.lastAt?' · last call '+ago(p.lastAt):'')+under(p))))
     +sec('Yellow','Dialling, but could do more.',yel.map(p=>item(p,p.calls7+' calls',p.why+under(p))))
     +sec('Just joined','Help them get their first calls done.',newb.map(p=>item(p,'',p.lastLogin?'Logged in':'Not logged in yet')))
     +sec(data.mode==='admin'?'Waiting on us':'Applied to your team',data.mode==='admin'?'Applied. Book their intro call or make their login.':'They applied. Harvey and Fin will be in touch.',applied.map(p=>item(p,'',`Sent by ${p.referredBy||'?'}${p.where?' · '+p.where:''}`)))
-    ||'<p class="hint">Everyone\'s green. Nobody needs a push right now.</p>';
+    ||(meP?(reps.length?'<p class="hint">Everyone in your team is green.</p>':''):'<p class="hint">Everyone\'s green. Nobody needs a push right now.</p>'));
 }
 function trend(cur,prev){cur=cur||0;prev=prev||0;if(cur===prev)return'';return cur>prev?'▲'+(cur-prev):'▼'+(prev-cur);}
 function ago(t){if(!t)return'';const m=Math.round((Date.now()-new Date(t))/60000);if(m<1)return'just now';if(m<60)return m+'m ago';const h=Math.round(m/60);if(h<24)return h+'h ago';const d=Math.round(h/24);return d+'d ago';}
@@ -323,16 +327,17 @@ function topList(){
   const reps=people.filter(isRep);
   const calls=[...reps].sort((a,b)=>b.calls7-a.calls7).slice(0,6);
   const prev=reps.filter(p=>p.prev7).sort((a,b)=>b.prev7-a.prev7).slice(0,6);
-  const leads=people.filter(p=>p.under&&kids(p.name).length).map(p=>({p,n:down(p.name).length,c:down(p.name).reduce((t,q)=>t+(q.calls7||0),0),cp:down(p.name).reduce((t,q)=>t+(q.callsPrev||0),0)})).sort((a,b)=>b.n-a.n);
+  const leads=people.filter(p=>p.under&&p.role!=='Applicant'&&kids(p.name).filter(q=>q.stage!=='applied').length).map(p=>({p,n:down(p.name).length,c:down(p.name).reduce((t,q)=>t+(q.calls7||0),0),cp:down(p.name).reduce((t,q)=>t+(q.callsPrev||0),0)})).sort((a,b)=>b.n-a.n);
   const sales=reps.filter(p=>p.sales).sort((a,b)=>b.sales-a.sales).slice(0,6);
   return `<h2>Most calls this week</h2>${calls.map(p=>item(p,p.calls7,'calls in 7 days '+trend(p.calls7,p.callsPrev)+' vs last week')).join('')}
    <h2>Previews booked this week</h2>${prev.map(p=>item(p,p.prev7,'previews')).join('')||'<p class="hint">None yet this week.</p>'}
    <h2>Sales</h2>${sales.map(p=>item(p,p.sales,(p.sales7?p.sales7+' this week · ':'')+'sales all time')).join('')||'<p class="hint">No sales logged yet.</p>'}
-   <h2>Biggest teams</h2>${leads.map(({p,n,c,cp})=>item(p,n+' people',`${c} team calls this week ${trend(c,cp)}`)).join('')}
+   <h2>Biggest teams</h2>${leads.map(({p,n,c,cp})=>item(p,n+' people',p.other?(p.team||p.name+"'s team"):`${c} team calls this week ${trend(c,cp)}`)).join('')}
    <h2>Ambassadors</h2><ul class="small">${(data.ambassadors||[]).map(a=>`<li>${esc(a.name)} <span>${esc(a.where)}</span></li>`).join('')}</ul>
    <h2>Left the team</h2><ul class="small">${(data.left||[]).map(a=>`<li>${esc(a.name)} <span>${esc(a.note)}</span></li>`).join('')}</ul>`;
 }
 function detail(p){
+  if(p.other){const t=down(p.name).filter(q=>q.stage!=='applied');return `<button class="back" id="back">← Back to the list</button><div class="card"><div class="top"><span class="av s-${status(p)}">${esc(initials(p))}</span><div><h3>${esc(p.full||p.name)}</h3><div class="sub">${esc(p.role||'Rep')}${p.team?' · '+esc(p.team):''}</div></div></div><div class="rows">${p.under?`<div><span>Sits under</span><b>${esc(p.under)}</b></div>`:''}${t.length?`<div><span>Team</span><b>${t.length} people</b></div>`:''}</div><p class="hint" style="margin-top:10px">You can only see stats for your own team.</p></div>`;}
   const s=status(p),team=down(p.name),dir=kids(p.name);
   const gap=p.lastCall?workdaysBetween(D(p.lastCall),today):null;
   const fmt=x=>x?D(x).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'never';
@@ -410,12 +415,12 @@ function show(d){
   people.forEach(p=>pos[p.name]={x:p.x,y:p.y,r:p.r});
   draw();if(first){fit();setTimeout(fit,400);first=false;}
   if(!editing())renderPanel();
-  const reps=people.filter(p=>isRep(p)&&!(d.mode==='rep'&&p.name===d.me));
+  let reps=people.filter(p=>isRep(p)&&!(d.mode==='rep'&&p.name===d.me));const solo=d.mode==='rep'&&!reps.length&&byName[d.me];if(solo)reps=[byName[d.me]];
   const green=reps.filter(p=>status(p)==='dialling').length,yel=reps.filter(p=>status(p)==='quiet').length,red=reps.filter(p=>status(p)==='stuck').length;
-  $('chips').innerHTML=[[reps.length,d.viewingAs?'in '+d.viewingAs+'\'s team':(d.mode==='rep'?'in your team':'reps')],[reps.reduce((t,p)=>t+(p.today||0),0),'calls today'],[reps.reduce((t,p)=>t+(p.calls7||0),0),'calls this week'],[reps.reduce((t,p)=>t+(p.prev7||0),0),'previews this week'],[green,'green'],[yel,'yellow'],[red,'red'],[(d.waiting||[]).length,'applied']]
+  $('chips').innerHTML=[[solo?'':reps.length,solo?'Your numbers':d.viewingAs?'in '+d.viewingAs+'\'s team':(d.mode==='rep'?'in your team':'reps')],[reps.reduce((t,p)=>t+(p.today||0),0),'calls today'],[reps.reduce((t,p)=>t+(p.calls7||0),0),'calls this week'],[reps.reduce((t,p)=>t+(p.prev7||0),0),'previews this week'],[green,'green'],[yel,'yellow'],[red,'red'],[(d.waiting||[]).length,'applied']]
     .map(([n,l])=>`<span class="chip"><b>${esc(n)}</b> ${esc(l)}</span>`).join('');
   $('names').innerHTML=people.map(p=>`<option value="${esc(p.name)}">`).join('');
-  document.querySelector('header h1').innerHTML=d.mode==='rep'?'<b>Your</b> team':'<b>Maystone</b> team';
+  document.querySelector('header h1').innerHTML=d.mode==='rep'?'<b>Maystone</b> team · <b>you</b> + your team':'<b>Maystone</b> team';
   try{if(navigator.setAppBadge&&!EMBED)red?navigator.setAppBadge(red):navigator.clearAppBadge();}catch(e){}
 }
 const editing=()=>{const a=document.activeElement;return a&&a.closest&&(a.closest('#ef')||a.closest('#mf'));};

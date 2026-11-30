@@ -41,14 +41,16 @@ function teamMap_(me, asName) {
       roles: (isAdmin_(me) ? ROLES : MANAGER_CAN_SET), statuses: USER_STATUS, refresh: 5, partner: teamDefaultPartner_() };
   }
   if (!self) return { ok: true, mode: 'rep', now: m.now, updated: m.now, centre: '', me: '', people: [], left: [], ambassadors: [], applications: [], waiting: [], refresh: 30 };
-  // A rep sees themselves and everyone below them, nothing else.
+  // A rep sees the whole tree, but stats and contact details only for themselves and everyone below them.
+  // Everyone else is just a name, who they sit under and their team name (no colour, no numbers).
   var below = {}, add = function (n) { m.people.forEach(function (p) { if (p.under === n && !below[p.name]) { below[p.name] = true; add(p.name); } }); };
   add(self.name);
   var strip = function (p) { var o = {}; for (var k in p) if (['edit', 'make', 'earned'].indexOf(k) === -1) o[k] = p[k]; return o; };
-  var people = m.people.filter(function (p) { return p === self || below[p.name]; }).map(strip);
-  people.forEach(function (p) { if (p.name === self.name) p.under = ''; });
+  var outline = function (p) { return { key: p.key, name: p.name, full: p.full, under: p.under, role: p.role, team: p.team, colour: p.colour === 'boss' ? 'boss' : 'other', other: true }; };
+  var people = m.people.filter(function (p) { return p === self || below[p.name] || p.stage !== 'applied'; })
+    .map(function (p) { return p === self || below[p.name] ? strip(p) : outline(p); });
   var waiting = m.waiting.filter(function (w) { return below[w.name]; }).map(strip);
-  return { ok: true, mode: 'rep', now: m.now, updated: m.now, centre: self.name, me: self.name, people: people, left: [], ambassadors: [],
+  return { ok: true, mode: 'rep', now: m.now, updated: m.now, centre: m.centre, me: self.name, people: people, left: [], ambassadors: [],
     applications: [], waiting: waiting, refresh: 30, viewingAs: viewAs ? viewAs.name : '', asList: asList };
 }
 

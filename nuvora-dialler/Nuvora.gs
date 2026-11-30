@@ -257,6 +257,7 @@ function start_(w, d, s, req) {
   var calls = ss_().getSheetByName('Calls'), id = 'C' + now.getTime().toString(36).toUpperCase();
   if (!practice && overCap_(s)) return { ok: false, error: 'Today\'s call budget is used up. Tell Harvey.' };
   var from = localFrom_(lead) || fromOf_(d, w);
+  CacheService.getScriptCache().put('call:' + id, JSON.stringify({ email: w.email, from: from, staff: !!w.staff }), 3600);   // so Twilio's request is answered without reading the sheets
   calls.appendRow([id, w.email, w.name, lead['Lead ID'], lead.Clinic, e164_(lead.Phone), from, now, '', '', '', '', '', '', '', practice]);
   return { ok: true, callId: id, to: e164_(lead.Phone), from: from };
 }
@@ -269,6 +270,7 @@ function testStart_(w, d, s, req) {
   if (hourIn_(UK, new Date()) >= Number(s['UK cut-off hour'])) return { ok: false, error: 'Calls stop at ' + s['UK cut-off hour'] + ':00 UK time.' };
   var now = new Date(), id = 'T' + now.getTime().toString(36).toUpperCase();
   ss_().getSheetByName('Calls').appendRow([id, w.email, w.name, 'TEST', 'Staff test call', to, fromOf_(d, w), now, '', '', '', '', '', '', 'Staff test', false]);
+  CacheService.getScriptCache().put('call:' + id, JSON.stringify({ email: w.email, from: fromOf_(d, w), staff: true }), 3600);
   return { ok: true, callId: id, to: to, from: fromOf_(d, w) };
 }
 function token_(w, d, s) {
@@ -308,6 +310,12 @@ function twiml_(q) {
   if (!q.ApplicationSid && q.Direction === 'inbound') return inbound_(q, xml);
   if (q.ApplicationSid !== p.getProperty('TW_APP')) return no('Not allowed.');
   var s = settings_(), email = emailOf_(q.From || q.Caller), staff = STAFF_EMAILS.indexOf(email) !== -1;
+  var hit = q.CallId ? CacheService.getScriptCache().get('call:' + q.CallId) : null;
+  if (hit) {   // fast path: start_ already checked the rep, the lead and the rules seconds ago
+    var h = JSON.parse(hit), toF = String(q.To || '').replace(/[^\d+]/g, '');
+    if (h.email === email && h.from && (/^\+1\d{10}$/.test(toF) || (h.staff && /^\+44\d{10}$/.test(toF))) && hourIn_(UK, new Date()) < Number(s['UK cut-off hour']))
+      return xml('<Dial callerId="' + h.from + '" answerOnBridge="true" timeLimit="1800" timeout="30"><Number>' + toF + '</Number></Dial>');
+  }
   var dl = rows_(ss_().getSheetByName('Dialers')).rows.filter(function (r) { return String(r.Email).toLowerCase() === email; })[0];
   if (!staff && !(dl && dl['On trial'] === true)) return no('You are not on this offer.');
   if (hourIn_(UK, new Date()) >= Number(s['UK cut-off hour'])) return no('Calls are closed for today.');

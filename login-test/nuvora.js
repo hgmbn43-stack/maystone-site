@@ -290,9 +290,9 @@
     var team = Object.keys(b).filter(function (k) { return b[k] > 0; }).sort(function (x, y) { return b[y] - b[x]; }).slice(0, 4).map(function (k) { return esc(first(k) || k) + ' ' + b[k]; });
     return '<div class="nv-fun" data-fun><div class="nv-fun-row">' +
       '<div data-fk="dials"><b>' + (f.dials || 0) + '</b><small>dials</small></div><div data-fk="talked"><b>' + (f.talked || 0) + '</b><small>talked</small></div>' +
-      '<div class="bk" data-fk="booked"><b>' + (f.booked || 0) + '</b><small>booked</small></div><div data-fk="secs"><b>' + (mins < 60 ? mins + 'm' : Math.floor(mins / 60) + 'h' + ('0' + mins % 60).slice(-2)) + '</b><small>on the phone</small></div></div>' +
+      '<div class="bk" data-fk="booked"><b>' + (f.booked || 0) + '</b><small>booked</small></div><div data-fk="secs"><b>' + (mins < 60 ? mins + 'm' : Math.floor(mins / 60) + 'h' + ('0' + mins % 60).slice(-2)) + '</b><small>talk time</small></div></div>' +
       '<div class="nv-fun-x">' + ((f.run || 0) >= 3 ? '<span class="hot">🔥 ' + f.run + ' calls in a row</span>' : '<span>Today, on this phone</span>') +
-      (f.best.dials ? '<span>🏆 Your best day: ' + f.best.dials + ' dials' + (f.best.booked ? ' · ' + f.best.booked + ' booked' : '') + '</span>' : '') +
+      (f.best.dials ? '<span>🏆 Your best day: ' + f.best.dials + (f.best.dials === 1 ? ' dial' : ' dials') + (f.best.booked ? ' · ' + f.best.booked + ' booked' : '') + '</span>' : '') +
       (team.length ? '<span>📅 Booked this week: ' + team.join(' · ') + '</span>' : '') + '</div></div>';
   }
   function funPaint(k) {

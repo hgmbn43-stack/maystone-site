@@ -173,34 +173,44 @@ const isRep=p=>p.under&&p.role!=='Ambassador'&&p.stage!=='applied';
 
 /* ---------- layout: each leader's people fan out around them ---------- */
 function layout(){
-  // Family tree: each person gets their own column, wide enough for everyone under them,
-  // so circles can never overlap and lines can never cross.
-  const root=people.find(p=>!p.under)||people[0];if(!root)return;
-  people.forEach(p=>{p.r=!p.under?50:kids(p.name).length?38:30;});
-  const W=132,H=178,width={};
-  const order=n=>kids(n).slice().sort((a,b)=>((a.stage==='applied')-(b.stage==='applied'))||(down(b.name).length-down(a.name).length)||String(a.joined).localeCompare(String(b.joined)));
-  const wOf=p=>{const ks=order(p.name);const w=ks.reduce((t,k)=>t+wOf(k),0);return width[p.name]=Math.max(W,w);};
-  const place=(p,x0,d,seen)=>{
-    if(seen.has(p.name))return;seen.add(p.name);p.y=d*H;
-    const ks=order(p.name);if(!ks.length){p.x=x0+width[p.name]/2;return;}
-    const inner=ks.reduce((t,k)=>t+width[k.name],0);let x=x0+(width[p.name]-inner)/2;
-    ks.forEach(k=>{place(k,x,d+1,seen);x+=width[k.name];});
-    p.x=(ks[0].x+ks[ks.length-1].x)/2;
+  // Circles around the centre. Everyone gets their own slice of the circle, sized by how many
+  // people are under them, and each ring is far enough out that neighbours always have room.
+  // Nobody can touch anyone, and lines stay inside their own slice, so they never cross.
+  const top=people.find(p=>!p.under)||people[0];if(!top)return;
+  const hub=(data&&data.centre&&byName[data.centre]&&byName[data.centre].under===top.name)?byName[data.centre]:top;
+  people.forEach(p=>{p.r=!p.under?50:p===hub?46:kids(p.name).length?38:30;p.x=undefined;p.y=undefined;});
+  const S=175,G=190;                                   // room per person on a ring, gap between rings
+  const units={};const uOf=p=>{const ks=kids(p.name).filter(k=>k!==hub);return units[p.name]=ks.length?ks.reduce((t,k)=>t+uOf(k),0):1;};
+  const ring=kids(hub.name).filter(k=>k!==top);
+  const total=ring.reduce((t,k)=>t+uOf(k),0)||1;
+  const gap=hub!==top?1.6:0;                           // room at the top for Harvey
+  const u=2*Math.PI/(total+gap), R1=Math.max(230,S/u);
+  const order=ks=>{ks=ks.slice().sort((a,b)=>units[b.name]-units[a.name]);const o=[];ks.forEach((k,i)=>i%2?o.push(k):o.unshift(k));return o;};
+  hub.x=0;hub.y=0;hub.rad=0;
+  let a=-Math.PI/2+gap*u/2;
+  const place=(p,a0,depth)=>{
+    const span=units[p.name]*u,mid=a0+span/2,R=R1+(depth-1)*G;
+    p.x=Math.cos(mid)*R;p.y=Math.sin(mid)*R;p.ang=mid;p.rad=R;
+    let a1=a0;order(kids(p.name)).forEach(k=>{place(k,a1,depth+1);a1+=units[k.name]*u;});
   };
-  wOf(root);place(root,0,0,new Set());
-  // anyone not reachable from the top (shouldn't happen) goes in a row at the bottom
-  let maxY=Math.max(...people.filter(p=>p.y!==undefined).map(p=>p.y)),ox=0;
-  people.filter(p=>p.x===undefined||isNaN(p.x)).forEach(p=>{p.x=ox;p.y=maxY+H;ox+=W;});
+  order(ring).forEach(k=>{place(k,a,1);a+=units[k.name]*u;});
+  if(hub!==top){top.x=0;top.y=-Math.min(R1*0.62,R1-130);}
+  let ox=0;people.filter(p=>p.x===undefined).forEach(p=>{p.x=ox;p.y=R1+G*4;ox+=S;});
 }
-const bottomOf=p=>p.r+(kids(p.name).length&&p.under?72:54);
 
 /* ---------- drawing ---------- */
 function draw(){
   const L=$('links'),N=$('nodes');
   const path=new Set();if(selected){let p=byName[selected];while(p){path.add(p.name);p=byName[p.under];}}
   L.innerHTML=people.filter(p=>p.under&&byName[p.under]).map(p=>{
-    const q=byName[p.under],on=path.has(p.name),y0=q.y+bottomOf(q),y1=p.y-p.r-8,ym=y0+(y1-y0)/2;
-    return `<path d="M${q.x},${y0} V${ym} H${p.x} V${y1}" fill="none" stroke-linejoin="round" stroke="${on?'#16233A':'#C3CAD6'}" stroke-width="${on?3:2}" ${p.stage==='applied'?'stroke-dasharray="6 6"':''}/>`;
+    const q=byName[p.under],on=path.has(p.name);
+    let d;
+    if(q.rad>0&&p.rad>0&&p.ang!==undefined&&q.ang!==undefined){
+      // follow the circle: angle and distance change together, so the line stays in its own slice and band
+      const pts=[];for(let i=0;i<=16;i++){const t=i/16,an=q.ang+(p.ang-q.ang)*t,r=q.rad+(p.rad-q.rad)*t;pts.push((i?'L':'M')+(Math.cos(an)*r).toFixed(1)+','+(Math.sin(an)*r).toFixed(1));}
+      d=pts.join(' ');
+    } else d=`M${q.x},${q.y} L${p.x},${p.y}`;
+    return `<path d="${d}" fill="none" stroke="${on?'#16233A':'#C3CAD6'}" stroke-width="${on?3:2}" ${p.stage==='applied'?'stroke-dasharray="6 6"':''}/>`;
   }).join('');
   N.innerHTML=people.map(p=>{
     const s=status(p),sel=p.name===selected,lead=kids(p.name).length;
@@ -213,8 +223,8 @@ function draw(){
       <text text-anchor="middle" dy="${p.under?6:7}" style="font:800 ${p.under?(p.r>32?19:16):24}px Nunito,sans-serif;fill:${s==='boss'?'#fff':COL[s]}">${esc(initials(p))}</text>
       <rect x="${-w/2}" y="${p.r+6}" width="${w}" height="24" rx="12" fill="#fff" stroke="#E1E5EC"/>
       <text text-anchor="middle" y="${p.r+23}" style="font:800 14px Nunito,sans-serif;fill:#16233A">${esc(p.name)}</text>
-      ${sub?`<text text-anchor="middle" y="${p.r+46}" style="font:600 12px Nunito,sans-serif;fill:#6B7588">${esc(sub)}</text>`:''}
-      ${team?`<text text-anchor="middle" y="${p.r+64}" style="font:800 12.5px Nunito,sans-serif;fill:#16233A">${team}</text>`:''}
+      ${sub?`<text text-anchor="middle" y="${p.r+46}" style="font:600 12px Nunito,sans-serif;fill:#6B7588;paint-order:stroke;stroke:#F5F6F8;stroke-width:4px">${esc(sub)}</text>`:''}
+      ${team?`<text text-anchor="middle" y="${p.r+64}" style="font:800 12.5px Nunito,sans-serif;fill:#16233A;paint-order:stroke;stroke:#F5F6F8;stroke-width:4px">${team}</text>`:''}
     </g>`;
   }).join('');
   apply();

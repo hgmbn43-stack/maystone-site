@@ -198,7 +198,7 @@ function layout(){
     ks.forEach((k,i)=>{
       const a=n===1?dir:dir-f/2+(i+0.5)*f/n;
       if(!size(k))k.r=r;
-      const d=dist+(size(k)?k.r-r+40+Math.min(220,size(k)*foot(MINR)/2.2):0);
+      const d=dist+(size(k)?k.r-r+40+Math.min(110,size(k)*10):0);
       k.x=p.x+Math.cos(a)*d;k.y=p.y+Math.sin(a)*d;fan(k,a,2.6);
     });
   }
@@ -207,14 +207,14 @@ function layout(){
   const order=[],step=Math.ceil(smalls.length/Math.max(bigs.length,1));
   bigs.forEach(b=>{order.push(b);order.push(...smalls.splice(0,step));});order.push(...smalls);
   const gap=hub!==boss?0.9:0,tot=order.reduce((t,p)=>t+w(p),0)||1,R=Math.max(250,order.length*foot(MAXR)/(2*Math.PI-gap));let a=-Math.PI/2+gap/2;
-  order.forEach(p=>{const s=w(p)/tot*(Math.PI*2-gap),m=a+s/2;a+=s;const d=R+(size(p)?p.r+20+Math.min(260,size(p)*foot(MINR)/3):0);
+  order.forEach(p=>{const s=w(p)/tot*(Math.PI*2-gap),m=a+s/2;a+=s;const d=R+(size(p)?p.r+20+Math.min(90,size(p)*6):0);
     p.x=Math.cos(m)*d;p.y=Math.sin(m)*d;fan(p,m,Math.max(0.9,s*0.9));});
   let ox=0;people.filter(p=>p.x===undefined).forEach(p=>{p.x=ox;p.y=R*2;ox+=foot(MAXR);});
   // Make sure nobody touches: people need their circle plus room for their name underneath.
   const segDist=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy||1;let t=((p.x-a.x)*dx+(p.y-a.y)*dy)/l;t=Math.max(0,Math.min(1,t));const qx=a.x+t*dx,qy=a.y+t*dy;return{d:Math.hypot(p.x-qx,p.y-qy),qx,qy,t};};
   const box=p=>{const k=Math.max(0.78,Math.min(1.25,p.r/30)),w=Math.max(60,p.name.length*14*k*0.64+20*k),hw=Math.max(p.r,w/2)+8;
     return{x1:p.x-hw,x2:p.x+hw,y1:p.y-p.r-(kids(p.name).length&&p.under?26:6),y2:p.y+p.r+24*k+32*k};};
-  for(let it=0;it<600;it++){let mv=false;
+  for(let it=0;it<2000;it++){let mv=false;
     for(let i=0;i<people.length;i++)for(let j=i+1;j<people.length;j++){
       const A=people[i],B=people[j];if(A.fixed&&B.fixed)continue;
       const a=box(A),b=box(B),ox=Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1),oy=Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1);

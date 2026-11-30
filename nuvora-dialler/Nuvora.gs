@@ -196,6 +196,7 @@ function doPost(e) {
     if (a === 'nvTestStart') return out_(testStart_(w, d, s, req));
     if (a === 'nvSetKey') return out_(setKey_(req));
     if (a === 'nvSetupTelnyx' || a === 'nvSetupCalls') return out_(withLock_(function () { return setupCalls_(s); }));
+    if (a === 'nvBuyNumbers') return out_(withLock_(function () { var b = buyNumbers_(req); if (!b.ok) return b; var r = setupCalls_(settings_()); return { ok: r.ok, message: b.message + ' ' + (r.message || r.error || '') }; }));
     if (a === 'nvSaveDialer') return out_(saveDialer_(req));
     if (a === 'nvSetDialer') return out_(withLock_(function () { return setDialer_(req); }));
     if (a === 'nvAllBookings') return out_(bookings_(w, true));
@@ -487,6 +488,7 @@ function admin_(s) {
   var nums = dialers.filter(function (d) { return String(d['US number']).trim(); }).length, share = Number(s['Partner share of costs']);
   var list = Object.keys(months).sort().reverse().map(function (k) { var m = months[k]; m.numbers = nums * Number(s['Number cost per month $']); m.total = Math.round((m.cost + m.numbers) * 100) / 100; m.partner = Math.round(m.total * share * 100) / 100; m.cost = Math.round(m.cost * 100) / 100; return m; });
   return { ok: true, months: list, dialers: dialers.map(function (d) { return { row: d._row, name: d.Name, email: d.Email, on: d['On trial'] === true, number: d['US number'], calendly: d['Calendly link'], cred: !!d['Telnyx credential ID'] }; }),
+    need: (function () { try { if (!PropertiesService.getScriptProperties().getProperty('TW_TOKEN')) return 0; var used = dialers.map(function (d) { return String(d['US number']); }), h = tw_('get', '/IncomingPhoneNumbers.json?PageSize=50'), free = h.code === 200 ? (h.json.incoming_phone_numbers || []).filter(function (n) { return /^\+1\d{10}$/.test(n.phone_number) && used.indexOf(n.phone_number) === -1; }).length : 0; return Math.max(0, dialers.filter(function (d) { return d['On trial'] === true && !String(d['US number']).trim(); }).length - free); } catch (e) { return 0; } })(),
     sheet: ss_().getUrl(), keySet: !!PropertiesService.getScriptProperties().getProperty('TW_TOKEN'), live: String(s['Live (agreement signed)']).toLowerCase() === 'yes' };
 }
 function saveDialer_(req) {
@@ -551,6 +553,25 @@ function setupCalls_(s) {
   return { ok: true, message: log.join(' ') || 'Everything was already set up.' };
 }
 
+/** Buys US local numbers for every Nuvora dialer who hasn't got one (Harvey presses the button and confirms the count). Max 5 per press. */
+function buyNumbers_(req) {
+  if (!PropertiesService.getScriptProperties().getProperty('TW_TOKEN')) return { ok: false, error: 'Connect Twilio first.' };
+  var t = rows_(ss_().getSheetByName('Dialers')), need = t.rows.filter(function (d) { return d['On trial'] === true && !String(d['US number']).trim(); }).length;
+  var have = tw_('get', '/IncomingPhoneNumbers.json?PageSize=50'), free = 0;
+  if (have.code === 200) { var used = t.rows.map(function (d) { return String(d['US number']); }); free = (have.json.incoming_phone_numbers || []).filter(function (n) { return /^\+1\d{10}$/.test(n.phone_number) && used.indexOf(n.phone_number) === -1; }).length; }
+  need = Math.max(0, need - free);
+  if (Number(req.count) !== need) return { ok: false, error: 'The count changed (' + need + ' needed now). Refresh and try again.' };
+  if (!need) return { ok: true, message: 'No numbers needed.' };
+  if (need > 5) return { ok: false, error: 'More than 5 at once: buy them in Twilio instead.' };
+  var avail = tw_('get', '/AvailablePhoneNumbers/US/Local.json?VoiceEnabled=true&ExcludeAllAddressRequired=true&PageSize=' + (need + 5));
+  if (avail.code !== 200) return { ok: false, error: 'Number search: ' + avail.text.slice(0, 200) };
+  var list = (avail.json.available_phone_numbers || []).map(function (n) { return n.phone_number; }), bought = [];
+  for (var i = 0; i < list.length && bought.length < need; i++) {
+    var r = tw_('post', '/IncomingPhoneNumbers.json', { PhoneNumber: list[i], FriendlyName: 'Maystone Nuvora dialler' });
+    if (r.code < 300) bought.push(list[i]); else if (bought.length === 0 && i >= 2) return { ok: false, error: 'Twilio wouldn\'t sell a number: ' + r.text.slice(0, 200) };
+  }
+  return { ok: true, message: 'Bought ' + bought.length + ' US number' + (bought.length === 1 ? '' : 's') + ': ' + bought.join(', ') + '.' };
+}
 /** 30 Nov: the sheet was made with Telnyx prices and headings. Bring them in line with Twilio (only touches our own settings/headings). */
 function migrateToTwilio_(log) {
   var ss = ss_(), st = ss.getSheetByName('Settings'), vals = st.getRange(2, 1, st.getLastRow() - 1, 3).getValues(), changed = 0;

@@ -364,6 +364,14 @@ function build(raw){
   }
   // Referrer for people who already have a login, from their latest application.
   const apps=[...(raw.applications||[])].sort((a,b)=>a.date.localeCompare(b.date));
+  // Applied with a different email from their login? Match on name instead.
+  const hasApp=new Set(apps.filter(a=>a.userKey).map(a=>a.userKey));
+  apps.forEach(a=>{
+    if(a.userKey)return;
+    const f=String(a.first).trim().toLowerCase(),l=String(a.last).trim().toLowerCase();
+    const m=out.filter(p=>!p.founder&&!hasApp.has(p.key)&&p.full.split(' ')[0].toLowerCase()===f&&(p.full.split(' ').length<2||!l||p.full.toLowerCase().split(' ').slice(1).join(' ')===l));
+    if(m.length===1){a.userKey=m[0].key;}
+  });
   const refOf={};apps.forEach(a=>{if(a.userKey&&a.sentBy)refOf[a.userKey]=a.sentBy;});
   out.forEach(p=>{
     if(p===boss)return;

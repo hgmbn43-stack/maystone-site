@@ -5,7 +5,7 @@
  * sends the rep's normal portal session; this script checks it with the portal ("me") and then:
  *   - says whether the rep is on the Nuvora trial (Dialers tab), their US number and Calendly link
  *   - deals Nuvora leads to them (Leads tab, filled from Nuvora's weekly upload)
- *   - gives the browser a short-lived Telnyx login token for click-to-call (only when calling is allowed)
+ *   - gives the browser a short-lived Twilio calling token for click-to-call (only when calling is allowed)
  *   - logs every call (who, when, how long, estimated cost) and every outcome
  * Calling rules: manual click-to-call only, one call at a time, nothing after 22:00 UK, only 8am-8pm in the
  * clinic's own time zone, max 3 tries per lead per day, and nobody but staff can dial until
@@ -14,14 +14,15 @@
  * Setup (Harvey):
  *   1. Run setup() once: creates the "Maystone – Nuvora dialler" sheet (Leads, Dialers, Calls, Settings).
  *   2. Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone. Approve the permissions.
- *   3. In the portal (Admin > Nuvora): paste the Telnyx API key, then press "Set up Telnyx" (creates the
+ *   3. In the portal (Admin > Nuvora): paste the Twilio Account SID + Auth Token, then press "Set up calling" (creates the
  *      calling profile, the connection and one login per dialer, and links your US numbers to the dialers).
  */
 
 var PORTAL_API = 'https://script.google.com/macros/s/AKfycbyTMyA_Ut2nhNpUGAPh0Yt-DcIBOSwLOyFFeKCAOWDEAsJX8HpJdHxuADivs71IWXY/exec';
 var STAFF_EMAILS = ['harvey@maystone.uk'];
 var UK = 'Europe/London';
-var TX = 'https://api.telnyx.com/v2/';
+var SELF_URL = 'https://script.google.com/macros/s/AKfycbxH9utj2bLpS5FyX1Ji8nh_JA1py97--XyiJyHhnM7W7RpikakkfJui-9y-tIt7Hz69Sg/exec';   // this script's web app (Twilio asks it what to do with each call)
+var TW = 'https://api.twilio.com/2010-04-01/Accounts/';   // switched from Telnyx 30 Nov 2026 (Telnyx wouldn't verify a UK account for US numbers)
 
 var LEAD_HEAD = ['Lead ID', 'Clinic', 'Owner', 'Phone', 'Email', 'Website', 'City', 'State', 'Timezone', 'Nuvora notes', 'Week',
   'Assigned to', 'Assigned at', 'Status', 'Tries', 'Tries today', 'Last called', 'Call back at', 'Booked for', 'Rep notes',
@@ -34,8 +35,8 @@ var BRIEF = { spoke: 'Spoke to', dm: 'Decision maker joining', size: 'Clinic siz
   room: 'Room for more', quiet: 'Quiet days', grow: 'Treatments to grow', why: 'What interested them', worries: 'Worries raised',
   contact: 'Best contact', temp: 'Temperature', brief: 'Brief for the call' };
 var CALL_HEAD = ['Call ID', 'Rep email', 'Rep', 'Lead ID', 'Clinic', 'To', 'From', 'Started', 'Answered', 'Ended', 'Seconds',
-  'Billable mins', 'Est cost $', 'Telnyx call ID', 'Result', 'Practice'];
-var DIALER_HEAD = ['Name', 'Email', 'On trial', 'US number', 'Calendly link', 'Telnyx credential ID', 'Notes'];
+  'Billable mins', 'Est cost $', 'Twilio call ID', 'Result', 'Practice'];
+var DIALER_HEAD = ['Name', 'Email', 'On trial', 'US number', 'Calendly link', 'Telnyx credential ID', 'Notes'];   // 'Telnyx credential ID' no longer used (Twilio)
 var SETTINGS = [
   ['Live (agreement signed)', 'No', 'Yes = trial dialers can call. Until then only staff can test.'],
   ['Partner name', 'Nuvora Scaling', 'Shown on the screen: "Calling for ..."'],
@@ -44,10 +45,10 @@ var SETTINGS = [
   ['Latest hour (their time)', 20, 'No calls at or after this hour in the clinic\'s time zone.'],
   ['Max tries per lead per day', 3, ''],
   ['Leads per batch', 25, '"Get leads" gives a rep this many at a time.'],
-  ['Cost per minute $', 0.009, 'Telnyx US outbound ~$0.007 + browser $0.002 (checked 29 Nov 2026).'],
-  ['Number cost per month $', 1, 'Per US number.'],
+  ['Cost per minute $', 0.018, 'Twilio US outbound $0.014 + browser $0.004 (twilio.com/voice/pricing/us, checked 30 Nov 2026).'],
+  ['Number cost per month $', 1.15, 'Per US number.'],
   ['Partner share of costs', 0.5, '50/50 agreed 28 Nov 2026.'],
-  ['Daily spend limit $', 10, 'Set on the Telnyx calling profile as a safety cap.'],
+  ['Daily spend limit $', 10, 'Safety cap: no new calls once the day\'s estimated cost passes this.'],
   ['Trades yes rate', 0.057, 'Previews booked per trade call dialled: 66 of 1,161 (our own data, 25 Nov 2026). Used to make the leaderboard fair across offers.'],
   ['Min dials before weighting', 200, 'Until Nuvora has this many real dials, a Nuvora booking scores the same as a preview.'],
   ['Second call with', 'Fred & Taiwo', 'Who takes the booked call. One name = one shared calendar. Comma-separated (e.g. Fred, Taiwo) = a calendar each.'],
@@ -172,6 +173,7 @@ function blocked_(lead, s, now, w) {
 /* ---------------- web app ---------------- */
 function doGet() { return ContentService.createTextOutput('Maystone Nuvora dialler is running.'); }
 function doPost(e) {
+  if (e && e.parameter && e.parameter.CallSid) return twiml_(e.parameter);   // Twilio asking what to do with a browser call
   var req = {}; try { req = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false, error: 'Bad request.' }); }
   try {
     var w = who_(req.session); if (!w) return out_({ ok: false, auth: false, error: 'Please log in again.' });
@@ -192,8 +194,8 @@ function doPost(e) {
     if (!w.staff) return out_({ ok: false, error: 'Staff only.' });
     if (a === 'nvAdmin') return out_(admin_(s));
     if (a === 'nvTestStart') return out_(testStart_(w, d, s, req));
-    if (a === 'nvSetKey') return out_(setKey_(req.key));
-    if (a === 'nvSetupTelnyx') return out_(withLock_(function () { return setupTelnyx_(s); }));
+    if (a === 'nvSetKey') return out_(setKey_(req));
+    if (a === 'nvSetupTelnyx' || a === 'nvSetupCalls') return out_(withLock_(function () { return setupCalls_(s); }));
     if (a === 'nvSaveDialer') return out_(saveDialer_(req));
     if (a === 'nvSetDialer') return out_(withLock_(function () { return setDialer_(req); }));
     if (a === 'nvAllBookings') return out_(bookings_(w, true));
@@ -207,11 +209,11 @@ function withLock_(fn) { var l = LockService.getScriptLock(); if (!l.tryLock(200
 function me_(w) {
   var s = settings_(), d = dialer_(w), on = w.staff || (d && d['On trial'] === true);
   if (!on) return { ok: true, on: false };
-  var key = !!PropertiesService.getScriptProperties().getProperty('TELNYX_KEY');
+  var key = !!PropertiesService.getScriptProperties().getProperty('TW_APP');
   var now = new Date();
   return { ok: true, on: true, staff: w.staff, name: w.name, partner: s['Partner name'], live: String(s['Live (agreement signed)']).toLowerCase() === 'yes',
     number: d ? String(d['US number'] || '') : '', calendly: d ? String(d['Calendly link'] || '') : '',
-    telnyx: key && !!(d && d['Telnyx credential ID'] && d['US number']),
+    telnyx: key && !!fromOf_(d, w), provider: 'twilio',
     ukCutoff: Number(s['UK cut-off hour']), earliest: Number(s['Earliest hour (their time)']), latest: Number(s['Latest hour (their time)']),
     ukNow: Utilities.formatDate(now, UK, 'HH:mm') };
 }
@@ -247,8 +249,9 @@ function start_(w, d, s, req) {
   var practice = !!req.practice, today = Utilities.formatDate(now, UK, 'yyyy-MM-dd'), tt = String(lead['Tries today'] || '').split(':');
   if (!practice) setCells_(sh, t.head, lead._row, { Tries: (Number(lead.Tries) || 0) + 1, 'Tries today': today + ':' + ((tt[0] === today ? Number(tt[1]) || 0 : 0) + 1), 'Last called': now });
   var calls = ss_().getSheetByName('Calls'), id = 'C' + now.getTime().toString(36).toUpperCase();
-  calls.appendRow([id, w.email, w.name, lead['Lead ID'], lead.Clinic, e164_(lead.Phone), d ? String(d['US number'] || '') : '', now, '', '', '', '', '', '', '', practice]);
-  return { ok: true, callId: id, to: e164_(lead.Phone), from: d ? String(d['US number'] || '') : '' };
+  if (!practice && overCap_(s)) return { ok: false, error: 'Today\'s call budget is used up. Tell Harvey.' };
+  calls.appendRow([id, w.email, w.name, lead['Lead ID'], lead.Clinic, e164_(lead.Phone), fromOf_(d, w), now, '', '', '', '', '', '', '', practice]);
+  return { ok: true, callId: id, to: e164_(lead.Phone), from: fromOf_(d, w) };
 }
 /** Staff only: a real test call to any US or UK number (e.g. Harvey's own mobile). Logged, costs real money. */
 function testStart_(w, d, s, req) {
@@ -258,25 +261,60 @@ function testStart_(w, d, s, req) {
   if (!/^\+44/.test(to)) to = e164_(to);
   if (hourIn_(UK, new Date()) >= Number(s['UK cut-off hour'])) return { ok: false, error: 'Calls stop at ' + s['UK cut-off hour'] + ':00 UK time.' };
   var now = new Date(), id = 'T' + now.getTime().toString(36).toUpperCase();
-  ss_().getSheetByName('Calls').appendRow([id, w.email, w.name, 'TEST', 'Staff test call', to, d ? String(d['US number'] || '') : '', now, '', '', '', '', '', '', 'Staff test', false]);
-  return { ok: true, callId: id, to: to, from: d ? String(d['US number'] || '') : '' };
+  ss_().getSheetByName('Calls').appendRow([id, w.email, w.name, 'TEST', 'Staff test call', to, fromOf_(d, w), now, '', '', '', '', '', '', 'Staff test', false]);
+  return { ok: true, callId: id, to: to, from: fromOf_(d, w) };
 }
 function token_(w, d, s) {
-  var key = PropertiesService.getScriptProperties().getProperty('TELNYX_KEY');
-  if (!key) return { ok: false, error: 'Telnyx isn\'t connected yet.' };
-  if (!d || !d['Telnyx credential ID']) return { ok: false, error: 'You don\'t have a calling login yet. Ask Harvey.' };
+  var p = PropertiesService.getScriptProperties(), app = p.getProperty('TW_APP'), ksid = p.getProperty('TW_KEY_SID'), ksec = p.getProperty('TW_KEY_SECRET'), acc = p.getProperty('TW_SID');
+  if (!app || !ksid || !ksec) return { ok: false, error: 'Calling isn\'t set up yet. Ask Harvey.' };
+  if (!fromOf_(d, w)) return { ok: false, error: 'You don\'t have a US number yet. Ask Harvey.' };
   if (hourIn_(UK, new Date()) >= Number(s['UK cut-off hour'])) return { ok: false, error: 'Calls stop at ' + s['UK cut-off hour'] + ':00 UK time.' };
   if (String(s['Live (agreement signed)']).toLowerCase() !== 'yes' && !w.staff) return { ok: false, error: 'The Nuvora trial hasn\'t started yet.' };
-  var r = tx_('post', 'telephony_credentials/' + d['Telnyx credential ID'] + '/token', null, true);
-  if (r.code >= 300) return { ok: false, error: 'Telnyx said no (' + r.code + ').' };
-  return { ok: true, token: r.text, number: String(d['US number']) };
+  var now = Math.floor(Date.now() / 1000), b64 = function (o) { return Utilities.base64EncodeWebSafe(typeof o === 'string' ? o : JSON.stringify(o)).replace(/=+$/, ''); };
+  var head = b64({ typ: 'JWT', alg: 'HS256', cty: 'twilio-fpa;v=1' });
+  var body = b64({ jti: ksid + '-' + now, iss: ksid, sub: acc, iat: now, nbf: now - 5, exp: now + 4 * 3600,
+    grants: { identity: idOf_(w.email), voice: { outgoing: { application_sid: app } } } });
+  var sig = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(head + '.' + body, ksec)).replace(/=+$/, '');
+  return { ok: true, token: head + '.' + body + '.' + sig, number: fromOf_(d, w), provider: 'twilio' };
+}
+/** The US number a person calls from: their own, or (staff without one) the first number on the account. */
+function fromOf_(d, w) {
+  var n = d ? String(d['US number'] || '').trim() : '';
+  if (!n && w && w.staff) n = PropertiesService.getScriptProperties().getProperty('TW_FROM') || '';
+  return n;
+}
+function idOf_(email) { return 'u' + Utilities.newBlob(String(email).toLowerCase()).getBytes().map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
+function emailOf_(id) { var h = String(id || '').replace(/^client:/, '').replace(/^u/, ''), bytes = []; for (var i = 0; i < h.length; i += 2) bytes.push(parseInt(h.substr(i, 2), 16)); return Utilities.newBlob(bytes).getDataAsString(); }
+/** Rough daily cap from our own call log (Twilio has no hard spend cap per day). */
+function overCap_(s) {
+  var cap = Number(s['Daily spend limit $']) || 0; if (!cap) return false;
+  var today = Utilities.formatDate(new Date(), UK, 'yyyy-MM-dd'), spent = 0;
+  rows_(ss_().getSheetByName('Calls')).rows.forEach(function (c) { if (c.Started instanceof Date && Utilities.formatDate(c.Started, UK, 'yyyy-MM-dd') === today) spent += Number(c['Est cost $']) || 0; });
+  return spent >= cap;
+}
+/** Twilio's request when a rep presses Call: re-checks everything server-side, then dials from the rep's own number. */
+function twiml_(q) {
+  var xml = function (inner) { return ContentService.createTextOutput('<?xml version="1.0" encoding="UTF-8"?><Response>' + inner + '</Response>').setMimeType(ContentService.MimeType.XML); };
+  var no = function (why) { return xml('<Say voice="alice" language="en-GB">' + why + '</Say><Hangup/>'); };
+  var p = PropertiesService.getScriptProperties();
+  if (q.AccountSid !== p.getProperty('TW_SID') || q.ApplicationSid !== p.getProperty('TW_APP')) return no('Not allowed.');
+  var s = settings_(), email = emailOf_(q.From || q.Caller), staff = STAFF_EMAILS.indexOf(email) !== -1;
+  var dl = rows_(ss_().getSheetByName('Dialers')).rows.filter(function (r) { return String(r.Email).toLowerCase() === email; })[0];
+  if (!staff && !(dl && dl['On trial'] === true)) return no('You are not on this offer.');
+  if (hourIn_(UK, new Date()) >= Number(s['UK cut-off hour'])) return no('Calls are closed for today.');
+  if (!staff && String(s['Live (agreement signed)']).toLowerCase() !== 'yes') return no('The trial has not started yet.');
+  var to = String(q.To || '').replace(/[^\d+]/g, '');
+  var okTo = /^\+1\d{10}$/.test(to) || (staff && /^\+44\d{10}$/.test(to));
+  if (!okTo) return no('That number is not allowed.');
+  var from = fromOf_(dl, { staff: staff }); if (!from) return no('No calling number set up.');
+  return xml('<Dial callerId="' + from + '" answerOnBridge="true" timeLimit="1800" timeout="30"><Number>' + to + '</Number></Dial>');
 }
 function end_(w, s, req) {
   var sh = ss_().getSheetByName('Calls'), t = rows_(sh), c = t.rows.filter(function (r) { return r['Call ID'] === req.callId && String(r['Rep email']).toLowerCase() === w.email; })[0];
   if (!c) return { ok: false, error: 'Call not found.' };
   var sec = Math.max(0, Math.min(4 * 3600, Math.round(Number(req.seconds) || 0))), mins = sec ? Math.ceil(sec / 60) : 0;
   setCells_(sh, t.head, c._row, { Answered: !!req.answered, Ended: new Date(), Seconds: sec, 'Billable mins': mins,
-    'Est cost $': c.Practice === true ? 0 : Math.round(mins * Number(s['Cost per minute $']) * 10000) / 10000, 'Telnyx call ID': String(req.telnyxId || '') });
+    'Est cost $': c.Practice === true ? 0 : Math.round(mins * Number(s['Cost per minute $']) * 10000) / 10000, 'Twilio call ID': String(req.telnyxId || '') });
   return { ok: true };
 }
 function outcome_(w, req) {
@@ -449,7 +487,7 @@ function admin_(s) {
   var nums = dialers.filter(function (d) { return String(d['US number']).trim(); }).length, share = Number(s['Partner share of costs']);
   var list = Object.keys(months).sort().reverse().map(function (k) { var m = months[k]; m.numbers = nums * Number(s['Number cost per month $']); m.total = Math.round((m.cost + m.numbers) * 100) / 100; m.partner = Math.round(m.total * share * 100) / 100; m.cost = Math.round(m.cost * 100) / 100; return m; });
   return { ok: true, months: list, dialers: dialers.map(function (d) { return { row: d._row, name: d.Name, email: d.Email, on: d['On trial'] === true, number: d['US number'], calendly: d['Calendly link'], cred: !!d['Telnyx credential ID'] }; }),
-    sheet: ss_().getUrl(), keySet: !!PropertiesService.getScriptProperties().getProperty('TELNYX_KEY'), live: String(s['Live (agreement signed)']).toLowerCase() === 'yes' };
+    sheet: ss_().getUrl(), keySet: !!PropertiesService.getScriptProperties().getProperty('TW_TOKEN'), live: String(s['Live (agreement signed)']).toLowerCase() === 'yes' };
 }
 function saveDialer_(req) {
   var sh = ss_().getSheetByName('Dialers'), t = rows_(sh), d = t.rows.filter(function (r) { return r._row === Number(req.row); })[0];
@@ -459,63 +497,75 @@ function saveDialer_(req) {
   setCells_(sh, t.head, d._row, { 'Calendly link': cal, 'On trial': req.on === true });
   return { ok: true };
 }
-function setKey_(key) {
-  key = String(key || '').trim();
-  if (!/^KEY[0-9A-Za-z_\-]{20,}$/.test(key)) return { ok: false, error: 'That doesn\'t look like a Telnyx API key (they start with KEY).' };
-  PropertiesService.getScriptProperties().setProperty('TELNYX_KEY', key);
-  var test = tx_('get', 'outbound_voice_profiles?page[size]=1');
-  if (test.code !== 200) { PropertiesService.getScriptProperties().deleteProperty('TELNYX_KEY'); return { ok: false, error: 'Telnyx didn\'t accept that key (' + test.code + ').' }; }
-  return { ok: true, message: 'Telnyx key saved. Now press "Set up Telnyx".' };
+function setKey_(req) {
+  var sid = String(req.sid || '').trim(), tok = String(req.token || '').trim();
+  if (!/^AC[0-9a-f]{32}$/.test(sid)) return { ok: false, error: 'The Account SID starts with AC (Twilio Console home page).' };
+  if (!/^[0-9a-f]{32}$/.test(tok)) return { ok: false, error: 'The Auth Token is 32 letters/numbers (Console home page, press show).' };
+  var p = PropertiesService.getScriptProperties(); p.setProperties({ TW_SID: sid, TW_TOKEN: tok });
+  var test = tw_('get', '.json');
+  if (test.code !== 200) { p.deleteProperty('TW_TOKEN'); return { ok: false, error: 'Twilio didn\'t accept those (' + test.code + ').' }; }
+  return { ok: true, message: 'Twilio connected (' + (test.json && test.json.type === 'Trial' ? 'TRIAL account: upgrade it to ring clinics' : 'full account') + '). Now press "Set up calling".' };
 }
-function tx_(method, path, body, raw) {
-  var key = PropertiesService.getScriptProperties().getProperty('TELNYX_KEY');
-  var o = { method: method, muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + key, Accept: raw ? 'text/plain' : 'application/json' } };
-  if (body) { o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
-  var r = UrlFetchApp.fetch(TX + path, o), text = r.getContentText(), json = null;
-  if (!raw) { try { json = JSON.parse(text); } catch (e) {} }
+function tw_(method, path, form, base) {
+  var p = PropertiesService.getScriptProperties(), sid = p.getProperty('TW_SID'), tok = p.getProperty('TW_TOKEN');
+  var o = { method: method, muteHttpExceptions: true, headers: { Authorization: 'Basic ' + Utilities.base64Encode(sid + ':' + tok) } };
+  if (form) o.payload = form;
+  var r = UrlFetchApp.fetch((base || TW + sid) + path, o), text = r.getContentText(), json = null;
+  try { json = JSON.parse(text); } catch (e) {}
   return { code: r.getResponseCode(), json: json, text: text };
 }
 /**
- * One click: calling profile (US + Canada, plus UK for staff test calls only, daily spend cap), one credential connection, one login per dialer,
- * and your Telnyx US numbers linked to the connection and to the dialers in order. Safe to run again.
+ * One click: an API key for calling tokens, one "TwiML app" pointing at this script (so every call is re-checked here),
+ * and the account's US numbers given to the Nuvora dialers in order. Safe to run again.
  */
-function setupTelnyx_(s) {
-  var p = PropertiesService.getScriptProperties(); if (!p.getProperty('TELNYX_KEY')) return { ok: false, error: 'Paste the Telnyx API key first.' };
+function setupCalls_(s) {
+  var p = PropertiesService.getScriptProperties(); if (!p.getProperty('TW_TOKEN')) return { ok: false, error: 'Paste the Twilio Account SID and Auth Token first.' };
   var log = [];
-  var ovp = p.getProperty('TX_OVP');
-  if (!ovp) {   // GB is allowed only so staff can ring their own UK mobile to test; reps can only dial US numbers (start_ checks)
-    var r1 = tx_('post', 'outbound_voice_profiles', { name: 'Maystone Nuvora dialler', traffic_type: 'conversational', service_plan: 'global',
-      whitelisted_destinations: ['US', 'CA', 'GB'], daily_spend_limit: String(Number(s['Daily spend limit $']).toFixed(2)), daily_spend_limit_enabled: true, concurrent_call_limit: 5 });
-    if (r1.code >= 300) return { ok: false, error: 'Calling profile: ' + r1.text.slice(0, 200) };
-    ovp = r1.json.data.id; p.setProperty('TX_OVP', ovp); log.push('Calling profile made (US/Canada, plus UK for staff test calls; $' + s['Daily spend limit $'] + '/day cap).');
+  migrateToTwilio_(log);
+  if (!p.getProperty('TW_KEY_SECRET')) {
+    var k = tw_('post', '/Keys.json', { FriendlyName: 'Maystone Nuvora dialler' });
+    if (k.code >= 300) return { ok: false, error: 'API key: ' + k.text.slice(0, 200) };
+    p.setProperties({ TW_KEY_SID: k.json.sid, TW_KEY_SECRET: k.json.secret }); log.push('Calling key made.');
   }
-  var conn = p.getProperty('TX_CONN');
-  if (!conn) {
-    var user = 'maystone' + Utilities.getUuid().replace(/-/g, '').slice(0, 12), pass = Utilities.getUuid() + Utilities.getUuid();
-    var r2 = tx_('post', 'credential_connections', { connection_name: 'Maystone Nuvora dialler', user_name: user, password: pass.slice(0, 60), outbound: { outbound_voice_profile_id: ovp } });
-    if (r2.code >= 300) return { ok: false, error: 'Connection: ' + r2.text.slice(0, 200) };
-    conn = r2.json.data.id; p.setProperty('TX_CONN', conn); log.push('Calling connection made.');
+  var voiceUrl = String(s['Voice URL (leave blank)'] || '').trim() || SELF_URL;
+  if (!voiceUrl) return { ok: false, error: 'Deploy the dialler script as a web app first.' };
+  var app = p.getProperty('TW_APP');
+  if (app) { var u = tw_('post', '/Applications/' + app + '.json', { VoiceUrl: voiceUrl, VoiceMethod: 'POST' }); if (u.code >= 300) app = null; }
+  if (!app) {
+    var a = tw_('post', '/Applications.json', { FriendlyName: 'Maystone Nuvora dialler', VoiceUrl: voiceUrl, VoiceMethod: 'POST' });
+    if (a.code >= 300) return { ok: false, error: 'Calling app: ' + a.text.slice(0, 200) };
+    app = a.json.sid; p.setProperty('TW_APP', app); log.push('Calling app made.');
   }
-  var nums = tx_('get', 'phone_numbers?page[size]=50&filter[country_iso_alpha2]=US');
+  var nums = tw_('get', '/IncomingPhoneNumbers.json?PageSize=50');
   if (nums.code !== 200) return { ok: false, error: 'Numbers: ' + nums.text.slice(0, 200) };
-  var list = (nums.json.data || []).filter(function (n) { return n.status === 'active' || !n.status; });
-  list.forEach(function (n) { if (String(n.connection_id) !== String(conn)) { var r = tx_('patch', 'phone_numbers/' + n.id, { connection_id: conn }); log.push(r.code < 300 ? 'Linked ' + n.phone_number + '.' : 'Could not link ' + n.phone_number + '.'); } });
-  var sh = ss_().getSheetByName('Dialers'), t = rows_(sh), used = t.rows.map(function (d) { return String(d['US number']); }), free = list.map(function (n) { return n.phone_number; }).filter(function (n) { return used.indexOf(n) === -1; });
+  var list = (nums.json.incoming_phone_numbers || []).map(function (n) { return n.phone_number; }).filter(function (n) { return /^\+1\d{10}$/.test(n); });
+  if (list.length) p.setProperty('TW_FROM', list[0]);
+  var sh = ss_().getSheetByName('Dialers'), t = rows_(sh), used = t.rows.map(function (d) { return String(d['US number']); }), free = list.filter(function (n) { return used.indexOf(n) === -1; });
   t.rows.forEach(function (d) {
-    if (d['On trial'] !== true) return;
-    var set = {};
-    if (!String(d['US number']).trim() && free.length) set['US number'] = free.shift();
-    if (!d['Telnyx credential ID']) {
-      var r3 = tx_('post', 'telephony_credentials', { connection_id: conn, name: 'Maystone ' + d.Name, tag: 'nuvora' });
-      if (r3.code < 300) set['Telnyx credential ID'] = r3.json.data.id; else log.push('No login for ' + d.Name + ': ' + r3.text.slice(0, 120));
-    }
-    if (Object.keys(set).length) { setCells_(sh, t.head, d._row, set); log.push(d.Name + ': ' + Object.keys(set).join(' + ') + ' set.'); }
+    if (d['On trial'] !== true || String(d['US number']).trim() || !free.length) return;
+    var n = free.shift(); setCells_(sh, t.head, d._row, { 'US number': n }); log.push(d.Name + ' gets ' + n + '.');
   });
-  var missing = t.rows.filter(function (d) { return d['On trial'] === true; }).length - list.length;
-  if (missing > 0) log.push('Buy ' + missing + ' more US number' + (missing === 1 ? '' : 's') + ' in Telnyx, then press Set up Telnyx again.');
+  var missing = t.rows.filter(function (d) { return d['On trial'] === true && !String(d['US number']).trim(); }).length - free.length;
+  t = rows_(sh); missing = t.rows.filter(function (d) { return d['On trial'] === true && !String(d['US number']).trim(); }).length;
+  if (missing > 0) log.push('Buy ' + missing + ' more US number' + (missing === 1 ? '' : 's') + ' in Twilio, then press Set up calling again.');
   return { ok: true, message: log.join(' ') || 'Everything was already set up.' };
 }
 
+/** 30 Nov: the sheet was made with Telnyx prices and headings. Bring them in line with Twilio (only touches our own settings/headings). */
+function migrateToTwilio_(log) {
+  var ss = ss_(), st = ss.getSheetByName('Settings'), vals = st.getRange(2, 1, st.getLastRow() - 1, 3).getValues(), changed = 0;
+  SETTINGS.forEach(function (def) {
+    vals.forEach(function (r, i) {
+      if (r[0] !== def[0]) return;
+      var old = { 'Cost per minute $': 0.009, 'Number cost per month $': 1 }[def[0]];
+      if (old !== undefined && Number(r[1]) === old) { st.getRange(i + 2, 2, 1, 2).setValues([[def[1], def[2]]]); changed++; }
+      else if (/Telnyx/.test(String(r[2]))) { st.getRange(i + 2, 3).setValue(def[2]); changed++; }
+    });
+  });
+  var calls = ss.getSheetByName('Calls'), head = calls.getRange(1, 1, 1, calls.getLastColumn()).getValues()[0], k = head.indexOf('Telnyx call ID');
+  if (k !== -1) { calls.getRange(1, k + 1).setValue('Twilio call ID'); changed++; }
+  if (changed) { CacheService.getScriptCache().remove('settings'); log.push('Prices and headings switched to Twilio.'); }
+}
 /** Sunday import helper: paste Nuvora's rows into Leads (any order of their columns with matching headings),
  *  then run this to give them IDs and the week, and mark duplicate phone numbers so they're never dealt. */
 function tidyLeads() {

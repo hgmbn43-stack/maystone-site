@@ -1,6 +1,6 @@
 /* Maystone portal – Nuvora Scaling offer (v2, 29 Nov 2026).
  * - Lives inside Leads: reps on Nuvora get an offer switch (UK trades by day, Nuvora US clinics in the evening).
- * - Manual click-to-call in the browser via Telnyx, one call at a time; practice mode until Telnyx is connected.
+ * - Manual click-to-call in the browser via Twilio (Voice JS SDK), one call at a time; practice mode until Twilio is connected.
  * - Bookings with Fred (UK + clinic time), admin bookings view with held / no-show results.
  * - One fair leaderboard across offers (MSNuvora.board).
  * Only reps switched on in Admin > Nuvora (and staff) see any of it.
@@ -8,7 +8,7 @@
 (function () {
   var API = window.NV_API || '';
   var DEMO = !API || /[?&]demo\b/.test(location.search);
-  var SDK = 'https://cdn.jsdelivr.net/npm/@telnyx/webrtc@2.27.4/lib/bundle.js';
+  var SDK = 'https://cdn.jsdelivr.net/npm/@twilio/voice-sdk@2.18.5/dist/twilio.min.js';
   var NV = { me: null, leads: null, free: 0, tab: 'now', open: null, call: null, client: null, tokenAt: 0, asked: false, cbs: [], board: null, mine: null };
   var OUT = [['No answer', '📵'], ['Voicemail', '📨'], ['Call back', '🕑'], ['Booked', '📅'], ['Not interested', '✋'], ['Wrong number', '❌'], ['Do not call', '⛔']];
   var CLOSED = ['Booked', 'Not interested', 'Wrong number', 'Do not call', 'Duplicate'];
@@ -409,7 +409,7 @@
     act('get', function () { call('nvGet').then(function (r) { toast('<b>' + esc(r.ok ? r.message : r.error) + '</b>', r.ok); load(); }); });
     act('dial', function () { dial(lead()); });
     act('hang', function () { hangup(); });
-    act('mute', function () { var c = NV.call; if (!c) return; c.muted = !c.muted; try { if (c.tx) c.muted ? c.tx.muteAudio() : c.tx.unmuteAudio(); } catch (e) {} draw(); });
+    act('mute', function () { var c = NV.call; if (!c) return; c.muted = !c.muted; try { if (c.tx) c.tx.mute(c.muted); } catch (e) {} draw(); });
     act('save', function () {
       var l = lead(); if (!l) return;
       var st = pick || (l.status !== 'New' ? l.status : ''); if (!st) { say('Tap how the call went first.'); return; }
@@ -435,33 +435,28 @@
 
   /* ---------- calling ---------- */
   function loadSdk() {
-    if (window.TelnyxWebRTC) return Promise.resolve();
+    if (window.Twilio && window.Twilio.Device) return Promise.resolve();
     return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = SDK; s.onload = ok; s.onerror = function () { bad(new Error('Couldn\'t load the calling software.')); }; document.head.appendChild(s); });
   }
+  /** A Twilio "Device" for outgoing calls. Tokens last 4 hours; refreshed before they run out. */
   function client() {
-    if (NV.client && Date.now() - NV.tokenAt < 20 * 3600000) return Promise.resolve(NV.client);
+    if (NV.client && Date.now() - NV.tokenAt < 3 * 3600000) return Promise.resolve(NV.client);
     return call('nvToken').then(function (r) {
       if (!r.ok) throw new Error(r.error);
       return loadSdk().then(function () {
-        return new Promise(function (ok, bad) {
-          try { if (NV.client) NV.client.disconnect(); } catch (e) {}
-          var c = new window.TelnyxWebRTC.TelnyxRTC({ login_token: r.token }), done = false;
-          c.on('telnyx.ready', function () { if (!done) { done = true; NV.client = c; NV.tokenAt = Date.now(); ok(c); } });
-          c.on('telnyx.error', function (e) { if (!done) { done = true; bad(new Error('Calling login failed: ' + (e && e.message || e))); } });
-          c.on('telnyx.notification', onNote);
-          c.connect();
-          setTimeout(function () { if (!done) { done = true; bad(new Error('Calling login timed out. Try again.')); } }, 12000);
-        });
+        if (NV.client) { try { NV.client.updateToken(r.token); NV.tokenAt = Date.now(); return NV.client; } catch (e) { try { NV.client.destroy(); } catch (x) {} } }
+        var d = new window.Twilio.Device(r.token, { codecPreferences: ['opus', 'pcmu'], closeProtection: 'You\'re on a call.', logLevel: 'warn' });
+        d.on('error', function (e) { say('Calling error: ' + (e && (e.message || e.code) || e)); });
+        NV.client = d; NV.tokenAt = Date.now(); return d;
       });
     });
   }
-  function onNote(n) {
-    var c = NV.call; if (!c || !n || n.type !== 'callUpdate' || !n.call || (c.tx && n.call.id !== c.tx.id)) return;
-    var s = n.call.state;
-    if (s === 'trying' || s === 'requesting' || s === 'new') setState('Calling…');
-    else if (s === 'ringing' || s === 'early') setState('Ringing…');
-    else if (s === 'active') { if (!c.answeredAt) c.answeredAt = Date.now(); setState('Connected'); tick(); }
-    else if (s === 'hangup' || s === 'destroy' || s === 'purge') finish();
+  /** Wire a Twilio Call to the screen. With answerOnBridge, "accept" fires when the clinic picks up. */
+  function watch(tx) {
+    tx.on('ringing', function () { setState('Ringing…'); });
+    tx.on('accept', function () { var c = NV.call; if (!c) return; if (!c.answeredAt) c.answeredAt = Date.now(); setState('Connected'); tick(); });
+    ['disconnect', 'cancel', 'reject'].forEach(function (ev) { tx.on(ev, function () { finish(); }); });
+    tx.on('error', function (e) { say('Call error: ' + (e && (e.message || e.code) || e)); finish(); });
   }
   function setState(t) { if (!NV.call) return; NV.call.label = t; var e = NV.root && NV.root.querySelector('[data-nvstate]'); if (e) e.textContent = t; }
   function tick() { var c = NV.call; if (!c || c.ended || !c.answeredAt) return; var e = NV.root && NV.root.querySelector('[data-nvtimer]'); if (e) e.textContent = mmss((Date.now() - c.answeredAt) / 1000); clearTimeout(c.t); c.t = setTimeout(tick, 1000); }
@@ -475,19 +470,19 @@
         if (!r.ok) throw new Error(r.error);
         NV.call.callId = r.callId;
         if (practice) { setState('Ringing… (practice)'); NV.call.sim = setTimeout(function () { if (NV.call && !NV.call.ended) { NV.call.answeredAt = Date.now(); setState('Connected (practice)'); tick(); } }, 2500); return; }
-        NV.call.tx = c.newCall({ destinationNumber: r.to, callerNumber: r.from, audio: true, remoteElement: audioEl() });
         setState('Calling…');
+        return c.connect({ params: { To: r.to } }).then(function (tx) { NV.call.tx = tx; watch(tx); });
       });
     }).catch(function (e) { NV.call = null; draw(); say(e.message); });
   }
   function audioEl() { var a = document.getElementById('nv-audio'); if (!a) { a = document.createElement('audio'); a.id = 'nv-audio'; a.autoplay = true; document.body.appendChild(a); } return a; }
-  function hangup() { var c = NV.call; if (!c) return; if (c.tx) { try { c.tx.hangup(); } catch (e) {} setTimeout(function () { if (NV.call === c && !c.ended) finish(); }, 2500); } else finish(); }
+  function hangup() { var c = NV.call; if (!c) return; if (c.tx) { try { c.tx.disconnect(); } catch (e) {} setTimeout(function () { if (NV.call === c && !c.ended) finish(); }, 2500); } else finish(); }
   function finish() {
     var c = NV.call; if (!c || c.ended) return;
     c.ended = true; clearTimeout(c.t); clearTimeout(c.sim);
     var secs = c.answeredAt ? (Date.now() - c.answeredAt) / 1000 : 0;
     c.label = c.answeredAt ? 'Call ended · ' + mmss(secs) : 'No answer';
-    if (c.callId) call('nvEnd', { callId: c.callId, seconds: secs, answered: !!c.answeredAt, telnyxId: c.tx ? c.tx.id : '' });
+    if (c.callId) call('nvEnd', { callId: c.callId, seconds: secs, answered: !!c.answeredAt, telnyxId: c.tx && c.tx.parameters ? c.tx.parameters.CallSid || '' : '' });
     draw(); say(c.label + '. Tap how it went, then Save.');
   }
   window.addEventListener('beforeunload', function (e) { if (NV.call && !NV.call.ended) { e.preventDefault(); e.returnValue = 'You\'re on a call.'; } });
@@ -519,8 +514,8 @@
       var r = rs[0], bk = rs[1]; if (!r.ok) { root.innerHTML = '<div class="ms-empty">' + esc(r.error) + '</div>'; return; }
       var team = ((B().admin && B().admin()) || {}).users || [], dmap = {}; r.dialers.forEach(function (d) { dmap[String(d.email || '').toLowerCase()] = d; dmap['n:' + first(d.name).toLowerCase()] = d; });
       var cur = r.months[0] || { calls: 0, answered: 0, mins: 0, cost: 0, numbers: r.dialers.filter(function (d) { return d.number; }).length, total: 0, partner: 0, booked: 0, reps: {} };
-      var withNum = r.dialers.filter(function (d) { return d.on && d.number && d.cred; }).length, onCount = r.dialers.filter(function (d) { return d.on; }).length;
-      var steps = [[!DEMO, 'Dialler backend deployed'], [r.keySet, 'Telnyx API key saved'], [onCount && withNum === onCount, 'Every Nuvora rep has a US number + calling login (' + withNum + '/' + onCount + ')'], [r.dialers.filter(function (d) { return d.on && d.calendly; }).length === onCount && onCount, 'Calendly links added'], [r.live, 'Live (agreement signed)']];
+      var withNum = r.dialers.filter(function (d) { return d.on && d.number; }).length, onCount = r.dialers.filter(function (d) { return d.on; }).length;
+      var steps = [[!DEMO, 'Dialler backend deployed'], [r.keySet, 'Twilio connected'], [onCount && withNum === onCount, 'Every Nuvora rep has a US number (' + withNum + '/' + onCount + ')'], [r.dialers.filter(function (d) { return d.on && d.calendly; }).length === onCount && onCount, 'Calendly links added'], [r.live, 'Live (agreement signed)']];
       var bks = (bk && bk.bookings) || [], now = Date.now(), dayEnd = new Date(); dayEnd.setHours(23, 59, 59, 999);
       root.innerHTML = '<div class="ms-panel nv-adm"><h2 style="margin-top:0">Nuvora Scaling' + (DEMO ? ' · practice copy' : '') + '</h2>' +
         '<div class="nv-steps">' + steps.map(function (s, i) { return '<div class="' + (s[0] ? 'ok' : '') + '"><b>' + (s[0] ? '✓' : i + 1) + '</b>' + esc(s[1]) + '</div>'; }).join('') + '</div>' +
@@ -532,9 +527,9 @@
         '<h3>Team calendar</h3><p style="color:var(--muted);margin:0 0 8px">Every taken slot for the next two weeks. Slot times and days are in the dialler sheet\'s Settings tab.</p><div data-admcal>' + teamCalHTML(null, true) + '</div>' +
         '<h3>Calls and costs · ' + esc(cur.month || 'this month') + '</h3><div class="nv-kpis"><div><b>' + cur.calls + '</b><small>dials</small></div><div><b>' + cur.answered + '</b><small>answered</small></div><div><b>' + cur.booked + '</b><small>booked</small></div><div><b>' + cur.mins + '</b><small>billable mins</small></div><div><b>$' + Number(cur.total).toFixed(2) + '</b><small>est. cost incl. numbers</small></div><div><b>$' + Number(cur.partner).toFixed(2) + '</b><small>Nuvora\'s half</small></div></div>' +
         (Object.keys(cur.reps).length ? '<table class="nv-tbl" style="margin-top:10px"><tr><th>Rep</th><th>Dials</th><th>Mins</th><th>Booked</th></tr>' + Object.keys(cur.reps).map(function (k) { var x = cur.reps[k]; return '<tr><td>' + esc(k) + '</td><td>' + x.calls + '</td><td>' + x.mins + '</td><td>' + x.booked + '</td></tr>'; }).join('') + '</table>' : '') +
-        '<p style="color:var(--muted);font-size:13px">Estimate at $0.009/min + $1/number. Put the real Telnyx bill on the statement.</p>' +
-        '<h3>Telnyx</h3>' + (r.keySet ? '<p>✓ API key saved.</p>' : '<p>Paste your Telnyx API key (Telnyx › Keys & credentials › API keys). It\'s stored in the dialler script, never on this page.</p><div class="row"><input id="nv-key" type="password" placeholder="KEY…" style="flex:1;min-width:220px"><button class="btn acc" id="nv-key-save" type="button">Save key</button></div>') +
-        '<p style="margin-top:10px"><button class="btn out" id="nv-setup" type="button"' + (r.keySet ? '' : ' disabled') + '>Set up Telnyx</button> <small style="color:var(--muted)">Buy one US number per Nuvora rep in Telnyx first. Safe to press again.</small></p>' +
+        '<p style="color:var(--muted);font-size:13px">Estimate at $0.018/min (Twilio US calls + browser) + $1.15/number. Put the real Twilio bill on the statement.</p>' +
+        '<h3>Twilio</h3>' + (r.keySet ? '<p>✓ Twilio connected.</p>' : '<p>From the Twilio Console home page, paste the <b>Account SID</b> and <b>Auth Token</b>. They\'re stored in the dialler script, never on this page.</p><div class="row"><input id="nv-sid" placeholder="Account SID (AC…)" style="flex:1;min-width:200px"><input id="nv-key" type="password" placeholder="Auth Token" style="flex:1;min-width:200px"><button class="btn acc" id="nv-key-save" type="button">Connect</button></div>') +
+        '<p style="margin-top:10px"><button class="btn out" id="nv-setup" type="button"' + (r.keySet ? '' : ' disabled') + '>Set up calling</button> <small style="color:var(--muted)">Buy one US number per Nuvora rep in Twilio first. Safe to press again.</small></p>' +
         '<h3>Calendly links</h3><table class="nv-tbl">' + r.dialers.filter(function (d) { return d.on; }).map(function (d) { return '<tr><td style="width:110px"><b>' + esc(d.name) + '</b></td><td><input data-dcal="' + d.row + '" value="' + esc(d.calendly || '') + '" placeholder="https://calendly.com/…"></td><td style="width:80px"><button class="btn out sm" type="button" data-dsave="' + d.row + '">Save</button></td></tr>'; }).join('') + '</table>' +
         '<h3>Test call</h3><p style="color:var(--muted);margin:0 0 8px">Rings a US number or your own UK mobile from your dialler login. Real call, costs pennies.</p><div class="row"><input id="nv-test-to" placeholder="07… or +1…" style="flex:1;min-width:200px"><button class="btn acc" id="nv-test" type="button">Ring it</button><button class="btn out" id="nv-test-hang" type="button">Hang up</button></div><p id="nv-test-st" style="color:var(--muted)"></p></div>' +
         '<div class="ms-panel" style="margin-top:16px"><h2 style="margin-top:0">What a Nuvora rep sees</h2><div id="nv-admin-dialler"></div></div>';
@@ -551,8 +546,8 @@
       paintBk('up');
       call('nvSlots', {}).then(function (x) { var c = root.querySelector('[data-admcal]'); if (c) c.innerHTML = x.ok ? teamCalHTML(x, true) : esc(x.error); });
       root.querySelectorAll('[data-sw]').forEach(function (b) { b.onclick = function () { var to = !b.classList.contains('on'); b.classList.toggle('on', to); call('nvSetDialer', { email: b.dataset.sw, name: b.dataset.swn, on: to }).then(function (x) { toast('<b>' + esc(x.ok ? x.message : x.error) + '</b>', x.ok); if (!x.ok) b.classList.toggle('on', !to); }); }; });
-      if ($('nv-key-save')) $('nv-key-save').onclick = function () { call('nvSetKey', { key: $('nv-key').value }).then(function (x) { toast('<b>' + esc(x.ok ? x.message : x.error) + '</b>', x.ok); if (x.ok) mountAdmin(root, m); }); };
-      $('nv-setup').onclick = function () { this.disabled = true; this.textContent = 'Setting up…'; call('nvSetupTelnyx').then(function (x) { toast('<b>' + esc(x.ok ? x.message : x.error) + '</b>', x.ok); mountAdmin(root, m); }); };
+      if ($('nv-key-save')) $('nv-key-save').onclick = function () { call('nvSetKey', { sid: $('nv-sid').value, token: $('nv-key').value }).then(function (x) { toast('<b>' + esc(x.ok ? x.message : x.error) + '</b>', x.ok); if (x.ok) mountAdmin(root, m); }); };
+      $('nv-setup').onclick = function () { this.disabled = true; this.textContent = 'Setting up…'; call('nvSetupCalls').then(function (x) { toast('<b>' + esc(x.ok ? x.message : x.error) + '</b>', x.ok); mountAdmin(root, m); }); };
       root.querySelectorAll('[data-dsave]').forEach(function (b) { b.onclick = function () { var row = b.dataset.dsave; call('nvSaveDialer', { row: row, calendly: root.querySelector('[data-dcal="' + row + '"]').value, on: true }).then(function (x) { toast('<b>' + esc(x.ok ? 'Saved' : x.error) + '</b>', x.ok); }); }; });
       $('nv-test').onclick = function () { testCall($('nv-test-to').value, $('nv-test-st')); };
       $('nv-test-hang').onclick = function () { hangup(); };
@@ -560,14 +555,13 @@
     });
   }
   function testCall(to, st) {
-    if (DEMO || !(NV.me && NV.me.telnyx)) { st.textContent = 'Needs Telnyx set up first, and a dialler login with a US number for you.'; return; }
+    if (DEMO || !(NV.me && NV.me.telnyx)) { st.textContent = 'Needs Twilio set up first (Connect, then Set up calling, with at least one US number).'; return; }
     if (NV.call && !NV.call.ended) return;
     NV.call = { id: 'TEST', label: 'Connecting…' }; st.textContent = 'Connecting…';
     client().then(function (c) {
       return call('nvTestStart', { to: to }).then(function (r) {
         if (!r.ok) throw new Error(r.error);
-        NV.call.callId = r.callId; NV.call.tx = c.newCall({ destinationNumber: r.to, callerNumber: r.from, audio: true, remoteElement: audioEl() });
-        st.textContent = 'Ringing ' + r.to + '… press Hang up to end.';
+        NV.call.callId = r.callId; return c.connect({ params: { To: r.to } }).then(function (tx) { NV.call.tx = tx; watch(tx); st.textContent = 'Ringing ' + r.to + '… press Hang up to end.'; });
       });
     }).catch(function (e) { NV.call = null; st.textContent = e.message; });
   }

@@ -95,6 +95,10 @@ async function run(b, admin, fn, time) {
     await p.locator('[data-go="tasks"]').first().click(); await p.waitForTimeout(1200);
     const ac = await p.locator('#ms-main').innerText();
     check(/Nuvora training/.test(ac) && /Sales skills/.test(ac), 'Academy shows Nuvora role track + Sales skills');
+    check(/Pain points and the numbers/.test(ac) && /Objections/.test(ac), 'Nuvora track has the 5 new modules');
+    await p.locator('[data-mod="X-NV1"]').first().click(); await p.waitForTimeout(800);
+    check(/follow-up problem/.test(await p.locator('.ac-lesson').innerText()), 'Nuvora module 1 opens with Taiwo\'s offer');
+    await p.locator('[data-go2="course"]').first().click(); await p.waitForTimeout(900);
     await p.locator('[data-mod="X-SK1"]').click(); await p.waitForTimeout(800);
     check(/myth/.test(await p.locator('.ac-lesson').innerText()), 'tone module flags the 93% myth');
     await p.locator('[data-start="X-SK1"]').click(); await p.waitForTimeout(500);

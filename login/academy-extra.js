@@ -7,63 +7,156 @@
 (function () {
   var PASS = 5;
   var MODS = [
-    /* ---------------- Nuvora role track ---------------- */
-    { id: 'X-NV1', track: 'nuvora', n: 1, mins: 6, title: 'The Nuvora offer', tagline: 'Who you\'re calling, what you\'re booking and the six rules.',
+    /* ---------------- Nuvora role track (from Taiwo's Nuvora Dialer Academy pack, 30 Nov 2026, + sourced research) ---------------- */
+    { id: 'X-NV1', track: 'nuvora', n: 1, mins: 7, title: 'Why Nuvora and the offer', tagline: 'The problem clinics really have, the guarantee, and what you can and can\'t say.',
       anim: { title: 'Nuvora in a minute', scenes: [
-        { k: 'title', big: 'Calling for Nuvora Scaling', sub: 'US aesthetic clinics · evenings UK time', cap: 'In the evening you call for a partner, Nuvora Scaling. Different offer, same skills.' },
-        { k: 'steps', title: 'The job', items: ['Call owner-led aesthetic clinics in the US', 'Ask if they could take on more appointments', 'Book a 15-minute call with Fred', 'Fred does all the selling'], cap: 'Your only job is booking the owner onto a short call with Fred. You never sell and you never talk prices.' },
-        { k: 'rules', items: [['ok', 'Say you\'re calling for Nuvora Scaling'], ['no', 'No calls after 10pm UK'], ['no', 'Never name prescription medicines'], ['no', 'Never promise results'], ['no', 'No pricing'], ['ok', 'Only client results Nuvora has OK\'d']], cap: 'Six rules, no exceptions. Break one and you come off the offer.' }
+        { k: 'title', big: 'Calling for Nuvora Scaling', sub: 'US aesthetic clinics · Fred & Taiwo do the selling', cap: 'In the evening you call for our partner, Nuvora Scaling. Your one job: get the clinic owner booked onto a call with Fred.' },
+        { k: 'steps', title: 'The problem', items: ['Enquiries come in', 'Nobody calls them for hours', 'They go cold', 'The ones who book often don\'t turn up'], cap: 'Most clinics don\'t have a marketing problem. They have a follow-up problem.' },
+        { k: 'steps', title: 'What Nuvora does', items: ['Runs the campaigns', 'Calls every enquiry within 5 minutes', 'Every patient pays a deposit before booking', '15 booked in 30 days, or no monthly fee'], cap: 'Nuvora carries the risk: 15 booked appointments in 30 days, or the clinic doesn\'t pay the monthly fee.' }
       ] },
       lesson: [
-        { t: 'h', id: 'nv-what', x: 'What Nuvora does' },
-        { t: 'p', x: 'Nuvora runs Meta ads for aesthetic clinics, then calls every new enquiry back within 5 minutes. Patients pay a deposit to book, so fewer fail to turn up. Part of the clinic\'s fee is paid on results.' },
-        { t: 'mem', x: 'You book. Fred sells. You never quote a price.' },
-        { t: 'h', id: 'nv-who', x: 'Who you call' },
-        { t: 'p', x: 'Owner-led aesthetic clinics in the US, from Nuvora\'s list. Nuvora screens every lead before it lands in your Leads tab on Sunday. Only call leads from the portal.' },
-        { t: 'h', id: 'nv-when', x: 'When you call' },
-        { t: 'p', x: 'The US is 5 to 8 hours behind the UK. A clinic in New York opens around 1pm UK time; one in Los Angeles around 4pm. The dialler only lets you ring a clinic between 8am and 8pm their time, and it shuts at 10pm UK whatever happens.' },
-        { t: 'table', rows: [['Clinic in', 'Their 9am is', 'Their 5pm is'], ['New York / Miami', '2pm UK', '10pm UK'], ['Chicago / Austin', '3pm UK', '11pm UK (too late)'], ['Denver', '4pm UK', '12am UK (too late)'], ['Los Angeles', '5pm UK', '1am UK (too late)']] },
-        { t: 'tip', x: 'West coast clinics are best rung between 4pm and 9:30pm UK. East coast from 1pm.' },
-        { t: 'h', id: 'nv-rules', x: 'The six rules' },
-        { t: 'list', x: ['Always say you\'re calling for Nuvora Scaling (not Maystone).', 'No calls after 10pm UK time.', 'Never name prescription medicines. Say "treatments" or "injectables".', 'Never promise results.', 'No pricing: "fred goes through that, it depends on the clinic."', 'Only mention a client result if Nuvora has OK\'d it.'] },
-        { t: 'h', id: 'nv-pay', x: 'How it scores' },
-        { t: 'p', x: 'Every call you book with Fred goes on the same leaderboard as previews. Until Nuvora has 200 real dials, a booking with Fred counts the same as a preview. After that the points adjust to how hard each yes really is to get, so nobody is punished for being on a harder offer.' }
+        { t: 'h', id: 'nv-prob', x: 'The problem clinics actually have' },
+        { t: 'p', x: 'Most clinics don\'t have a marketing problem. They have a follow-up problem. Enquiries come in, nobody calls them back for hours, and they go cold. The ones who do book often don\'t turn up. And most agencies get paid every month whether any of that gets fixed or not.' },
+        { t: 'h', id: 'nv-offer', x: 'The offer' },
+        { t: 'list', x: ['Nuvora runs the campaigns.', 'Their team calls every enquiry within 5 minutes. A real person, not a bot.', 'Every patient pays a deposit before they\'re booked, so they turn up.', 'The guarantee: 15 booked appointments in 30 days, or the clinic doesn\'t pay Nuvora\'s monthly fee.'] },
+        { t: 'mem', x: '15 booked appointments in 30 days, or no monthly fee.' },
+        { t: 'p', x: 'Why they\'re that confident: they work the numbers backwards before promising anything (ad spend → cost per lead → leads that book → patients who turn up), so they know 15 is realistic before they put their fee on the line.' },
+        { t: 'h', id: 'nv-proof', x: 'The only proof you can use' },
+        { t: 'list', x: ['Renew Medi Clinic, Brighton: patients Nuvora booked have spent about £21,800, with around £20,000 more expected from one patient.', 'Alula Aesthetics added Nuvora\'s social media two weeks after signing up for campaigns.', 'They interview clinic owners across the US on their show: talknuvorascaling.com.'] },
+        { t: 'tip', x: 'Never round results up and never make one up. Nuvora has no US campaign results yet: if asked, say most results so far are from UK clinics.' },
+        { t: 'h', id: 'nv-who', x: 'Who\'s behind it' },
+        { t: 'p', x: 'Taiwo started as a setter, so he knows your seat. He built Nuvora with his co-founder Fred, who takes the calls you book. They\'re early, growing fast and moving into the US, starting with clinics in Georgia.' },
+        { t: 'h', id: 'nv-never', x: 'Never say' },
+        { t: 'list', x: ['Any price, fee, setup cost, deposit amount or ad budget.', '"You pay nothing at all." (The guarantee covers the monthly fee only.)', 'Any result that isn\'t above, or any US results.', 'Anything about a patient\'s body or what they "need". Talk bookings, not appearance.', 'Prescription medicine brand names. Say "treatments" or "injectables".'] }
       ],
       quiz: [
-        { q: 'Who does the selling on a Nuvora call?', opts: ['You', 'Fred', 'Harvey', 'The clinic\'s receptionist'], a: 1, why: 'You book the owner onto a 15-minute call. Fred sells.', topic: 'What Nuvora does' },
-        { q: 'The owner asks "how much is it?" What do you say?', opts: ['Give a rough price', '"Fred goes through that, it depends on the clinic."', '"It\'s cheap, don\'t worry."', 'Hang up'], a: 1, why: 'No pricing, ever. Fred goes through it.', topic: 'The six rules' },
-        { q: 'Who do you say you\'re calling from?', opts: ['Maystone', 'Nuvora Scaling', 'Meta', 'Just your first name'], a: 1, why: 'Rule one: always say Nuvora Scaling.', topic: 'The six rules' },
-        { q: 'It\'s 9:50pm UK and a Chicago clinic is open. Can you call?', opts: ['Yes, until 10pm UK', 'No, never after 9pm', 'Yes, they\'re open', 'Only if they asked'], a: 0, why: 'The hard stop is 10pm UK. Before that, if it\'s 8am–8pm their time, you can call.', topic: 'When you call' },
-        { q: 'The owner asks which injectables Nuvora\'s clients use. What\'s right?', opts: ['Name the main brands', 'Say "treatments" or "injectables", never brand names', 'Guess', 'Read from their website'], a: 1, why: 'Never name prescription medicines.', topic: 'The six rules' },
-        { q: 'Can you tell an owner "this will double your bookings"?', opts: ['Yes if they seem keen', 'Only to busy clinics', 'No, never promise results', 'Yes, Fred will back it up'], a: 2, why: 'Never promise results.', topic: 'The six rules' }
+        { q: 'What is the guarantee?', opts: ['15 booked appointments in 30 days, or no monthly fee', '15 leads or a refund', '10 patients in 60 days', 'Double your bookings'], a: 0, why: 'Exactly that, word for word.', topic: 'The offer' },
+        { q: 'What problem do most clinics really have?', opts: ['Bad websites', 'Too many patients', 'Follow-up: enquiries go cold and people don\'t show', 'Prices too high'], a: 2, why: 'It\'s a follow-up problem, not a marketing problem.', topic: 'The problem clinics actually have' },
+        { q: 'Why do patients turn up?', opts: ['Text reminders only', 'They pay a deposit before they\'re booked', 'Fred calls them', 'They get a discount'], a: 1, why: 'The deposit means they\'ve committed.', topic: 'The offer' },
+        { q: 'A clinic asks for US results. You say:', opts: ['Make up a US clinic', '"Loads, trust me"', 'Hang up', 'Most results so far are from UK clinics'], a: 3, why: 'No US results yet. Never invent one.', topic: 'The only proof you can use' },
+        { q: 'Can you say "you pay nothing at all"?', opts: ['Yes', 'Only if they push', 'No: the guarantee covers the monthly fee only', 'Only to the owner'], a: 2, why: 'It\'s the monthly fee they don\'t pay, not everything.', topic: 'Never say' },
+        { q: 'They ask how much it costs. You:', opts: ['Say it depends on their treatments and Fred runs the numbers', 'Give a rough price', 'Say $500', 'Say it\'s free'], a: 0, why: 'Never a price. Fred covers it.', topic: 'Never say' }
       ] },
-    { id: 'X-NV2', track: 'nuvora', n: 2, mins: 7, title: 'The Nuvora call', tagline: 'The opener, the one question that matters, and how to lock the booking in.',
-      anim: { title: 'A Nuvora call, start to finish', scenes: [
-        { k: 'chat', lines: [['rep', 'hi, is that sarah? it\'s kyle calling from nuvora scaling. we help aesthetic clinics fill their schedules. got 30 seconds?'], ['own', 'go on then.'], ['rep', 'honest question: could you take on more appointments right now?'], ['own', 'yeah, thursdays are dead.']], cap: 'Open, say who you\'re with, then ask the one question that matters.' },
-        { k: 'chat', lines: [['rep', 'nice. we run the ads and call every enquiry back within 5 minutes. fred runs it, he\'ll show you how it\'d work for your clinic. 15 minutes, does tuesday or wednesday suit?'], ['own', 'wednesday.'], ['rep', 'sending the link now while you\'re on.']], cap: 'Give two options, not "when are you free". Send your Calendly while they\'re still on the line.' },
-        { k: 'steps', title: 'After you hang up', items: ['Tap Booked', 'Put in the day and time of the Fred call (UK time)', 'Add a note: what they said', 'Save. It hits the leaderboard'], cap: 'Log it straight away. The time you put in is how Harvey sees when every call with Fred is.' }
+    { id: 'X-NV2', track: 'nuvora', n: 2, mins: 8, title: 'The call, step by step', tagline: 'The "new patients" opener, the reveal, and booking the owner with Fred.',
+      anim: { title: 'A Nuvora call', scenes: [
+        { k: 'chat', lines: [['rep', 'hi, i was just wondering, are you taking on any new patients at the moment?'], ['own', 'yes! what were you looking for?'], ['rep', 'perfect, that\'s actually why i\'m calling. i\'m not booking in myself, sorry to get your hopes up. my name\'s kyle, i\'m calling from nuvora.']], cap: 'Get the yes first, the way a patient would ask. Then reveal who you are in the very next sentence.' },
+        { k: 'chat', lines: [['rep', 'and if you could fill those spaces, roughly how many more a month could you take?'], ['own', 'maybe twenty.'], ['rep', 'nice, so twenty more a month. that\'s exactly what we do: 15 booked appointments in 30 days, and if we don\'t hit 15 you don\'t pay our monthly fee.']], cap: 'Make them own the yes with a number. That number is their pain point, and it goes in your notes for Fred.' },
+        { k: 'steps', title: 'Lock it in', items: ['Two times from the calendar', 'Owner on the call', 'Time in THEIR time zone', 'Email + mobile, brief, Save'], cap: 'Offer two times, confirm the owner will be on it, say the time in their time zone, take their email and mobile, then log it.' }
       ] },
       lesson: [
-        { t: 'h', id: 'nv-open', x: 'The opener' },
-        { t: 'say', x: 'hi, is that [name]? it\'s [you] calling from nuvora scaling. we help aesthetic clinics fill their schedules. got 30 seconds?' },
-        { t: 'h', id: 'nv-key', x: 'The key question' },
-        { t: 'say', x: 'honest question: could you take on more appointments right now?' },
-        { t: 'p', x: 'If yes: explain in one breath (ads, enquiries called back within 5 minutes, deposits so patients show up) and offer two times with Fred. If they say they\'re full: "fair enough, good problem to have. is that every month, or are there quieter patches?" Quiet patches = book the call.' },
-        { t: 'h', id: 'nv-book', x: 'Locking it in' },
-        { t: 'list', x: ['Send your Calendly link while they\'re still on the phone (the dialler has a button for it).', 'Confirm out loud: "fred\'s got you at [time] on [day]. it\'s worth keeping, he\'ll have looked at your clinic beforehand."', 'In the portal: tap Booked, add the Fred call time in UK time, save.'] },
-        { t: 'mem', x: 'A booking only pays if they turn up. Confirm properly.' },
-        { t: 'h', id: 'nv-obj', x: 'Objections' },
-        { t: 'table', rows: [['They say', 'You say'], ['"how much is it?"', '"depends on the clinic, fred goes through it properly. part of it\'s results-based, so it\'s worth the 15 mins."'], ['"we\'ve got a marketing agency"', '"makes sense. are they calling enquiries back within 5 minutes? that\'s usually where bookings get lost."'], ['"just send me an email"', '"can do, but it\'s easier to see it for your clinic. 15 mins with fred, then you decide. does [day] work?"'], ['"not interested"', '"no worries. last thing: are you fully booked, or is there room for more?"'], ['"too busy"', '"totally get it, when\'s a quieter time? I\'ll book it in for then."']] }
+        { t: 'h', id: 'nv-before', x: 'Before you dial' },
+        { t: 'list', x: ['Clinic name, city and the owner\'s name (if listed) in front of you. The dialler shows all of it.', 'Glance at their Instagram or website for 20 seconds: which treatments do they push?', 'Say every time in THEIR time zone, never UK time. The dialler shows their time.'] },
+        { t: 'h', id: 'nv-steps', x: 'The call on one page' },
+        { t: 'table', rows: [['Step', 'You say'], ['1. Opener', '"Hi, I was just wondering, are you taking on any new patients at the moment?"'], ['2. Reveal', '"Perfect, that\'s actually why I\'m calling. I\'m not booking in myself, sorry to get your hopes up. My name\'s [name], I\'m calling from Nuvora."'], ['3. Who is it?', '"Am I speaking to the owner?" or "Is that [owner name]?"'], ['4. Own the yes', '"And if you could fill those spaces, roughly how many more a month could you take?"'], ['5. Pitch', '"Nice, so [number] more a month. That\'s exactly what we do. We get you 15 booked appointments in 30 days, and if we don\'t hit 15, you don\'t pay our monthly fee. Every patient pays a deposit before they\'re booked, so they turn up."'], ['6. Logic close', '"So you\'ve got room for about [number], and you only pay us if we fill it. Is there any reason you wouldn\'t want to see how it works?"'], ['7. Book', '"Next step is a quick call with Fred, our co-founder. He\'ll show you exactly how it\'d work for [clinic]. Are you free [day] at [time] or [day] at [time]?"']] },
+        { t: 'mem', x: 'Get the yes, reveal straight away, make them own a number, then two times with Fred.' },
+        { t: 'tip', x: 'If their number is under 15, don\'t repeat it in the close. Say "you\'ve got room, and you only pay us if we fill it."' },
+        { t: 'h', id: 'nv-rules-op', x: 'The one rule with the opener' },
+        { t: 'p', x: 'Reveal who you are in the very next sentence after their answer. Never give a fake name, never ask about a treatment for yourself, and never let them book you in. If they start booking you, stop them and reveal.' },
+        { t: 'h', id: 'nv-full', x: 'If they say they\'re full' },
+        { t: 'say', x: 'oh nice, is that across everything, or are there treatments with a bit more space?' },
+        { t: 'p', x: 'They name one: that\'s your yes, reveal and carry on. Genuinely full everywhere: "no worries, thanks anyway." Log it and set a call-back for about 60 days.' },
+        { t: 'h', id: 'nv-recep', x: 'Reception' },
+        { t: 'list', x: ['Be warm. They decide if you get through. Don\'t pitch them the whole offer.', '"It\'s about filling those spaces you\'ve got. Is the owner around for two minutes? It\'s quick."', 'With a patient / not in: "When\'s the best time to catch them between patients? And what\'s their first name, so I ask for the right person?"', 'Always leave with something: the owner\'s name, a time to call back, or a direct email.'] },
+        { t: 'h', id: 'nv-lock', x: 'Locking it in (before you hang up)' },
+        { t: 'list', x: ['"And it\'ll be you on the call? It\'s your calendar we\'d be filling, so Fred will want to speak to you directly."', 'Confirm out loud: "So that\'s [day] at [time] Eastern."', '"What\'s the best email and mobile for the invite?"', 'In the dialler: tap Booked, pick the slot, fill the brief (their number of spare slots goes in "What got them interested"), Save.'] }
       ],
       quiz: [
-        { q: 'What\'s the key question on a Nuvora call?', opts: ['"Do you want more clients?"', '"Could you take on more appointments right now?"', '"How much do you spend on ads?"', '"Are you the owner?"'], a: 1, why: 'It\'s honest, easy to answer and tells you straight away if there\'s room.', topic: 'The key question' },
-        { q: 'The owner says "we\'re fully booked". Best reply?', opts: ['Thank them and hang up', 'Ask if every month is full or there are quieter patches', 'Push for a booking anyway', 'Offer a discount'], a: 1, why: 'Most clinics have quiet patches. If they do, book the call.', topic: 'The key question' },
-        { q: 'When do you send your Calendly link?', opts: ['By email the next day', 'While they\'re still on the phone', 'Only if they ask', 'Never, Fred sends it'], a: 1, why: 'Sending it live means the booking actually happens.', topic: 'Locking it in' },
-        { q: 'After booking, what must you put in the portal?', opts: ['Nothing', 'Just "Booked"', 'Booked plus the day and time of the Fred call', 'The clinic\'s revenue'], a: 2, why: 'The time is how everyone sees when the call with Fred is.', topic: 'Locking it in' },
-        { q: '"We\'ve already got a marketing agency." You say:', opts: ['"Ours is better."', '"Are they calling enquiries back within 5 minutes?"', '"How much do you pay them?"', '"Fair enough, bye."'], a: 1, why: 'Speed of call-back is usually where bookings get lost.', topic: 'Objections' },
-        { q: 'Why confirm the time out loud before hanging up?', opts: ['It\'s polite', 'A booking only counts if they turn up', 'Fred asks you to', 'To fill time'], a: 1, why: 'No-shows pay nothing. Confirming makes them more likely to show.', topic: 'Locking it in' }
+        { q: 'What\'s the opener?', opts: ['"Hi, I was just wondering, are you taking on any new patients at the moment?"', '"Hi, is the owner there?"', '"Can I talk to you about marketing?"', '"Do you want more clients?"'], a: 0, why: 'Ask it the way a patient would. They answer it all day.', topic: 'The call on one page' },
+        { q: 'When do you say who you are?', opts: ['At the end', 'Only if asked', 'The very next sentence after their answer', 'After they book you in'], a: 2, why: 'Reveal straight away. Never keep up the patient act.', topic: 'The one rule with the opener' },
+        { q: 'Why ask "how many more a month could you take?"', opts: ['To fill time', 'Their number is their pain point and goes in your notes for Fred', 'To sell more', 'It\'s required by law'], a: 1, why: 'They own the problem in their own words.', topic: 'The call on one page' },
+        { q: 'They say "we\'re fully booked". First move?', opts: ['Hang up', 'Argue', 'Offer a discount', 'Ask if there are treatments with a bit more space'], a: 3, why: 'Most clinics have some treatment with space. That\'s your yes.', topic: 'If they say they\'re full' },
+        { q: 'What time zone do you say times in?', opts: ['UK time', 'Whatever', 'Their time zone', 'GMT'], a: 2, why: 'Always their time. The dialler shows it.', topic: 'Before you dial' },
+        { q: 'Reception says the owner\'s busy. You leave with:', opts: ['Owner\'s name, a call-back time, or a direct email', 'Nothing', 'A full pitch to reception', 'An argument'], a: 0, why: 'Always leave with something.', topic: 'Reception' }
       ] },
-
+    { id: 'X-NV3', track: 'nuvora', n: 3, mins: 7, title: 'Objections: Acknowledge, Anchor, Ask', tagline: 'Every answer goes back to their yes.',
+      anim: { title: 'Three moves', scenes: [
+        { k: 'steps', title: 'Every objection', items: ['Acknowledge: "fair enough"', 'Anchor: back to their yes and their number', 'Ask: two times with Fred'], cap: 'Acknowledge, anchor it back to their yes, then ask for the booking again.' },
+        { k: 'chat', lines: [['own', 'we already have an agency.'], ['rep', 'fair enough. you said you\'ve still got room for about twenty though. are they guaranteeing you bookings, or getting paid either way?']], cap: 'They already told you they have room. Use it.' }
+      ] },
+      lesson: [
+        { t: 'h', id: 'ob-frame', x: 'The framework' },
+        { t: 'list', x: ['Acknowledge. "Fair enough." "Totally get that." Never argue.', 'Anchor. Bring it back to their yes: "You said you\'ve got room for about [number]…" Answer in one line if it\'s a real question. If it needs more, it belongs on Fred\'s call.', 'Ask. Straight back to two times.'] },
+        { t: 'tip', x: 'Not sure what\'s behind it? Ask: "Is that because of X or Y?" Then answer the real one. One try, then let it go: two clear no\'s and you thank them and log it.' },
+        { t: 'h', id: 'ob-money', x: 'Money' },
+        { t: 'table', rows: [['They say', 'You say'], ['"How much is it?"', '"It\'s performance based, so it depends on your treatments. Fred runs the numbers on the call. Either way, you don\'t pay our monthly fee until we\'ve booked you 15."'], ['"We don\'t have the budget."', '"Totally get it. That\'s why it\'s performance based. You\'ve got the space, and you don\'t pay our monthly fee until we\'ve filled 15 of it."'], ['"Am I locked into a contract?"', '"No long lock-in. Fred goes through the terms with you."']] },
+        { t: 'h', id: 'ob-trust', x: 'Trust' },
+        { t: 'table', rows: [['They say', 'You say'], ['"What\'s the catch?"', '"No catch. You\'ve got room, and we only get paid when we fill it. That\'s why we\'re picky about who we work with."'], ['"How can you guarantee 15?"', '"Three things: we run the campaigns, our team calls every enquiry within 5 minutes, and every patient pays a deposit before they\'re booked."'], ['"Why is someone from England calling?"', '"Good question. We\'re a UK agency working with clinics in the UK and now the US. We\'re starting with a handful in Georgia."'], ['"How did you get my number?"', '"Your clinic\'s listed publicly online. We\'re calling clinics that look like a good fit."'], ['"Are you a robot?"', '"Ha, no, very much a real person. Bit of an English accent though."']] },
+        { t: 'h', id: 'ob-mkt', x: 'Marketing and past experience' },
+        { t: 'table', rows: [['They say', 'You say'], ['"We already have an agency."', '"Fair enough. You said you\'ve still got room for about [number] though. Are they guaranteeing you bookings, or getting paid either way?"'], ['"We\'ve been burned by agencies."', '"Most agencies get paid whether you get patients or not. We don\'t get our monthly fee until you\'ve had your 15."'], ['"We tried ads, people didn\'t turn up."', '"That\'s exactly why every patient pays a deposit before they\'re booked."'], ['"We get leads, we just don\'t convert them."', '"That\'s exactly what we fix. Our team calls every enquiry within 5 minutes and books them in with a deposit."'], ['"My front desk is too busy."', '"That\'s the good bit. Our team calls and books every enquiry, so your front desk doesn\'t chase anyone."']] },
+        { t: 'h', id: 'ob-brush', x: 'Brush-offs' },
+        { t: 'table', rows: [['They say', 'You say'], ['"Send me an email."', '"Happy to, but you said you\'ve got space now, and it\'s quicker to show you. Fred can do [day] at [time] or [day] at [time]."'], ['"Call me in the new year."', '"Makes sense. Getting set up takes a couple of weeks, so a chat now means patients from January rather than February."'], ['"I need to think about it."', '"Fair enough. What\'s the main thing you\'d want to think through? The call with Fred is free, and that\'s where you get the answers."'], ['"Don\'t call me again."', '"Understood, I\'ll take you off our list." Tap Do not call straight away.']] },
+        { t: 'p', x: 'The full objection bank (reception lines, fit questions and more) is in Taiwo\'s pack: nuvora-dialer-test.lovable.app → Script Pack / Objection Bank. Heard a new one? Post it in the Nuvora X Maystone group with what you said.' }
+      ],
+      quiz: [
+        { q: 'The three moves are:', opts: ['Acknowledge, Anchor, Ask', 'Argue, push, close', 'Apologise, Agree, Accept', 'Ask, Ask, Ask'], a: 0, why: 'Acknowledge, anchor to their yes, ask for two times.', topic: 'The framework' },
+        { q: 'What do you anchor every answer to?', opts: ['The price', 'Fred\'s name', 'Their yes: they have room and gave you a number', 'The weather'], a: 2, why: 'They told you they have room. Everything hangs off that.', topic: 'The framework' },
+        { q: '"We already have an agency." Best reply?', opts: ['"Ours is better."', '"Are they guaranteeing you bookings, or getting paid either way?"', '"Fire them."', '"OK bye."'], a: 1, why: 'Anchor to their spare room and the guarantee.', topic: 'Marketing and past experience' },
+        { q: '"How can you guarantee 15?"', opts: ['"Trust me"', '"We always do"', '"We can\'t really"', 'Campaigns + enquiries called within 5 minutes + deposits'], a: 3, why: 'Three concrete reasons.', topic: 'Trust' },
+        { q: 'After two clear no\'s you:', opts: ['Keep pushing', 'Call back in 5 minutes', 'Thank them, log it, move on', 'Offer a discount'], a: 2, why: 'Pushing past a real no burns the lead and the brand.', topic: 'The framework' },
+        { q: '"Don\'t call me again." You:', opts: ['Say you\'ll take them off the list and tap Do not call', 'Call next week', 'Argue', 'Email them instead'], a: 0, why: 'Stop means stop. Log it straight away.', topic: 'Brush-offs' }
+      ] },
+    { id: 'X-NV4', track: 'nuvora', n: 4, mins: 7, title: 'Pain points and the numbers', tagline: 'Real stats on why clinics lose patients, and the questions that make owners feel it.',
+      anim: { title: 'Where clinics lose patients', scenes: [
+        { k: 'stat', num: '7×', label: 'Firms that replied to an online lead within an hour were about 7 times more likely to qualify it than firms that waited longer.', src: 'Harvard Business Review, 2011', cap: 'Speed matters. Reply within the hour and you\'re about seven times more likely to turn an enquiry into a real conversation.' },
+        { k: 'stat', num: '12%', label: 'Only 12% of people enquiring with aesthetic practices got a reply the same day. 22% still had nothing after 28 days.', src: 'RealSelf survey of 2,000+ consumers, 2015', cap: 'In aesthetics, most enquiries wait. Some never get a reply at all.' },
+        { k: 'stat', num: '$527', label: 'Average spend per med spa visit in the US.', src: 'AmSpa 2024 State of the Industry (2023 data)', cap: 'Every enquiry that goes cold is real money walking away.' }
+      ] },
+      lesson: [
+        { t: 'h', id: 'pp-why', x: 'Why this matters on the phone' },
+        { t: 'p', x: 'You never tell an owner they have a problem. You ask questions that let them say it, then one fact backs up what they\'ve just said. One stat, one line. Never read out a list.' },
+        { t: 'h', id: 'pp-speed', x: 'Pain 1: enquiries go cold' },
+        { t: 'stat', x: 'Companies that responded to online leads within an hour were nearly 7× more likely to qualify the lead than those who responded even an hour later, and about 60× more likely than those who waited a day or more.', src: 'Oldroyd, McElheran & Elkington, "The Short Life of Online Sales Leads", Harvard Business Review, 2011' },
+        { t: 'stat', x: 'In a survey of 2,000+ people who enquired with aesthetic practices, just 12% got a response the same day; nearly 40% had nothing after 3 days and 22% still nothing after 28 days.', src: 'RealSelf survey, reported in Modern Aesthetics, Sept/Oct 2015' },
+        { t: 'stat', x: 'In a study across nine industries, healthcare came last for response time, and 46% of healthcare leads got no response at all.', src: 'InsideSales.com Lead Response Report 2014, reported in Modern Aesthetics, 2015' },
+        { t: 'say', x: 'when someone fills in a form at 9 at night, how quickly does someone actually call them back?' },
+        { t: 'h', id: 'pp-social', x: 'Pain 2: paid social leads need chasing' },
+        { t: 'stat', x: '53% of medical aesthetics and med spa practices say paid social is their number one channel for new business. 63% of healthcare organisations say lead follow-up and conversion delays are their top operational challenge.', src: 'CallRail 2026 Healthcare Marketing Outlook, reported by the American Med Spa Association' },
+        { t: 'say', x: 'when you get enquiries from instagram or facebook, who calls them back, and how fast?' },
+        { t: 'h', id: 'pp-noshow', x: 'Pain 3: no-shows' },
+        { t: 'stat', x: 'One large US clinic study found an average no-show rate of 18.8%: roughly 1 appointment in 5 not turning up. Reminder letters and calls only reduced it a little.', src: 'Kheirkhah et al., BMC Health Services Research, 2016 (VA medical centre, Houston; not aesthetics)' },
+        { t: 'say', x: 'in a normal week, how many people book and just don\'t turn up?' },
+        { t: 'p', x: 'This is where the deposit lands: "that\'s exactly why every patient pays a deposit before they\'re booked."' },
+        { t: 'h', id: 'pp-money', x: 'Pain 4: empty slots are money' },
+        { t: 'stat', x: 'US med spas: 10,488 locations in 2023 (up from 8,899 in 2022), average revenue about $1.4 million a year, about $527 spent per visit, 245 visits a month, and 73% of patients are repeat patients.', src: 'American Med Spa Association, 2024 Medical Spa State of the Industry report (2023 data)' },
+        { t: 'list', x: ['More clinics every year means more competition for the same patients: "there are more med spas every year, so the ones who reply first win."', 'Repeat patients: one new patient isn\'t one visit. Most come back.', 'Use THEIR numbers, not the average: "what\'s a typical first treatment worth for you?" Then let them do the maths on their spare slots.'] },
+        { t: 'tip', x: 'These are industry figures, not Nuvora results. Say "industry research shows", never "our clinics get". Never use them to guess a price or promise an outcome.' },
+        { t: 'h', id: 'pp-qs', x: 'Questions that find the pain' },
+        { t: 'list', x: ['"Are you taking on any new patients at the moment?" (room)', '"Roughly how many more a month could you take?" (size of the gap)', '"How do most new patients find you right now?" (channel)', '"When an enquiry comes in, who calls them back, and how fast?" (speed)', '"How many no-shows in a normal week?" (no-shows)', '"Which treatments would you most like to fill?" (focus for Fred)'] },
+        { t: 'mem', x: 'Ask, let them say it, back it with one fact, back to two times with Fred.' }
+      ],
+      quiz: [
+        { q: 'Replying to an online lead within the hour made firms about how much more likely to qualify it?', opts: ['About 7×', 'No difference', '100×', 'Half as likely'], a: 0, why: 'Harvard Business Review, 2011: nearly 7× (and ~60× vs waiting a day).', topic: 'Pain 1: enquiries go cold' },
+        { q: 'In the RealSelf survey, what share of aesthetic enquiries got a same-day reply?', opts: ['About 90%', 'About 50%', 'About 12%', 'Everyone'], a: 2, why: 'Just 12%; 22% had nothing after 28 days.', topic: 'Pain 1: enquiries go cold' },
+        { q: 'What do most med spas say is their number one channel for new business?', opts: ['Radio', 'Paid social', 'Billboards', 'Newspapers'], a: 1, why: '53% say paid social (CallRail 2026 via AmSpa).', topic: 'Pain 2: paid social leads need chasing' },
+        { q: 'Average spend per US med spa visit (AmSpa 2023 data)?', opts: ['About $50', 'About $5,000', 'Unknown', 'About $527'], a: 3, why: '$527 per visit, 245 visits a month on average.', topic: 'Pain 4: empty slots are money' },
+        { q: 'How should you use a stat on a call?', opts: ['Read out a list of them', 'Promise the same result', 'One line, after they\'ve said the problem themselves', 'Use it to guess a price'], a: 2, why: 'Ask first, let them say it, then one fact.', topic: 'Why this matters on the phone' },
+        { q: 'Can you say "our clinics get $527 a visit"?', opts: ['No: it\'s an industry average, not a Nuvora result', 'Yes', 'Only in Georgia', 'Only to reception'], a: 0, why: 'Industry research, never claimed as Nuvora results.', topic: 'Pain 4: empty slots are money' }
+      ] },
+    { id: 'X-NV5', track: 'nuvora', n: 5, mins: 5, title: 'Follow-ups, call-backs and logging', tagline: 'Most bookings come after the 5th or 6th touch. Nobody gets dropped after one missed call.',
+      anim: { title: 'Six touches', scenes: [
+        { k: 'steps', title: 'No answer? Two weeks', items: ['Day 1: call (no voicemail)', 'Day 2: call at a different time + voicemail', 'Day 5: call at lunchtime', 'Day 8: call + voicemail', 'Day 10: last call, then park 30 days'], cap: 'Nobody gets dropped after one missed call. Most bookings come after the fifth or sixth touch.' },
+        { k: 'rules', items: [['ok', 'Call bang on the time you agreed'], ['ok', 'Clinic rings back? Answer the pop-up'], ['no', 'A lead with no next date'], ['ok', 'Log every touch straight away']], cap: 'A lead with no next date is a lost lead.' }
+      ] },
+      lesson: [
+        { t: 'h', id: 'fu-seq', x: 'The no-answer sequence' },
+        { t: 'table', rows: [['Touch', 'Day', 'What you do'], ['1', 'Day 1', 'Call. No answer: no voicemail.'], ['2', 'Day 2', 'Call at a different time of day. No answer: voicemail.'], ['3', 'Day 3', 'Email the owner (only once Harvey says emails are set up).'], ['4', 'Day 5', 'Call. Best shot at the owner: 12:30–1:30pm their time, or late in the window.'], ['5', 'Day 8', 'Call. No answer: voicemail.'], ['6', 'Day 10', 'Last call. Then park the lead for 30 days with a note.']] },
+        { t: 'h', id: 'fu-vm', x: 'Voicemail (from the second call on)' },
+        { t: 'say', x: 'hi [owner], it\'s [name] from nuvora. i tried you yesterday. quick one: if you\'re taking on new patients, we\'ve got a risk-free offer that gets [clinic] 15 booked appointments in 30 days, and you don\'t pay our monthly fee until we hit it. i\'ll try you again [day]. speak soon.' },
+        { t: 'tip', x: 'Under 30 seconds. Slow down on the number. Texts are NOT set up on our US numbers yet (US texting needs a separate registration), so don\'t text from your phone either.' },
+        { t: 'h', id: 'fu-cb', x: 'Call-backs in the dialler' },
+        { t: 'list', x: ['"Call me back at X": tap Call back and pick the slot in the calendar while they\'re on the phone. Ring bang on time.', '"I\'ll call you back": they won\'t. Wait one working day, then call them.', 'If a clinic rings one of our numbers back, your portal pops up: answer it. Missed it? It\'s at the top of Call now under Missed call-backs.', 'Booked but they missed Fred\'s call: call the next day to rebook. Two missed calls and they go back into the 30-day list.'] },
+        { t: 'h', id: 'fu-log', x: 'Logging' },
+        { t: 'p', x: 'Log every touch the moment it happens: the outcome, names you got (owner, receptionist), and the next action and date. The dialler logs calls and times for you; your notes are what Fred and the next caller rely on.' },
+        { t: 'mem', x: 'A lead with no next date is a lost lead.' }
+      ],
+      quiz: [
+        { q: 'When do most bookings come?', opts: ['After the 5th or 6th touch', 'First call', 'Never', 'Only by email'], a: 0, why: 'That\'s why nobody gets dropped after one missed call.', topic: 'The no-answer sequence' },
+        { q: 'Voicemail on the first call?', opts: ['Yes, always', 'Only on Fridays', 'No, from the second call on', 'Never'], a: 2, why: 'Day 1 no voicemail; from day 2 yes.', topic: 'The no-answer sequence' },
+        { q: '"I\'ll call you back." What do you do?', opts: ['Wait forever', 'Wait one working day, then call them', 'Delete the lead', 'Text them'], a: 1, why: 'They won\'t. You call.', topic: 'Call-backs in the dialler' },
+        { q: 'Can you text clinics from your own phone?', opts: ['Yes', 'Only owners', 'Only at night', 'No: texting isn\'t set up yet'], a: 3, why: 'US texting needs registration. Not set up yet.', topic: 'Voicemail (from the second call on)' },
+        { q: 'A clinic rings back while you\'re online. What happens?', opts: ['Nothing', 'It goes to Harvey', 'Your portal pops up so you can answer', 'It hangs up'], a: 2, why: 'Answer it. If missed, it\'s in Missed call-backs.', topic: 'Call-backs in the dialler' },
+        { q: 'A lead with no next date is:', opts: ['A lost lead', 'Fine', 'Booked', 'Closed'], a: 0, why: 'Always set the next action.', topic: 'Logging' }
+      ] },
     /* ---------------- Sales skills (everyone) ---------------- */
     { id: 'X-SK1', track: 'skills', n: 1, mins: 6, title: 'Tone, pace and the 93% myth', tagline: 'What actually matters on the phone: your words or how you say them?',
       anim: { title: 'Words vs tone', scenes: [

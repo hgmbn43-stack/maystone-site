@@ -563,13 +563,18 @@ function buyNumbers_(req) {
   if (Number(req.count) !== need) return { ok: false, error: 'The count changed (' + need + ' needed now). Refresh and try again.' };
   if (!need) return { ok: true, message: 'No numbers needed.' };
   if (need > 5) return { ok: false, error: 'More than 5 at once: buy them in Twilio instead.' };
-  var avail = tw_('get', '/AvailablePhoneNumbers/US/Local.json?VoiceEnabled=true&ExcludeAllAddressRequired=true&PageSize=' + (need + 5));
-  if (avail.code !== 200) return { ok: false, error: 'Number search: ' + avail.text.slice(0, 200) };
-  var list = (avail.json.available_phone_numbers || []).map(function (n) { return n.phone_number; }), bought = [];
-  for (var i = 0; i < list.length && bought.length < need; i++) {
-    var r = tw_('post', '/IncomingPhoneNumbers.json', { PhoneNumber: list[i], FriendlyName: 'Maystone Nuvora dialler' });
-    if (r.code < 300) bought.push(list[i]); else if (bought.length === 0 && i >= 2) return { ok: false, error: 'Twilio wouldn\'t sell a number: ' + r.text.slice(0, 200) };
+  // Optional area codes (e.g. ['305','214','310']): one number per area code in turn, falling back to any US local number.
+  var areas = (req.areas || []).map(function (x) { return String(x).replace(/\D/g, ''); }).filter(function (x) { return /^\d{3}$/.test(x); }), bought = [], errs = [];
+  var search = function (area) { var q = '/AvailablePhoneNumbers/US/Local.json?VoiceEnabled=true&ExcludeAllAddressRequired=true&PageSize=5' + (area ? '&AreaCode=' + area : ''); var r = tw_('get', q); return r.code === 200 ? (r.json.available_phone_numbers || []).map(function (n) { return n.phone_number; }) : []; };
+  for (var k = 0; k < need; k++) {
+    var area = areas.length ? areas[k % areas.length] : '', list = search(area); if (!list.length && area) list = search('');
+    for (var i = 0; i < list.length; i++) {
+      if (bought.indexOf(list[i]) !== -1) continue;
+      var r = tw_('post', '/IncomingPhoneNumbers.json', { PhoneNumber: list[i], FriendlyName: 'Maystone Nuvora dialler' });
+      if (r.code < 300) { bought.push(list[i]); break; } else errs.push(r.text.slice(0, 120));
+    }
   }
+  if (!bought.length) return { ok: false, error: 'Twilio wouldn\'t sell a number: ' + (errs[0] || 'none available') };
   return { ok: true, message: 'Bought ' + bought.length + ' US number' + (bought.length === 1 ? '' : 's') + ': ' + bought.join(', ') + '.' };
 }
 /** 30 Nov: the sheet was made with Telnyx prices and headings. Bring them in line with Twilio (only touches our own settings/headings). */

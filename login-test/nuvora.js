@@ -33,9 +33,9 @@
     var now = new Date(), uk = tzHour('Europe/London', now);
     if (!D) {
       var mk = function (i, clinic, owner, city, st, tz, notes) { return { id: 'DEMO' + i, clinic: clinic, owner: owner, phone: '+1 555 01' + (10 + i), email: '', website: '', city: city, state: st, tz: tz, notes: notes || 'Example clinic for practice. Not a real business.', status: 'New', tries: 0, repNotes: '' }; };
-      D = { leads: [mk(1, 'Glow Aesthetics (example)', 'Dr Sarah Example', 'Miami', 'FL', 'America/New_York', 'Owner runs the clinic herself. Busy Thursdays.'), mk(2, 'Radiance Med Spa (example)', 'Jen Example', 'Austin', 'TX', 'America/Chicago'),
+      D = { leads: [mk(1, 'Glow Aesthetics (example)', 'Dr Sarah Example', 'Miami', 'FL', 'America/New_York', 'ALREADY EMAILED BY NUVORA · Tier A (#1) · Owner runs the clinic herself. Busy Thursdays.'), mk(2, 'Radiance Med Spa (example)', 'Jen Example', 'Austin', 'TX', 'America/Chicago', 'Tier A (#2) · Example clinic for practice. Not a real business.'),
         mk(3, 'Ageless Skin Studio (example)', 'Maria Example', 'Denver', 'CO', 'America/Denver'), mk(4, 'Pure Glow Clinic (example)', 'Amy Example', 'San Diego', 'CA', 'America/Los_Angeles'),
-        mk(5, 'Contour Aesthetics (example)', 'Lisa Example', 'Atlanta', 'GA', 'America/New_York'), mk(6, 'Fresh Face MedSpa (example)', 'Kate Example', 'Chicago', 'IL', 'America/Chicago')], calls: 0, bookings: [] };
+        mk(5, 'Contour Aesthetics (example)', 'Lisa Example', 'Atlanta', 'GA', 'America/New_York', 'Tier B (#40) · Example clinic for practice. Not a real business.'), mk(6, 'Fresh Face MedSpa (example)', 'Kate Example', 'Chicago', 'IL', 'America/Chicago')], calls: 0, bookings: [] };
     }
     var block = function (l) {
       if (uk >= 22) return 'Calls stop at 22:00 UK.';
@@ -73,7 +73,7 @@
     if (a === 'nvMissedDone') { D.missed = (D.missed || []).filter(function (m) { return m.row !== q.row; }); return { ok: true }; }
     if (a === 'nvLive') return { ok: true, reps: [{ name: 'Kyle', dials: 23, answered: 6, mins: 14, booked: 1, last: Date.now() - 120000, onCall: true }, { name: 'Gabriel', dials: 11, answered: 3, mins: 6, booked: 0, last: Date.now() - 3600000, onCall: false }] };
     if (a === 'nvSetSetting') return { ok: true, message: 'Practice copy: not saved.' };
-    if (a === 'nvBoard') return { ok: true, weight: 1, enough: false, dials: 0, rate: 0, tradesRate: 5.7, week: { 'You': D.bookings.length } };
+    if (a === 'nvBoard') return { ok: true, weight: 1, enough: false, dials: 0, rate: 0, tradesRate: 5.7, week: { 'You': D.bookings.length, 'Kyle (example)': 2, 'Gabriel (example)': 1 } };
     if (a === 'nvAdmin') return { ok: true, months: [], dialers: [{ row: 2, name: 'Anil', email: '', on: true, number: '', calendly: '', cred: false }, { row: 3, name: 'Gabriel', email: '', on: true, number: '', calendly: '', cred: false }, { row: 4, name: 'Kyle', email: '', on: true, number: '', calendly: '', cred: false }], sheet: '', keySet: false, live: false };
     if (a === 'nvSetDialer') return { ok: true, message: 'Practice copy: not saved.' };
     return { ok: false, error: 'Practice mode: that needs the real dialler.' };
@@ -164,7 +164,7 @@
       '.nv .ms-empty{background:transparent;color:var(--muted);border:1px dashed var(--line)}.nv-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}',
       '.nv-tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px}.nv-tabs button{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 14px var(--body);cursor:pointer}',
       '.nv-tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.nv-tabs em{font-style:normal;opacity:.65;margin-left:4px}',
-      '.nv-list{display:grid;gap:8px}.nv-row{display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);cursor:pointer;text-align:left;width:100%;font:inherit}',
+      '.nv-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.nv-row{min-width:0;display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);cursor:pointer;text-align:left;width:100%;font:inherit}',
       '.nv-row:hover{border-color:var(--nv)}.nv-av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#0E7C66,#2B6CB0)}',
       '.nv-row .nv-mid{flex:1;min-width:0}.nv-row b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nv-row small{color:var(--muted);font-size:13px}',
       '.nv-tag{flex:none;font-size:12px;font-weight:700;border-radius:999px;padding:5px 10px;background:var(--chip);color:var(--ink)}.nv-tag.go{background:var(--nvs);color:var(--nv)}.nv-tag.wait{background:rgba(154,91,0,.14);color:var(--warn,#9A5B00)}.nv-tag.done{background:rgba(30,122,75,.14);color:var(--good,#1E7A4B)}',
@@ -209,6 +209,13 @@
       '.nv-bkd{margin:-4px 0 10px;padding:0 14px 6px;font-size:14px}.nv-bkd summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:13px;padding:4px 0}',
       '.nv-brv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 14px;margin:6px 0 10px}.nv-brv small{display:block;color:var(--muted);font-size:12px}.nv-brv span{white-space:pre-wrap}',
       '.nv-tcd h5{margin:12px 0 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}.nv-tc{display:flex;gap:12px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:4px;font-size:14px}.nv-tc b{min-width:44px}',
+      '.nv-fun{margin:12px 0 4px;padding:12px 14px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(14,124,102,.10),rgba(91,61,170,.10))}',
+      '.nv-fun-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center}.nv-fun-row b{display:block;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}.nv-fun-row small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}',
+      '.nv-fun-row .bk b{color:#E0A100}.nv-fun-x{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:12.5px}.nv-fun-x span{padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}.nv-fun-x .hot{border-color:#F26B1D;color:#F26B1D;font-weight:700}',
+      '.nv-pop{animation:nvpop .45s ease}@keyframes nvpop{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}',
+      '.nv-tier{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:99px;margin-right:6px;vertical-align:1px}.nv-tier.A{background:#F5C542;color:#3a2a00}.nv-tier.B{background:#C9D3DF;color:#1d2733}.nv-tier.C{background:#D9A27A;color:#3a1f0a}.nv-em{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);margin-left:4px;vertical-align:1px}',
+      '.nv-tip{margin:10px 0;padding:10px 14px;border-radius:14px;border:1px dashed #F26B1D;font-size:14px}.nv-tip small{display:block;color:#F26B1D;font-weight:700;font-size:12px;margin-bottom:2px}',
+      '.nv-win{position:fixed;inset:0;z-index:9999;pointer-events:none;display:grid;place-items:center;background:rgba(6,10,20,.72);animation:nvfade .25s ease}.nv-win div{max-width:320px;margin:16px;padding:26px 24px;border-radius:24px;text-align:center;color:#fff;background:linear-gradient(135deg,#0E7C66,#5B3DAA);box-shadow:0 20px 60px rgba(0,0,0,.4);animation:nvpop .5s ease}.nv-win i{font-size:54px;font-style:normal;display:block}.nv-win b{display:block;font-size:30px;letter-spacing:.04em;margin:6px 0}.nv-win span{display:block;opacity:.9;margin-top:4px}@keyframes nvfade{from{opacity:0}to{opacity:1}}',
       '@media (max-width:560px){.nv-offer{padding:10px 12px;gap:8px}.nv-offer i{font-size:20px}.nv-offer b{font-size:14px}.nv-offer small{font-size:12px}.nv-card{padding:16px}}'
     ].join('');
     document.head.appendChild(st);
@@ -227,7 +234,7 @@
     css(); NV.root = root; NV.m = m; root.classList.add('nv');
     if (!NV.me) { root.innerHTML = '<div class="ms-empty">Loading the Nuvora dialler…</div>'; init(m); setTimeout(function () { if (NV.root === root) mount(root, m); }, 1500); return; }
     if (!on()) { root.innerHTML = '<div class="ms-empty">You\'re not on the Nuvora offer.</div>'; return; }
-    draw(); load();
+    draw(); load(); buzz();
     if (!DEMO && NV.me.telnyx && !NV.warm) { NV.warm = true; setTimeout(function () { client().catch(function () { NV.warm = false; }); }, 300); }
   }
   function load() {
@@ -250,11 +257,74 @@
     var L = NV.leads || [];
     return { now: L.filter(function (l) { return !l.block && CLOSED.indexOf(l.status) === -1; }), later: L.filter(function (l) { return l.block && CLOSED.indexOf(l.status) === -1; }), done: L.filter(function (l) { return CLOSED.indexOf(l.status) !== -1; }) };
   }
+  /* ---------- keeping it fun: today's run, your bests, team buzz. This device only. No targets: reps choose their own day. ---------- */
+  var TIPS = [
+    ['Pain question', '"when an enquiry comes in at 9pm, how fast does someone actually call them back?"'],
+    ['Pain question', '"in a normal week, how many people book and just don\'t turn up?"'],
+    ['Pain question', '"how do most new patients find you right now?"'],
+    ['Pain question', '"which treatments would you most like to fill?"'],
+    ['One fact', 'Only 12% of people enquiring at aesthetic clinics got a reply the same day (RealSelf survey). Ask how fast they reply.'],
+    ['One fact', 'Replying to an online enquiry within the hour made it about 7× more likely to qualify (Harvard Business Review). Industry research, not our results.'],
+    ['If they\'re full', '"oh nice, is that across everything, or are there treatments with a bit more space?"'],
+    ['The close', '"so you\'ve got room, and you only pay us if we fill it. any reason you wouldn\'t want to see how it works?"'],
+    ['Booking', 'Always offer two times: "fred can do [day] at [time] or [day] at [time]?"'],
+    ['Voice', 'Smile before they pick up. Slow down on "15 booked appointments in 30 days".']
+  ];
+  function funDay() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date()); }
+  function fun() {
+    var f = null; try { f = JSON.parse(localStorage.getItem('maystone.nvfun') || 'null'); } catch (e) {}
+    if (!f || !f.best) f = { best: { dials: 0, talked: 0, booked: 0 } };
+    if (f.day !== funDay()) { f.day = funDay(); f.dials = 0; f.talked = 0; f.booked = 0; f.secs = 0; f.run = 0; f.lastAt = 0; f.pb = {}; }
+    return f;
+  }
+  function funSave(f) { try { localStorage.setItem('maystone.nvfun', JSON.stringify(f)); } catch (e) {} }
+  var FUN_WORD = { dials: 'dials', talked: 'conversations', booked: 'bookings' };
+  function bump(k, n) {
+    var f = fun(); f[k] = (f[k] || 0) + (n || 1);
+    if (k === 'dials') { f.run = Date.now() - (f.lastAt || 0) < 15 * 60000 ? (f.run || 0) + 1 : 1; f.lastAt = Date.now(); if ([10, 25, 50, 75, 100, 150].indexOf(f.dials) !== -1) toast('<b>' + f.dials + ' dials today 🔥</b><span>Every no gets you closer to the yes.</span>', true); }
+    if (FUN_WORD[k]) { var had = f.best[k] || 0; if (f[k] > had) { if (had > 0 && !f.pb[k]) { f.pb[k] = 1; toast('<b>New personal best 🏆</b><span>Most ' + FUN_WORD[k] + ' you\'ve done in a day.</span>', true); } f.best[k] = f[k]; } }
+    funSave(f); funPaint(k);
+  }
+  function funHTML() {
+    var f = fun(), b = NV.board && NV.board.week || {}, me = NV.me && NV.me.name, mins = Math.round((f.secs || 0) / 60);
+    var team = Object.keys(b).filter(function (k) { return b[k] > 0; }).sort(function (x, y) { return b[y] - b[x]; }).slice(0, 4).map(function (k) { return esc(first(k) || k) + ' ' + b[k]; });
+    return '<div class="nv-fun" data-fun><div class="nv-fun-row">' +
+      '<div data-fk="dials"><b>' + (f.dials || 0) + '</b><small>dials</small></div><div data-fk="talked"><b>' + (f.talked || 0) + '</b><small>talked</small></div>' +
+      '<div class="bk" data-fk="booked"><b>' + (f.booked || 0) + '</b><small>booked</small></div><div data-fk="secs"><b>' + (mins < 60 ? mins + 'm' : Math.floor(mins / 60) + 'h' + ('0' + mins % 60).slice(-2)) + '</b><small>on the phone</small></div></div>' +
+      '<div class="nv-fun-x">' + ((f.run || 0) >= 3 ? '<span class="hot">🔥 ' + f.run + ' calls in a row</span>' : '<span>Today, on this phone</span>') +
+      (f.best.dials ? '<span>🏆 Your best day: ' + f.best.dials + ' dials' + (f.best.booked ? ' · ' + f.best.booked + ' booked' : '') + '</span>' : '') +
+      (team.length ? '<span>📅 Booked this week: ' + team.join(' · ') + '</span>' : '') + '</div></div>';
+  }
+  function funPaint(k) {
+    var e = NV.root && NV.root.querySelector('[data-fun]'); if (!e) return;
+    var d = document.createElement('div'); d.innerHTML = funHTML(); var n = d.firstChild; e.parentNode.replaceChild(n, e);
+    var c = k && n.querySelector('[data-fk="' + k + '"] b'); if (c) { c.classList.add('nv-pop'); }
+  }
+  function win(l, at) {
+    var f = fun(), box = document.createElement('div'); box.className = 'nv-win';
+    var when = at ? new Date(at).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) + ' UK' : '';
+    box.innerHTML = '<div><i>🎉</i><b>BOOKED</b><span>' + esc(l.clinic) + '</span><span>with ' + esc(PICK.host || 'Fred & Taiwo') + (when ? ' · ' + esc(when) : '') + '</span><span style="margin-top:12px;font-weight:700">' + (f.booked > 1 ? 'That\'s ' + f.booked + ' today. Lovely.' : 'First one today. Get in.') + '</span></div>';
+    document.body.appendChild(box); setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 2600);
+    try { navigator.vibrate && navigator.vibrate([90, 50, 160]); } catch (e) {}
+  }
+  /** Team buzz: when someone else books, everyone online hears about it. */
+  function buzz() {
+    if (NV.buzz) return; NV.buzz = setInterval(function () {
+      if (document.hidden || !NV.root || !document.body.contains(NV.root)) return;
+      call('nvBoard').then(function (r) {
+        if (!r || !r.ok) return; var old = NV.board && NV.board.week || null, me = NV.me && NV.me.name; NV.board = r;
+        if (old) Object.keys(r.week || {}).forEach(function (k) { if (k !== me && (r.week[k] || 0) > (old[k] || 0)) { toast('<b>🎉 ' + esc(first(k) || k) + ' just booked a clinic</b><span>On the board for the week.</span>', true); confetti(); } });
+        funPaint();
+      });
+    }, 60000);
+  }
+  function tipFor(c) { if (c.tip == null) c.tip = Math.floor(Math.random() * TIPS.length); var t = TIPS[c.tip]; return '<div class="nv-tip"><small>💡 Try this on this call · ' + esc(t[0]) + '</small>' + esc(t[1]) + '</div>'; }
+  function tierOf(l) { var m = /Tier ([ABC])/.exec(l.notes || ''); return m ? m[1] : ''; }
   function draw() {
     var root = NV.root; if (!root) return;
     var me = NV.me, g = groups(), open = NV.open && (NV.leads || []).filter(function (l) { return l.id === NV.open; })[0];
     var upcoming = (NV.mine || []).filter(function (b) { return b.at >= Date.now() - 3600000; });
-    var html = hero() + '<div class="msg nv-msg" hidden></div>';
+    var html = hero() + funHTML() + '<div class="msg nv-msg" hidden></div>';
     if (open) html += leadCard(open);
     else {
       html += '<div class="nv-tools"><button type="button" class="ms-btn acc" data-nv="get">+ Get more leads' + (NV.free ? ' · ' + NV.free + ' waiting' : '') + '</button>' +
@@ -274,7 +344,7 @@
     var done = CLOSED.indexOf(l.status) !== -1, cls = done ? 'done' : l.block ? 'wait' : 'go';
     var cbt = l.status === 'Call back' && typeof l.cb === 'number' && l.cb ? new Date(l.cb).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : '';
     var tag = done ? l.status : cbt ? (l.cb <= Date.now() + 15 * 60000 ? '🔔 Call back now' : '🕑 ' + cbt) : l.block ? '🕗 ' + (l.local || 'later') : '📞 ' + (l.local || 'now');
-    return '<button type="button" class="nv-row" data-nvo="' + esc(l.id) + '"><span class="nv-av">' + esc(initials(l.clinic)) + '</span><span class="nv-mid"><b>' + esc(l.clinic) + '</b><small>' + esc([l.owner, [l.city, l.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')) + (l.tries ? ' · tried ' + l.tries + '×' : '') + (l.status !== 'New' && !done ? ' · ' + esc(l.status) : '') + '</small></span><span class="nv-tag ' + cls + '">' + esc(tag) + '</span></button>';
+    return '<button type="button" class="nv-row" data-nvo="' + esc(l.id) + '"><span class="nv-av">' + esc(initials(l.clinic)) + '</span><span class="nv-mid"><b>' + (tierOf(l) ? '<span class="nv-tier ' + tierOf(l) + '">' + tierOf(l) + '</span>' : '') + esc(l.clinic) + (/ALREADY EMAILED/.test(l.notes || '') ? '<span class="nv-em">✉️ emailed</span>' : '') + '</b><small>' + esc([l.owner, [l.city, l.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')) + (l.tries ? ' · tried ' + l.tries + '×' : '') + (l.status !== 'New' && !done ? ' · ' + esc(l.status) : '') + '</small></span><span class="nv-tag ' + cls + '">' + esc(tag) + '</span></button>';
   }
   function leadCard(l) {
     var c = NV.call, mine = c && c.id === l.id, inCall = mine && !c.ended, busy = c && !c.ended && !mine;
@@ -290,6 +360,7 @@
     return '<div class="nv-card"><div class="nv-top"><span class="nv-av">' + esc(initials(l.clinic)) + '</span><div><h3>' + esc(l.clinic) + '</h3><p>' + esc([l.owner, [l.city, l.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')) + '</p></div><button type="button" class="nv-back" data-nv="close">← Back</button></div>' +
       '<div class="nv-facts">' + (l.local ? '<span>🕑 Their time ' + esc(l.local) + '</span>' : '') + '<span>Status: ' + esc(l.status) + '</span>' + (l.tries ? '<span>Tried ' + l.tries + '×</span>' : '') + (l.website ? '<span><a target="_blank" rel="noopener" href="' + esc(/^https?:/.test(l.website) ? l.website : 'https://' + l.website) + '">Website</a></span>' : '') + '</div>' +
       (inCall ? '<div class="nv-live"><div><small>On the phone with</small><b>' + esc(l.owner || 'the owner') + '</b><span>' + esc(l.clinic) + '</span></div><div><small>Number</small><b>' + esc(l.phone) + '</b><span>' + esc([l.city, l.state].filter(Boolean).join(', ')) + '</span></div><div><small>Their time</small><b>' + esc(l.local || '') + '</b><span>' + (l.tries ? 'Tried ' + l.tries + '×' : 'First call') + (l.last ? ' · last ' + esc(new Date(l.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) : '') + '</span></div></div>' : '') +
+      (inCall ? tipFor(c) : '') +
       (l.notes ? '<div class="nv-note"><small>From Nuvora (screened by Nuvora)</small>' + esc(l.notes) + '</div>' : '') +
       (l.repNotes && inCall ? '<div class="nv-note"><small>Your notes from last time</small>' + esc(l.repNotes) + '</div>' : '') +
       (l.website && inCall ? '<p style="margin:6px 0"><a target="_blank" rel="noopener" href="' + esc(/^https?:/.test(l.website) ? l.website : 'https://' + l.website) + '">Open their website</a></p>' : '') +
@@ -449,7 +520,7 @@
         if (!r.ok) { say(r.error); if (r.taken) { if (st === 'Call back') { CB.at = 0; loadCb(l.id); } else { PICK.at = 0; loadSlots(l.id); } } return; }
         NV.rebook = null; NV.draft = null;
         toast(st === 'Booked' ? '<b>Booked in with ' + esc(PICK.host || 'Fred & Taiwo') + ' 🎉</b><span>The slot is yours and it\'s on the leaderboard.</span>' : '<b>Saved</b>', true);
-        if (st === 'Booked') { confetti(); NV.board = null; call('nvBoard').then(function (x) { if (x.ok) NV.board = x; }); }
+        if (st === 'Booked') { bump('booked'); win(l, at); confetti(); NV.board = null; call('nvBoard').then(function (x) { if (x.ok) NV.board = x; }); }
         var nxt = groups().now.filter(function (x) { return x.id !== l.id; })[0];
         NV.call = null; NV.open = null;
         load().then(function () { var n2 = nxt && (NV.leads || []).filter(function (x) { return x.id === nxt.id && !x.block && CLOSED.indexOf(x.status) === -1; })[0]; if (n2 && NV.autoNext !== false) { NV.open = n2.id; draw(); toast('<b>Next: ' + esc(n2.clinic) + '</b><span>Tap the green button when you\'re ready.</span>', true); } });
@@ -504,7 +575,7 @@
       var c = both[0];
       return Promise.resolve(both[1]).then(function (r) {
         if (!r.ok) throw new Error(r.error);
-        NV.call.callId = r.callId;
+        NV.call.callId = r.callId; if (!practice || DEMO) bump('dials');
         if (practice) { setState('Ringing… (practice)'); NV.call.sim = setTimeout(function () { if (NV.call && !NV.call.ended) { NV.call.answeredAt = Date.now(); setState('Connected (practice)'); tick(); } }, 2500); return; }
         setState('Calling…');
         return c.connect({ params: { To: r.to, CallId: r.callId } }).then(function (tx) { NV.call.tx = tx; watch(tx); });
@@ -532,6 +603,7 @@
     var c = NV.call; if (!c || c.ended) return;
     c.ended = true; clearTimeout(c.t); clearTimeout(c.sim);
     var secs = c.answeredAt ? (Date.now() - c.answeredAt) / 1000 : 0;
+    if (c.answeredAt && (DEMO || !c.sim)) { bump('talked'); bump('secs', secs); }
     c.label = c.answeredAt ? 'Call ended · ' + mmss(secs) : 'No answer';
     if (c.callId) call('nvEnd', { callId: c.callId, seconds: secs, answered: !!c.answeredAt, telnyxId: c.tx && c.tx.parameters ? c.tx.parameters.CallSid || '' : '' });
     draw(); say(c.label + '. Tap how it went, then Save.');

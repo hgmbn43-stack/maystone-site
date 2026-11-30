@@ -48,6 +48,8 @@ async function run(b, admin, fn, time) {
     const n = await p.locator('.nv-row').count();
     check(n >= 4, 'callable clinics listed (' + n + ')');
     await p.screenshot({ path: '/tmp/nv_list.png' });
+    check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Nuvora screen fits the phone (no sideways scroll)');
+    check(/dials/i.test(await p.locator('[data-fun]').innerText()) && await p.locator('.nv-tier').count() >= 1, 'today strip + tier badges show');
     await p.locator('.nv-row').first().click(); await p.waitForTimeout(300);
     await p.locator('[data-nv="dial"]').click(); await p.waitForTimeout(600);
     check(/Ringing/.test(await p.locator('[data-nvstate]').innerText()), 'practice call rings');

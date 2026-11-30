@@ -137,6 +137,7 @@ function teamModel_() {
     if (m.length === 1) { a.userKey = m[0].key; hasApp[m[0].key] = true; }
   });
   var refOf = {}; apps.forEach(function (a) { if (a.userKey && a.sentBy) refOf[a.userKey] = a.sentBy; });
+  var phoneOf = {}; apps.forEach(function (a) { if (a.userKey && a.phone) phoneOf[a.userKey] = a.phone; });
 
   var byName = {}; users.forEach(function (u) { byName[u.name.toLowerCase()] = u; });
   var boss = users.filter(function (u) { return u.founder; })[0];
@@ -176,7 +177,7 @@ function teamModel_() {
     }
     var p = { key: u.key, name: u.name, full: u.full, under: u.under ? upTo(u.under) : '', role: u.founder ? 'Founder' : (r.role || (u.role === 'Manager' ? 'Manager' : 'Rep')), team: r.team || '',
       joined: u.joined, lastLogin: u.lastLogin, today: u.today, calls3: u.calls3, calls7: u.calls7, prev7: u.prev7, prevToday: u.prevToday, prevAll: u.prevAll, lastCall: u.lastCall, lastAt: u.lastAt, callsPrev: u.callsPrev, prevPrev: u.prevPrev, sales: u.sales, sales7: u.sales7, earned: u.earned,
-      referredBy: u.referredBy || '', note: r.note && !r.ambassador ? r.note : '', email: u.email, phone: u.phone, edit: u.edit };
+      referredBy: u.referredBy || '', note: r.note && !r.ambassador ? r.note : '', email: u.email, phone: u.phone || phoneOf[u.key] || '', edit: u.edit };
     var c = colour_(p, today); p.colour = c.colour; p.why = c.why; p.gap = c.gap;
     people.push(p);
   });

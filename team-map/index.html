@@ -173,47 +173,61 @@ const isRep=p=>p.under&&p.role!=='Ambassador'&&p.stage!=='applied';
 
 /* ---------- layout: each leader's people fan out around them ---------- */
 function layout(){
-  // Each leader sits in the middle of their own circle of people. Every team's circle is made big enough
-  // to hold everyone in it, and circles are placed side by side around their leader without touching,
-  // so nobody can ever overlap anyone else and lines can't cross.
-  const top=people.find(p=>!p.under)||people[0];if(!top)return;
-  const hub=(data&&data.centre&&byName[data.centre]&&byName[data.centre].under===top.name)?byName[data.centre]:top;
-  people.forEach(p=>{p.r=!p.under?50:p===hub?46:kids(p.name).length?38:30;p.x=undefined;p.y=undefined;p.ang=undefined;p.rad=undefined;});
-  const FOOT=82,PAD=14;                                // room each person needs (circle + name), gap between
-  const size={},dist={},fan={};
-  const ks=p=>kids(p.name).filter(k=>k!==top&&k!==hub);
-  const order=list=>{list=list.slice().sort((a,b)=>size[b.name]-size[a.name]);const o=[];list.forEach((k,i)=>i%2?o.push(k):o.unshift(k));return o;};
-  function measure(p,isRoot){
-    const c=ks(p);c.forEach(k=>measure(k,false));
-    if(!c.length){size[p.name]=FOOT;return;}
-    const extra=isRoot&&hub!==top?[FOOT]:[];         // Harvey sits in Fin's circle, at the top
-    const radii=c.map(k=>size[k.name]).concat(extra);
-    const avail=isRoot?2*Math.PI:Math.PI*1.35;
-    let D=FOOT+Math.max(...radii)+PAD;
-    const need=D0=>radii.reduce((t,r)=>t+2*Math.asin(Math.min(1,(r+PAD)/D0)),0);
-    while(need(D)>avail)D*=1.06;
-    dist[p.name]=D;fan[p.name]=Math.min(avail,need(D)*1.15);
-    size[p.name]=D+Math.max(...radii);
+  // Tidy fan layout: Fin in the middle, each leader's people fanned around them.
+  // Leaders get bigger as their team grows; the people around a leader get smaller as their fan fills up
+  // (never below a readable size). Then a final pass pushes apart anything that would touch.
+  const boss=people.find(p=>!p.under)||people[0];if(!boss)return;
+  const size=p=>down(p.name).length;
+  const hub=(data&&byName[data.centre])||boss;
+  const MINR=20,MAXR=30;
+  const foot=r=>r*4.3;                                    // width a person needs incl. their name
+  people.forEach(p=>{
+    const n=size(p);
+    p.r=!p.under?50:p===hub?48:n?Math.min(50,36+2.2*Math.sqrt(n)):MAXR;
+    p.fixed=!p.under||p===hub;p.x=undefined;p.y=undefined;
+  });
+  hub.x=0;hub.y=0;
+  if(hub!==boss){boss.x=0;boss.y=-(hub.r+boss.r+150);}
+  function middleOut(ks){ks.sort((a,b)=>size(b)-size(a));const o=[];ks.forEach((k,i)=>i%2?o.push(k):o.unshift(k));return o;}
+  function fan(p,dir,maxF){
+    const ks=middleOut(kids(p.name)),n=ks.length;if(!n)return;
+    const f=n===1?0:Math.min(maxF,n*0.7);
+    // shrink the people round this leader before pushing them further out
+    let r=MAXR,dist=p.r+r+95;
+    if(n>1){for(r=MAXR;r>=MINR;r--){dist=Math.max(p.r+r+95,n*foot(r)/f);if(dist<=p.r+260)break;}r=Math.max(r,MINR);dist=Math.max(p.r+r+95,n*foot(r)/f);}
+    ks.forEach((k,i)=>{
+      const a=n===1?dir:dir-f/2+(i+0.5)*f/n;
+      if(!size(k))k.r=r;
+      const d=dist+(size(k)?k.r-r+40+Math.min(220,size(k)*foot(MINR)/2.2):0);
+      k.x=p.x+Math.cos(a)*d;k.y=p.y+Math.sin(a)*d;fan(k,a,2.6);
+    });
   }
-  function place(p,x,y,dir,isRoot){
-    p.x=x;p.y=y;const c=ks(p);if(!c.length)return;
-    const D=dist[p.name];let list=order(c);
-    if(isRoot&&hub!==top){                            // full circle, Harvey straight up
-      const w=r=>2*Math.asin(Math.min(1,(r+PAD)/D));
-      const tot=list.reduce((t,k)=>t+w(size[k.name]),0)+w(FOOT),spare=(2*Math.PI-tot)/(list.length+1);
-      let a=-Math.PI/2+w(FOOT)/2+spare;
-      top.x=x;top.y=y-D;
-      list.forEach(k=>{const wk=w(size[k.name]);place(k,x+Math.cos(a+wk/2)*D,y+Math.sin(a+wk/2)*D,a+wk/2,false);a+=wk+spare;});
-      return;
+  const top=kids(hub.name).filter(k=>k!==boss),w=p=>1+0.8*size(p);
+  const bigs=top.filter(size).sort((a,b)=>size(b)-size(a)),smalls=top.filter(p=>!size(p));
+  const order=[],step=Math.ceil(smalls.length/Math.max(bigs.length,1));
+  bigs.forEach(b=>{order.push(b);order.push(...smalls.splice(0,step));});order.push(...smalls);
+  const gap=hub!==boss?0.9:0,tot=order.reduce((t,p)=>t+w(p),0)||1,R=Math.max(250,order.length*foot(MAXR)/(2*Math.PI-gap));let a=-Math.PI/2+gap/2;
+  order.forEach(p=>{const s=w(p)/tot*(Math.PI*2-gap),m=a+s/2;a+=s;const d=R+(size(p)?p.r+20+Math.min(260,size(p)*foot(MINR)/3):0);
+    p.x=Math.cos(m)*d;p.y=Math.sin(m)*d;fan(p,m,Math.max(0.9,s*0.9));});
+  let ox=0;people.filter(p=>p.x===undefined).forEach(p=>{p.x=ox;p.y=R*2;ox+=foot(MAXR);});
+  // Make sure nobody touches: people need their circle plus room for their name underneath.
+  const segDist=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy||1;let t=((p.x-a.x)*dx+(p.y-a.y)*dy)/l;t=Math.max(0,Math.min(1,t));const qx=a.x+t*dx,qy=a.y+t*dy;return{d:Math.hypot(p.x-qx,p.y-qy),qx,qy,t};};
+  const box=p=>{const k=Math.max(0.78,Math.min(1.25,p.r/30)),w=Math.max(60,p.name.length*14*k*0.64+20*k),hw=Math.max(p.r,w/2)+8;
+    return{x1:p.x-hw,x2:p.x+hw,y1:p.y-p.r-(kids(p.name).length&&p.under?26:6),y2:p.y+p.r+24*k+32*k};};
+  for(let it=0;it<600;it++){let mv=false;
+    for(let i=0;i<people.length;i++)for(let j=i+1;j<people.length;j++){
+      const A=people[i],B=people[j];if(A.fixed&&B.fixed)continue;
+      const a=box(A),b=box(B),ox=Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1),oy=Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1);
+      if(ox<=0||oy<=0)continue;mv=true;
+      // push apart along whichever way is the shorter move
+      let mx=0,my=0;if(ox<oy)mx=(A.x<B.x?-1:1)*(ox/2+1);else my=(A.y<B.y?-1:1)*(oy/2+1);
+      if(A.fixed){B.x-=2*mx;B.y-=2*my;}else if(B.fixed){A.x+=2*mx;A.y+=2*my;}else{A.x+=mx;A.y+=my;B.x-=mx;B.y-=my;}
     }
-    const w=r=>2*Math.asin(Math.min(1,(r+PAD)/D));
-    const total=list.reduce((t,k)=>t+w(size[k.name]),0),F=isRoot?2*Math.PI:fan[p.name],spare=(F-total)/(isRoot?list.length:Math.max(1,list.length-1)||1);
-    let a=isRoot?-Math.PI/2:dir-F/2;
-    list.forEach(k=>{const wk=w(size[k.name]);const m=a+wk/2;place(k,x+Math.cos(m)*D,y+Math.sin(m)*D,m,false);a+=wk+(list.length>1||isRoot?spare:0);});
-  }
-  measure(hub,true);place(hub,0,0,-Math.PI/2,true);
-  if(top!==hub&&top.x===undefined){top.x=0;top.y=-(dist[hub.name]||FOOT*2);}
-  let ox=0;people.filter(p=>p.x===undefined).forEach(p=>{p.x=ox;p.y=(size[hub.name]||300)+200;ox+=FOOT*2;});
+    for(const p of people){if(p.fixed)continue;
+      for(const q of people){const par=q.under&&byName[q.under];if(!par||q===p||par===p)continue;
+        const sd=segDist(p,par,q);if(sd.t<=0.02||sd.t>=0.98)continue;const need=p.r+16;
+        if(sd.d<need){const dx=p.x-sd.qx,dy=p.y-sd.qy,d=Math.hypot(dx,dy)||1,push=(need-sd.d)*0.6+0.5;p.x+=dx/d*push;p.y+=dy/d*push;mv=true;}}}
+    if(!mv)break;}
 }
 
 /* ---------- drawing ---------- */
@@ -229,15 +243,15 @@ function draw(){
     const s=status(p),sel=p.name===selected,lead=kids(p.name).length;
     const sub=!p.under?'':p.stage==='applied'?'applied':p.role==='Ambassador'?'ambassador':(p.calls7||0)+' calls '+(trend(p.calls7,p.callsPrev)||'this week');
     const team=lead&&p.under?`${esc(p.team||p.name+"'s team")} · ${down(p.name).length}`:'';
-    const w=Math.max(70,p.name.length*9+24);
+    const k=Math.max(0.78,Math.min(1.25,p.r/30)),fs=Math.round(14*k),w=Math.max(60,p.name.length*fs*0.64+20*k),ph=Math.round(24*k);
     return `<g data-n="${esc(p.name)}" transform="translate(${p.x},${p.y})" style="cursor:pointer">
       ${sel?`<circle r="${p.r+9}" fill="none" stroke="#16233A" stroke-width="3"/>`:''}
       <circle r="${p.r}" fill="${BG[s]}" stroke="${COL[s]}" stroke-width="${s==='boss'?0:4}" ${s==='applied'?'stroke-dasharray="7 5"':''}/>
-      <text text-anchor="middle" dy="${p.under?6:7}" style="font:800 ${p.under?(p.r>32?19:16):24}px Nunito,sans-serif;fill:${s==='boss'?'#fff':COL[s]}">${esc(initials(p))}</text>
-      <rect x="${-w/2}" y="${p.r+6}" width="${w}" height="24" rx="12" fill="#fff" stroke="#E1E5EC"/>
-      <text text-anchor="middle" y="${p.r+23}" style="font:800 14px Nunito,sans-serif;fill:#16233A">${esc(p.name)}</text>
-      ${sub?`<text text-anchor="middle" y="${p.r+46}" style="font:600 12px Nunito,sans-serif;fill:#6B7588;paint-order:stroke;stroke:#F5F6F8;stroke-width:4px">${esc(sub)}</text>`:''}
-      ${team?`<text text-anchor="middle" y="${p.r+64}" style="font:800 12.5px Nunito,sans-serif;fill:#16233A;paint-order:stroke;stroke:#F5F6F8;stroke-width:4px">${team}</text>`:''}
+      <text text-anchor="middle" dy="${Math.round(p.r*0.2)}" style="font:800 ${Math.round(p.r*0.55)}px Nunito,sans-serif;fill:${s==='boss'?'#fff':COL[s]}">${esc(initials(p))}</text>
+      <rect x="${-w/2}" y="${p.r+6}" width="${w}" height="${ph}" rx="${ph/2}" fill="#fff" stroke="#E1E5EC"/>
+      <text text-anchor="middle" y="${p.r+6+ph*0.71}" style="font:800 ${fs}px Nunito,sans-serif;fill:#16233A">${esc(p.name)}</text>
+      ${sub?`<text text-anchor="middle" y="${p.r+ph+22*k}" style="font:600 ${Math.round(12*k)}px Nunito,sans-serif;fill:#6B7588;paint-order:stroke;stroke:#F5F6F8;stroke-width:4px">${esc(sub)}</text>`:''}
+      ${team?`<text text-anchor="middle" y="${-p.r-10}" style="font:800 ${Math.round(12.5*k)}px Nunito,sans-serif;fill:#16233A;paint-order:stroke;stroke:#F5F6F8;stroke-width:4px">${team}</text>`:''}
     </g>`;
   }).join('');
   apply();

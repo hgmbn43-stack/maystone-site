@@ -411,7 +411,7 @@ function show(d){
   if(selected&&!byName[selected])selected=null;
   today=new Date(String(d.updated).slice(0,10)+'T12:00:00');
   const sig=people.map(p=>p.name+p.under).join('|');
-  if(sig!==lastSig){layout();lastSig=sig;}else{people.forEach(p=>{const o=pos[p.name];if(o){p.x=o.x;p.y=o.y;p.r=o.r;}});}
+  if(sig!==lastSig){layout();if(lastSig&&lastSig.split('|').length<3)first=true;lastSig=sig;}else{people.forEach(p=>{const o=pos[p.name];if(o){p.x=o.x;p.y=o.y;p.r=o.r;}});}
   people.forEach(p=>pos[p.name]={x:p.x,y:p.y,r:p.r});
   draw();if(first){fit();setTimeout(fit,400);first=false;}
   if(!editing())renderPanel();

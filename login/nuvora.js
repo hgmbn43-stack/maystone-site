@@ -108,10 +108,10 @@
     for (var i = 0; i <= 14; i++) {
       var d0 = new Date(t0 + i * 864e5), key = d0.toISOString().slice(0, 10), dow = new Date(key + 'T12:00:00Z').getUTCDay(); if (dow === 0 || dow === 6) continue;
       var list = [];
-      for (var m = 8 * 60; m <= 21 * 60 + 30; m += 30) {
+      for (var m = 8 * 60; m <= (q.late ? 23 * 60 + 30 : 21 * 60 + 30); m += 30) {
         var at = ukAt(key, m); if (at < t0 + 30 * 60000) continue;
         var b = tk.filter(function (x) { return x.at === at; })[0];
-        list.push({ at: at, uk: ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2), theirs: lead ? tzTime(lead.tz, new Date(at)) : '', hosts: [b ? { host: 'Fred & Taiwo', by: b.by, mine: !!b.mine, clinic: b.mine ? b.clinic : '' } : { host: 'Fred & Taiwo' }] });
+        list.push({ at: at, late: m > 21 * 60 + 30, uk: ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2), theirs: lead ? tzTime(lead.tz, new Date(at)) : '', hosts: [b ? { host: 'Fred & Taiwo', by: b.by, mine: !!b.mine, clinic: b.mine ? b.clinic : '' } : { host: 'Fred & Taiwo' }] });
       }
       if (list.length) days.push({ date: key, label: new Date(key + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }), slots: list });
     }
@@ -203,6 +203,7 @@
       '.nv-missed{border:1px solid var(--accent);border-radius:16px;padding:10px 14px;margin-bottom:12px}.nv-missed h4{margin:2px 0 8px}.nv-mrow{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.nv-mrow span{flex:1;min-width:0}.nv-mrow small{display:block;color:var(--muted);font-size:12px}',
       '.nv-incoming{position:fixed;z-index:9999;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:14px 18px;border-radius:22px;background:#0B3B52;color:#fff;box-shadow:0 18px 40px rgba(0,0,0,.35)}.nv-incoming small{display:block;opacity:.8;font-size:11px;text-transform:uppercase;letter-spacing:.06em}.nv-incoming b{display:block;font-size:18px}.nv-incoming span{font-size:13px;opacity:.85}.nv-incoming .nv-btn{width:58px;height:58px;font-size:24px}',
       '.nv-livegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}.nv-lv{border:1px solid var(--line);border-radius:14px;padding:10px 12px}.nv-lv b{display:block}.nv-lv small{color:var(--muted)}.nv-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#94A3B8}.nv-dot.on{background:#16A34A;box-shadow:0 0 0 4px rgba(22,163,74,.2)}.nv-dot.recent{background:#F59E0B}',
+      '.nv-late{display:block;margin:10px 0 0;font-size:13px;color:var(--muted)}.nv-slot.late{border-style:dashed}',
       '.nv-picked{font-weight:700;margin:10px 0 4px;color:var(--nv)}',
       '.nv-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.nv-chip{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:7px 12px;font:600 13px var(--body);cursor:pointer}.nv-chip.on{border-color:var(--nv);background:var(--nvs);color:var(--nv)}',
       '.nv-bkd{margin:-4px 0 10px;padding:0 14px 6px;font-size:14px}.nv-bkd summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:13px;padding:4px 0}',
@@ -347,12 +348,13 @@
     return (S.hosts.length > 1 ? '<div class="nv-tabs">' + S.hosts.map(function (h) { return '<button type="button" data-host="' + esc(h) + '" class="' + (h === PICK.host ? 'on' : '') + '">' + esc(h) + '</button>'; }).join('') + '</div>' : '') +
       '<div class="nv-days">' + S.days.map(function (d, i) { var n = free(d); return '<button type="button" data-day="' + i + '" class="' + (i === PICK.day ? 'on' : '') + (n ? '' : ' full') + '"><b>' + esc(d.label.split(' ')[0]) + '</b>' + esc(d.label.split(' ').slice(1).join(' ')) + '<em>' + (n ? n + ' free' : 'full') + '</em></button>'; }).join('') + '</div>' +
       '<div class="nv-slots">' + day.slots.map(function (x) { var t = x.hosts[hi]; return t.by ? '<button type="button" class="nv-slot taken" disabled title="' + esc(t.clinic || '') + '"><b>' + esc(x.uk) + '</b><small>' + (t.mine ? 'Yours' : 'Taken · ' + esc(t.by)) + '</small></button>'
-        : '<button type="button" class="nv-slot' + (PICK.at === x.at ? ' on' : '') + '" data-slot="' + x.at + '"><b>' + esc(x.uk) + '</b><small>' + (x.theirs ? esc(x.theirs) + ' them' : 'free') + '</small></button>'; }).join('') + '</div>' +
+        : '<button type="button" class="nv-slot' + (PICK.at === x.at ? ' on' : '') + (x.late ? ' late' : '') + '" data-slot="' + x.at + '"><b>' + (x.late ? '🌙 ' : '') + esc(x.uk) + '</b><small>' + (x.theirs ? esc(x.theirs) + ' them' : 'free') + '</small></button>'; }).join('') + '</div>' +
+      '<label class="nv-late"><input type="checkbox" data-late' + (PICK.late ? ' checked' : '') + '> Need a later time? Show after-10pm UK slots (exceptions only: only if they can\'t do earlier)</label>' +
       '<p class="nv-picked" data-picked>' + (PICK.at ? '✓ ' + esc(PICK.host) + ' · ' + new Date(PICK.at).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) + ' UK' : 'No slot picked yet.') + '</p>';
   }
   function loadSlots(id) {
     var box = NV.root && NV.root.querySelector('[data-nvslots]');
-    return call('nvSlots', { id: id || '' }).then(function (r) { if (!r.ok) { if (box) box.innerHTML = '<div class="ms-empty">' + esc(r.error) + '</div>'; return; } SLOTS = r; paintSlots(); });
+    return call('nvSlots', { id: id || '', late: !!PICK.late }).then(function (r) { if (!r.ok) { if (box) box.innerHTML = '<div class="ms-empty">' + esc(r.error) + '</div>'; return; } SLOTS = r; paintSlots(); });
   }
   function paintSlots() {
     var box = NV.root && NV.root.querySelector('[data-nvslots]'); if (!box) return;
@@ -360,6 +362,7 @@
     box.querySelectorAll('[data-host]').forEach(function (b) { b.onclick = function () { PICK.host = b.dataset.host; PICK.at = 0; paintSlots(); }; });
     box.querySelectorAll('[data-day]').forEach(function (b) { b.onclick = function () { PICK.day = Number(b.dataset.day); paintSlots(); }; });
     box.querySelectorAll('[data-slot]').forEach(function (b) { b.onclick = function () { PICK.at = Number(b.dataset.slot); paintSlots(); }; });
+    var lt = box.querySelector('[data-late]'); if (lt) lt.onchange = function () { PICK.late = lt.checked; if (!lt.checked && PICK.at) { var sl = SLOTS && [].concat.apply([], SLOTS.days.map(function (d) { return d.slots; })).filter(function (x) { return x.at === PICK.at; })[0]; if (sl && sl.late) PICK.at = 0; } loadSlots(NV.open); };
   }
   var CB = { data: null, day: 0, at: 0 };
   /** Call-back calendar: day strip + hour rows with :00 and :30. */
@@ -401,7 +404,7 @@
     var res = ['Booked', 'Held', 'No-show', 'Cancelled', 'Rescheduled', 'Closed'];
     return list.map(function (b) {
       var d = new Date(b.at), day = d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'Europe/London' }), dm = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' }), hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
-      return '<div class="nv-bk"><div class="nv-when"><small>' + day + ' ' + dm + '</small>' + hm + '</div><div style="flex:1;min-width:0"><b>' + esc(b.clinic) + '</b><br><small style="color:var(--muted)">' + esc([b.owner, [b.city, b.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')) + (b.theirs ? ' · their time ' + esc(b.theirs) : '') + (admin ? ' · booked by <b>' + esc(b.by) + '</b>' : '') + '</small></div>' +
+      return '<div class="nv-bk"><div class="nv-when"><small>' + day + ' ' + dm + '</small>' + (Number(hm.slice(0, 2)) >= 22 ? '🌙 ' : '') + hm + '</div><div style="flex:1;min-width:0"><b>' + esc(b.clinic) + '</b><br><small style="color:var(--muted)">' + esc([b.owner, [b.city, b.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')) + (b.theirs ? ' · their time ' + esc(b.theirs) : '') + (admin ? ' · booked by <b>' + esc(b.by) + '</b>' : '') + '</small></div>' +
         (admin ? '<select data-mark="' + esc(b.id) + '" aria-label="Result">' + res.map(function (r) { return '<option' + (r === b.result ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>' : '<span class="nv-tag ' + (b.result === 'Held' || b.result === 'Closed' ? 'done' : b.result === 'No-show' || b.result === 'Cancelled' ? 'wait' : 'go') + '">' + esc(b.result) + '</span>') + '</div>' +
         '<details class="nv-bkd"><summary>' + (b.host ? 'With ' + esc(b.host) + ' · ' : '') + 'the brief' + (b.after ? ' · what happened' : '') + '</summary>' + briefHTML(b) +
         (admin ? '<div class="nv-field"><label>What happened on the call with ' + esc(b.host || 'Fred & Taiwo') + '</label><textarea rows="3" data-after="' + esc(b.id) + '" placeholder="How it went, what they asked, price discussed, why they did or didn\'t go ahead">' + esc(b.after || '') + '</textarea></div><div class="nv-field"><label>Next step</label><input data-next="' + esc(b.id) + '" value="' + esc(b.next || '') + '" placeholder="e.g. sending proposal Fri, follow-up call Tue 3pm"></div><button type="button" class="ms-btn acc" data-aftersave="' + esc(b.id) + '">Save notes</button>'
@@ -424,7 +427,7 @@
     root.querySelectorAll('[data-nvs]').forEach(function (b) { b.onclick = function () {
       pick = b.dataset.nvs; NV.draft = Object.assign(NV.draft && NV.draft.id === NV.open ? NV.draft : { id: NV.open }, { pick: pick }); root.querySelectorAll('[data-nvs]').forEach(function (x) { x.classList.toggle('on', x === b); });
       var box = root.querySelector('[data-nvwhenbox]'); if (box) { box.hidden = pick !== 'Call back'; if (pick === 'Call back') { CB = { data: null, day: 0, at: 0 }; paintCb(); loadCb(NV.open); } }
-      var bb = root.querySelector('[data-nvbookbox]'); if (bb) { bb.hidden = pick !== 'Booked'; if (pick === 'Booked') { PICK.at = 0; PICK.day = 0; SLOTS = null; paintSlots(); loadSlots(NV.open); } }
+      var bb = root.querySelector('[data-nvbookbox]'); if (bb) { bb.hidden = pick !== 'Booked'; if (pick === 'Booked') { PICK.at = 0; PICK.day = 0; PICK.late = false; SLOTS = null; paintSlots(); loadSlots(NV.open); } }
     }; });
     var act = function (k, fn) { var b = root.querySelector('[data-nv="' + k + '"]'); if (b) b.onclick = fn; };
     act('reload', function () { load(); });
@@ -442,7 +445,7 @@
       if (st === 'Call back' && pick && !at) { say('Tap a time to call them back.'); return; }
       if (st === 'Booked' && !at) { say('Pick a free slot for the call with ' + hostLabel() + '.'); return; }
       if (st === 'Booked' && (!brief.spoke || !brief.room || !brief.why)) { say('Fill in who you spoke to, room for more and what got them interested.'); return; }
-      call('nvOutcome', { id: l.id, status: st, at: at || '', host: st === 'Booked' ? PICK.host : '', brief: brief, when: at ? new Date(at).toLocaleString('en-GB', { timeZone: 'Europe/London' }) : '', notes: notes, callId: NV.call && NV.call.id === l.id ? NV.call.callId : '' }).then(function (r) {
+      call('nvOutcome', { id: l.id, status: st, at: at || '', host: st === 'Booked' ? PICK.host : '', late: st === 'Booked' && !!PICK.late, brief: brief, when: at ? new Date(at).toLocaleString('en-GB', { timeZone: 'Europe/London' }) : '', notes: notes, callId: NV.call && NV.call.id === l.id ? NV.call.callId : '' }).then(function (r) {
         if (!r.ok) { say(r.error); if (r.taken) { if (st === 'Call back') { CB.at = 0; loadCb(l.id); } else { PICK.at = 0; loadSlots(l.id); } } return; }
         NV.rebook = null; NV.draft = null;
         toast(st === 'Booked' ? '<b>Booked in with ' + esc(PICK.host || 'Fred & Taiwo') + ' 🎉</b><span>The slot is yours and it\'s on the leaderboard.</span>' : '<b>Saved</b>', true);

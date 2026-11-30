@@ -58,6 +58,7 @@ var SETTINGS = [
   ['First slot (UK)', '08:00', 'Harvey 29 Nov: 8am–10pm UK for now.'],
   ['Last slot (UK)', '21:30', 'Last slot START time, UK (21:30 so the call ends by 22:00).'],
   ['Days ahead to book', 14, 'How far ahead reps can book.'],
+  ['Late slots until (UK)', '23:30', 'Exceptions only: reps can tick "later time" to book after the normal last slot, up to this start time (UK).'],
   ['Invite emails', '', 'Fred & Taiwo\'s emails, comma-separated: each booking goes in their Google Calendar with the rep\'s brief.'],
   ['Invite the clinic', 'No', 'Yes = the clinic owner also gets a calendar invite + a reminder email the day before (only if we have their email). It comes from harvey@maystone.uk.'],
   ['Call length mins', 15, 'Length of the calendar event for the second call.']
@@ -365,7 +366,7 @@ function outcome_(w, req) {
     var at = req.at ? new Date(Number(req.at)) : null, cfg = slotCfg_(settings_()), host = String(req.host || cfg.hosts[0]);
     if (!at || isNaN(at.getTime())) return { ok: false, error: 'Pick a slot for the call.' };
     if (cfg.hosts.indexOf(host) === -1) return { ok: false, error: 'Pick who the call is with.' };
-    if (!slotOk_(cfg, at)) return { ok: false, error: 'That time isn\'t a bookable slot.' };
+    if (!slotOk_(cfg, at, !!req.late)) return { ok: false, error: 'That time isn\'t a bookable slot.' };
     var clash = taken_(t.rows, cfg).filter(function (b) { return b.host === host && b.at === at.getTime() && b.id !== String(lead['Lead ID']); })[0];
     if (clash) return { ok: false, taken: true, error: 'Someone just booked that slot (' + clash.by + '). Pick another.' };
     var b = req.brief || {};
@@ -415,12 +416,12 @@ function slotCfg_(s) {
   var hosts = String(s['Second call with'] || 'Fred & Taiwo').split(',').map(function (x) { return x.trim(); }).filter(String);
   var hm = function (v) { if (v instanceof Date) return v.getHours() * 60 + v.getMinutes(); var m = String(v || '').match(/(\d{1,2})[:.](\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
   return { hosts: hosts.length ? hosts : ['Fred & Taiwo'], mins: Number(s['Slot minutes']) || 30, days: String(s['Slot days'] || 'Mon,Tue,Wed,Thu,Fri').split(',').map(function (x) { return x.trim().slice(0, 3); }),
-    first: hm(s['First slot (UK)'] || '08:00'), last: hm(s['Last slot (UK)'] || '21:30'), ahead: Number(s['Days ahead to book']) || 14 };
+    first: hm(s['First slot (UK)'] || '08:00'), last: hm(s['Last slot (UK)'] || '21:30'), late: hm(s['Late slots until (UK)'] || '23:30'), ahead: Number(s['Days ahead to book']) || 14 };
 }
-function slotOk_(cfg, at) {
+function slotOk_(cfg, at, late) {
   if (at.getTime() < Date.now()) return false;
   var day = Utilities.formatDate(at, UK, 'EEE'), mins = Number(Utilities.formatDate(at, UK, 'H')) * 60 + Number(Utilities.formatDate(at, UK, 'm'));
-  return cfg.days.indexOf(day) !== -1 && mins >= cfg.first && mins <= cfg.last && (mins - cfg.first) % cfg.mins === 0 && at.getTime() < Date.now() + (cfg.ahead + 1) * 864e5;
+  return cfg.days.indexOf(day) !== -1 && mins >= cfg.first && mins <= (late ? Math.max(cfg.last, cfg.late) : cfg.last) && (mins - cfg.first) % cfg.mins === 0 && at.getTime() < Date.now() + (cfg.ahead + 1) * 864e5;
 }
 function taken_(rows, cfg) {
   return rows.filter(function (r) { return r['Call with Fred (UK)'] instanceof Date && FREE_RESULTS.indexOf(String(r['Fred call result'])) === -1; })
@@ -437,9 +438,9 @@ function slots_(w, s, req) {
     var d0 = new Date(start.getTime() + i * 864e5), key = Utilities.formatDate(d0, 'UTC', 'yyyy-MM-dd'), dow = Utilities.formatDate(d0, 'UTC', 'EEE');
     if (cfg.days.indexOf(dow) === -1) continue;
     var list = [];
-    for (var m = cfg.first; m <= cfg.last; m += cfg.mins) {
+    for (var m = cfg.first; m <= (req.late ? Math.max(cfg.last, cfg.late) : cfg.last); m += cfg.mins) {
       var at = ukToDate_(key, m); if (at.getTime() < now + 30 * 60000) continue;
-      list.push({ at: at.getTime(), uk: Utilities.formatDate(at, UK, 'HH:mm'), theirs: tz ? Utilities.formatDate(at, tz, 'h:mm a') : '',
+      list.push({ at: at.getTime(), late: m > cfg.last, uk: Utilities.formatDate(at, UK, 'HH:mm'), theirs: tz ? Utilities.formatDate(at, tz, 'h:mm a') : '',
         hosts: cfg.hosts.map(function (h) { var b = map[h + '|' + at.getTime()]; return b ? { host: h, by: b.by, mine: b.email === w.email, clinic: (w.staff || b.email === w.email) ? b.clinic : '' } : { host: h }; }) });
     }
     if (list.length) days.push({ date: key, label: Utilities.formatDate(d0, 'UTC', 'EEE d MMM'), slots: list });

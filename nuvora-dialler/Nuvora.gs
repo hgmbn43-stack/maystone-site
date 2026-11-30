@@ -168,7 +168,7 @@ function blocked_(lead, s, now, w) {
   var uk = hourIn_(UK, now);
   if (uk >= Number(s['UK cut-off hour'])) return 'Calls stop at ' + s['UK cut-off hour'] + ':00 UK time.';
   if (CLOSED.indexOf(String(lead.Status)) !== -1) return 'This lead is closed (' + lead.Status + ').';
-  if (!e164_(lead.Phone)) return 'This number isn\'t a valid US number.';
+  if (!dialNum_(lead, w)) return 'This number isn\'t a valid US number.';
   var tz = tzOf_(lead); if (!tz) return 'No state or time zone for this clinic, so we can\'t check their local time.';
   var h = hourIn_(tz, now);
   if (h < Number(s['Earliest hour (their time)']) || h >= Number(s['Latest hour (their time)'])) return 'It\'s ' + Utilities.formatDate(now, tz, 'h:mm a') + ' for them. Call between ' + s['Earliest hour (their time)'] + 'am and ' + (Number(s['Latest hour (their time)']) - 12) + 'pm their time.';
@@ -205,6 +205,7 @@ function doPost(e) {
     if (a === 'nvLive') return out_(live_());
     if (a === 'nvAllMissed') return out_(missed_(w, true));
     if (a === 'nvSetSetting') return out_(setSetting_(req));
+    if (a === 'nvAddTestLead') return out_(withLock_(function () { return addTestLead_(w, req); }));
     if (a === 'nvTestStart') return out_(testStart_(w, d, s, req));
     if (a === 'nvSetKey') return out_(setKey_(req));
     if (a === 'nvSetupTelnyx' || a === 'nvSetupCalls') return out_(withLock_(function () { return setupCalls_(s); }));
@@ -267,8 +268,8 @@ function start_(w, d, s, req) {
   if (!practice && overCap_(s)) return { ok: false, error: 'Today\'s call budget is used up. Tell Harvey.' };
   var from = localFrom_(lead) || fromOf_(d, w);
   CacheService.getScriptCache().put('call:' + id, JSON.stringify({ email: w.email, from: from, staff: !!w.staff }), 3600);   // so Twilio's request is answered without reading the sheets
-  calls.appendRow([id, w.email, w.name, lead['Lead ID'], lead.Clinic, e164_(lead.Phone), from, now, '', '', '', '', '', '', '', practice]);
-  return { ok: true, callId: id, to: e164_(lead.Phone), from: from };
+  calls.appendRow([id, w.email, w.name, lead['Lead ID'], lead.Clinic, dialNum_(lead, w), from, now, '', '', '', '', '', '', '', practice]);
+  return { ok: true, callId: id, to: dialNum_(lead, w), from: from };
 }
 /** Staff only: a real test call to any US or UK number (e.g. Harvey's own mobile). Logged, costs real money. */
 function testStart_(w, d, s, req) {
@@ -484,7 +485,7 @@ function ukToDate_(key, mins) {
  * Nuvora: Fred calls booked per real dial, once there are enough dials. Until then a Nuvora booking = 1 point, same as a preview. */
 function board_() {
   var c = CacheService.getScriptCache(), hit = c.get('board'); if (hit) return JSON.parse(hit);
-  var s = settings_(), calls = rows_(ss_().getSheetByName('Calls')).rows.filter(function (r) { return r.Practice !== true && String(r['Lead ID']) !== 'TEST'; });
+  var s = settings_(), calls = rows_(ss_().getSheetByName('Calls')).rows.filter(function (r) { return r.Practice !== true && !/^TEST/.test(String(r['Lead ID'])); });
   var dials = calls.length, booked = calls.filter(function (r) { return r.Result === 'Booked'; }).length;
   var rate = dials ? booked / dials : 0, trades = Number(s['Trades yes rate']) || 0, enough = dials >= (Number(s['Min dials before weighting']) || 200);
   var weight = 1;
@@ -492,7 +493,7 @@ function board_() {
   var mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
   var week = {};
   rows_(ss_().getSheetByName('Leads')).rows.forEach(function (r) {
-    if (!(r['Booked on'] instanceof Date) || r['Booked on'] < mon || !r['Booked by']) return;
+    if (!(r['Booked on'] instanceof Date) || r['Booked on'] < mon || !r['Booked by'] || /^TEST/.test(String(r['Lead ID']))) return;
     var k = String(r['Booked by']); week[k] = (week[k] || 0) + 1;
   });
   var out = { ok: true, weight: weight, enough: enough, dials: dials, rate: Math.round(rate * 1000) / 10, tradesRate: Math.round(trades * 1000) / 10, week: week };
@@ -594,6 +595,21 @@ function debug_() {
   return { ok: true, calls: c.code === 200 ? (c.json.calls || []).map(function (x) { return { start: x.start_time, from: x.from, to: x.to, status: x.status, dir: x.direction, dur: x.duration }; }) : c.text.slice(0, 200),
     alerts: al.code === 200 ? (al.json.alerts || []).map(function (x) { return { when: x.date_created, code: x.error_code, text: String(x.alert_text || '').slice(0, 300), url: x.request_url }; }) : al.text.slice(0, 200) };
 }
+/** US number, or (staff test leads only) a UK mobile so Harvey can ring himself. */
+function dialNum_(lead, w) {
+  var us = e164_(lead.Phone); if (us) return us;
+  var uk = String(lead.Phone || '').replace(/[^\d+]/g, ''); if (/^07\d{9}$/.test(uk)) uk = '+44' + uk.slice(1);
+  return w && w.staff && /^TEST/.test(String(lead['Lead ID'])) && /^\+447\d{9}$/.test(uk) ? uk : '';
+}
+/** Staff: a fake clinic on your own list to try the whole flow. UK time zone so it's callable in UK hours. Never counted or invited. */
+function addTestLead_(w, req) {
+  var ph = String(req.phone || '').trim(); if (!ph) return { ok: false, error: 'Give a phone number.' };
+  var sh = ss_().getSheetByName('Leads'), t = rows_(sh), n = t.rows.filter(function (r) { return /^TEST/.test(String(r['Lead ID'])); }).length + 1;
+  var v = { 'Lead ID': 'TEST' + n, Clinic: 'TEST clinic ' + n + ' (not real)', Owner: String(req.name || 'Harvey (test)'), Phone: ph, City: 'Shoreham-by-Sea', State: '', Timezone: 'Europe/London',
+    'Nuvora notes': 'Test lead for trying the dialler. Not a real clinic.', Week: Utilities.formatDate(new Date(), UK, 'yyyy-MM-dd'), 'Assigned to': w.email, 'Assigned at': new Date(), Status: 'New', Tries: 0 };
+  sh.appendRow(t.head.map(function (h) { return v[h] === undefined ? '' : v[h]; }));
+  return { ok: true, message: 'TEST' + n + ' added to your Nuvora list.' };
+}
 /** All our US numbers (reps' own + local pool). */
 function ourNumbers_() {
   var n = rows_(ss_().getSheetByName('Dialers')).rows.map(function (d) { return String(d['US number']).trim(); });
@@ -640,7 +656,7 @@ function missedDone_(w, req) {
 function live_() {
   var today = Utilities.formatDate(new Date(), UK, 'yyyy-MM-dd'), now = Date.now(), reps = {};
   rows_(ss_().getSheetByName('Calls')).rows.forEach(function (c) {
-    if (!(c.Started instanceof Date) || Utilities.formatDate(c.Started, UK, 'yyyy-MM-dd') !== today || c.Practice === true || c['Lead ID'] === 'TEST') return;
+    if (!(c.Started instanceof Date) || Utilities.formatDate(c.Started, UK, 'yyyy-MM-dd') !== today || c.Practice === true || /^TEST/.test(String(c['Lead ID']))) return;
     var k = String(c.Rep || c['Rep email']), r = reps[k] = reps[k] || { name: k, dials: 0, answered: 0, secs: 0, booked: 0, last: 0, onCall: false };
     r.dials++; if (c.Answered instanceof Date || Number(c.Seconds) > 0) r.answered++; r.secs += Number(c.Seconds) || 0;
     if (c.Result === 'Booked') r.booked++;
@@ -663,7 +679,7 @@ function calendar_(lead) {
   var s = settings_(), cal = CalendarApp.getDefaultCalendar(), at = lead['Call with Fred (UK)'], mins = Number(s['Call length mins']) || 15;
   if (!(at instanceof Date)) return;
   var end = new Date(at.getTime() + mins * 60000), sh = ss_().getSheetByName('Leads'), t = rows_(sh), row = t.rows.filter(function (r) { return String(r['Lead ID']) === String(lead['Lead ID']); })[0];
-  var guests = String(s['Invite emails'] || '').split(',').map(function (e) { return e.trim(); }).filter(String);
+  var guests = /^TEST/.test(String(lead['Lead ID'])) ? [] : String(s['Invite emails'] || '').split(',').map(function (e) { return e.trim(); }).filter(String);
   var tz = tzOf_(lead), theirs = tz ? Utilities.formatDate(at, tz, 'EEE h:mm a') + ' their time' : '';
   var desc = ['Booked by ' + lead['Booked by'] + ' (Maystone) for Nuvora Scaling.', 'Clinic: ' + lead.Clinic + ' · ' + [lead.City, lead.State].filter(String).join(', ') + (theirs ? ' · ' + theirs : ''),
     'Owner: ' + (lead.Owner || '') + ' · Phone: ' + (lead.Phone || '') + (lead.Email ? ' · ' + lead.Email : '') + (lead.Website ? ' · ' + lead.Website : ''), '', 'BRIEF'].concat(Object.keys(BRIEF).filter(function (k) { return String(lead[BRIEF[k]] || '').trim(); }).map(function (k) { return BRIEF[k] + ': ' + lead[BRIEF[k]]; })).join('\n');
@@ -672,7 +688,7 @@ function calendar_(lead) {
   if (ev) { ev.setTime(at, end); ev.setTitle(title); ev.setDescription(desc); guests.forEach(function (g) { try { ev.addGuest(g); } catch (x) {} }); }
   else { ev = cal.createEvent(title, at, end, { description: desc, guests: guests.join(','), sendInvites: true }); set['Calendar event'] = ev.getId(); }
   var email = /@/.test(String(lead.Email || '')) ? String(lead.Email).trim() : (/@/.test(String(lead['Best contact'] || '')) ? (String(lead['Best contact']).match(/[^\s,;]+@[^\s,;]+/) || [''])[0] : '');
-  if (String(s['Invite the clinic']).toLowerCase() === 'yes' && email) {
+  if (String(s['Invite the clinic']).toLowerCase() === 'yes' && email && !/^TEST/.test(String(lead['Lead ID']))) {
     var cdesc = 'A ' + mins + '-minute call with Fred from Nuvora Scaling about filling your clinic\'s schedule. Fred will call you on ' + (lead.Phone || 'your clinic number') + '.' + (theirs ? '\nThat\'s ' + theirs + '.' : '');
     var cev = row && row['Clinic invite'] ? safeEvent_(cal, row['Clinic invite']) : null;
     if (cev) cev.setTime(at, end); else { cev = cal.createEvent('Call with Fred – Nuvora Scaling', at, end, { description: cdesc, guests: email, sendInvites: true }); set['Clinic invite'] = cev.getId(); }

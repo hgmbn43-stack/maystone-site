@@ -120,13 +120,19 @@
     if (NV.asked) return; NV.asked = true;
     if (!API && !window.NV_ALLOW_DEMO) return;   // live portal with no dialler connected: show nothing
     try { var c = JSON.parse(localStorage.getItem('maystone.nv') || 'null'); if (c && c.email === (m && m.user && m.user.email)) NV.me = c.me; } catch (e) {}
-    call('nvMe').then(function (r) {
-      if (!r || !r.ok) return;
-      var was = JSON.stringify(NV.me || {}); NV.me = r;
-      try { localStorage.setItem('maystone.nv', JSON.stringify({ email: m && m.user && m.user.email, me: r })); } catch (e) {}
-      if (was !== JSON.stringify(r)) NV.cbs.forEach(function (f) { try { f(); } catch (e) {} });
-    });
+    NV.mEmail = m && (m.user && m.user.email || m.email) || '';
+    refreshMe(0);
     call('nvBoard').then(function (r) { if (r && r.ok) { var was = JSON.stringify(NV.board || {}); NV.board = r; if (was !== JSON.stringify(r)) NV.cbs.forEach(function (f) { try { f('board'); } catch (e) {} }); } });
+  }
+  /** Ask the dialler who this person is (on Nuvora? calling ready?). Retries if the portal login wasn't ready yet. */
+  function refreshMe(tries) {
+    return call('nvMe').then(function (r) {
+      if (!r || !r.ok) { if ((tries || 0) < 4) return new Promise(function (ok) { setTimeout(function () { ok(refreshMe((tries || 0) + 1)); }, 2500); }); return NV.me; }
+      var was = JSON.stringify(NV.me || {}); NV.me = r;
+      try { localStorage.setItem('maystone.nv', JSON.stringify({ email: NV.mEmail, me: r })); } catch (e) {}
+      if (was !== JSON.stringify(r)) NV.cbs.forEach(function (f) { try { f(); } catch (e) {} });
+      return r;
+    });
   }
   var on = function () { return !!(NV.me && NV.me.on); };
   var offer = function (v) { if (v) { try { localStorage.setItem('maystone.offer', v); } catch (e) {} return v; } try { return localStorage.getItem('maystone.offer') || 'trades'; } catch (e) { return 'trades'; } };
@@ -557,6 +563,7 @@
     });
   }
   function testCall(to, st) {
+    if (!DEMO && !(NV.me && NV.me.telnyx) && !st.dataset.rechecked) { st.dataset.rechecked = '1'; st.textContent = 'Checking…'; refreshMe(3).then(function () { testCall(to, st); delete st.dataset.rechecked; }); return; }
     if (DEMO || !(NV.me && NV.me.telnyx)) { st.textContent = 'Needs Twilio set up first (Connect, then Set up calling, with at least one US number).'; return; }
     if (NV.call && !NV.call.ended) return;
     NV.call = { id: 'TEST', label: 'Connecting…' }; st.textContent = 'Connecting…';

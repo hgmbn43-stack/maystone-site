@@ -194,7 +194,13 @@ function layout(){
   const gap=hub!==boss?0.9:0,tot=order.reduce((t,p)=>t+w(p),0),R=Math.max(240,order.length*95/(2*Math.PI));let a=-Math.PI/2+gap/2;
   order.forEach(p=>{const s=w(p)/tot*(Math.PI*2-gap),m=a+s/2;a+=s;const d=R+(size(p)?50:0);
     p.x=Math.cos(m)*d;p.y=Math.sin(m)*d;fan(p,m,Math.max(0.9,s*0.9));});
+  const segDist=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy||1;let t=((p.x-a.x)*dx+(p.y-a.y)*dy)/l;t=Math.max(0,Math.min(1,t));const qx=a.x+t*dx,qy=a.y+t*dy;return{d:Math.hypot(p.x-qx,p.y-qy),qx,qy,t};};
   for(let it=0;it<150;it++){let mv=false;
+    // keep circles off lines that aren't theirs
+    for(const p of people){if(p.fixed)continue;
+      for(const q of people){const par=q.under&&byName[q.under];if(!par||q===p||par===p)continue;
+        const s=segDist(p,par,q);if(s.t<=0.02||s.t>=0.98)continue;const need=p.r+14;
+        if(s.d<need){const dx=p.x-s.qx,dy=p.y-s.qy,d=Math.hypot(dx,dy)||1,push=(need-s.d)*0.6;p.x+=dx/d*push||push;p.y+=dy/d*push;mv=true;}}}
     for(let i=0;i<people.length;i++)for(let j=i+1;j<people.length;j++){
       const A=people[i],B=people[j],dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||1,need=A.r+B.r+(Math.abs(dy)>Math.abs(dx)?78:58);
       if(d<need){mv=true;const s=(need-d)/2,ux=dx/d,uy=dy/d;

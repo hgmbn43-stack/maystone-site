@@ -199,6 +199,7 @@ function doPost(e) {
     if (a === 'nvTestStart') return out_(testStart_(w, d, s, req));
     if (a === 'nvSetKey') return out_(setKey_(req));
     if (a === 'nvSetupTelnyx' || a === 'nvSetupCalls') return out_(withLock_(function () { return setupCalls_(s); }));
+    if (a === 'nvDebug') return out_(debug_());
     if (a === 'nvBuyLocal') return out_(withLock_(function () { return buyLocal_(req); }));
     if (a === 'nvBuyNumbers') return out_(withLock_(function () { var b = buyNumbers_(req); if (!b.ok) return b; var r = setupCalls_(settings_()); return { ok: r.ok, message: b.message + ' ' + (r.message || r.error || '') }; }));
     if (a === 'nvSaveDialer') return out_(saveDialer_(req));
@@ -566,6 +567,12 @@ function setupCalls_(s) {
   return { ok: true, message: log.join(' ') || 'Everything was already set up.' };
 }
 
+/** Staff: last few Twilio calls + alerts, to see why a call didn't connect. */
+function debug_() {
+  var c = tw_('get', '/Calls.json?PageSize=4'), al = tw_('get', '', null, 'https://monitor.twilio.com/v1/Alerts?PageSize=4');
+  return { ok: true, calls: c.code === 200 ? (c.json.calls || []).map(function (x) { return { start: x.start_time, from: x.from, to: x.to, status: x.status, dir: x.direction, dur: x.duration }; }) : c.text.slice(0, 200),
+    alerts: al.code === 200 ? (al.json.alerts || []).map(function (x) { return { when: x.date_created, code: x.error_code, text: String(x.alert_text || '').slice(0, 300), url: x.request_url }; }) : al.text.slice(0, 200) };
+}
 /** All our US numbers (reps' own + local pool). */
 function ourNumbers_() {
   var n = rows_(ss_().getSheetByName('Dialers')).rows.map(function (d) { return String(d['US number']).trim(); });

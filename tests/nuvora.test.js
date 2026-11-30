@@ -66,7 +66,9 @@ async function run(b, admin, fn, time) {
     await p.locator('[data-bk="source"] [data-v="Instagram"]').click(); await p.locator('[data-bk="source"] [data-v="Word of mouth"]').click();
     await p.locator('[data-bt="why"]').fill('Mondays are dead, wants more skin bookings');
     await p.screenshot({ path: '/tmp/nv_book.png', fullPage: true });
-    await p.locator('[data-nv="save"]').click(); await p.waitForTimeout(800);
+    await p.locator('[data-nv="save"]').click(); await p.waitForTimeout(900);
+    check(await p.locator('.nv-card').count() === 1, 'after saving, the next clinic opens ready to call');
+    await p.locator('[data-nv="close"]').click(); await p.waitForTimeout(200);
     await p.locator('[data-nvt="booked"]').click(); await p.waitForTimeout(700);
     const bk = await p.locator('.nv-bk').first().innerText();
     check(/13:00|13:30|14:00|1[4-9]:[03]0|20:[03]0/.test(bk), 'rep sees the booking with its UK time');
@@ -117,6 +119,8 @@ async function run(b, admin, fn, time) {
     await p.locator('#a-nuvora [data-swn="Dylan Test"]').click(); await p.waitForTimeout(300);
     check(await p.locator('#a-nuvora .nv-sw.on').count() === 4, 'one tap puts someone on Nuvora');
     check(/Team calendar/.test(await p.locator('#a-nuvora').innerText()), 'admin sees the team calendar');
+    const at = await p.locator('#a-nuvora').innerText();
+    check(/Live today/.test(at) && /23 dials/.test(at) && /Google Calendar invites/.test(at), 'admin has the live board and calendar invite settings');
     await p.screenshot({ path: '/tmp/nv_admin.png', fullPage: true });
   }, '2026-12-01T18:00:00Z');
   await b.close(); srv.close();

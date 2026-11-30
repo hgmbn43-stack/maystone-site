@@ -30,7 +30,7 @@ var LEAD_HEAD = ['Lead ID', 'Clinic', 'Owner', 'Phone', 'Email', 'Website', 'Cit
   // 29 Nov v3: shared calendar + the rep's brief for the second call + what happened on it
   'Call with', 'Spoke to', 'Decision maker joining', 'Clinic size', 'Gets patients from', 'Current agency', 'Room for more',
   'Quiet days', 'Treatments to grow', 'What interested them', 'Worries raised', 'Best contact', 'Temperature', 'Brief for the call',
-  'Second call notes', 'Next step'];
+  'Second call notes', 'Next step', 'Calendar event', 'Clinic invite', 'Reminder sent'];
 var BRIEF = { spoke: 'Spoke to', dm: 'Decision maker joining', size: 'Clinic size', source: 'Gets patients from', agency: 'Current agency',
   room: 'Room for more', quiet: 'Quiet days', grow: 'Treatments to grow', why: 'What interested them', worries: 'Worries raised',
   contact: 'Best contact', temp: 'Temperature', brief: 'Brief for the call' };
@@ -57,7 +57,10 @@ var SETTINGS = [
   ['Slot days', 'Mon,Tue,Wed,Thu,Fri', 'Days the second call can be booked.'],
   ['First slot (UK)', '08:00', 'Harvey 29 Nov: 8am–10pm UK for now.'],
   ['Last slot (UK)', '21:30', 'Last slot START time, UK (21:30 so the call ends by 22:00).'],
-  ['Days ahead to book', 14, 'How far ahead reps can book.']
+  ['Days ahead to book', 14, 'How far ahead reps can book.'],
+  ['Invite emails', '', 'Fred & Taiwo\'s emails, comma-separated: each booking goes in their Google Calendar with the rep\'s brief.'],
+  ['Invite the clinic', 'No', 'Yes = the clinic owner also gets a calendar invite + a reminder email the day before (only if we have their email). It comes from harvey@maystone.uk.'],
+  ['Call length mins', 15, 'Length of the calendar event for the second call.']
 ];
 var FRED_RESULTS = ['Booked', 'Held', 'No-show', 'Cancelled', 'Rescheduled', 'Closed'];
 var FREE_RESULTS = ['Cancelled', 'Rescheduled'];   // these give the slot back
@@ -181,7 +184,7 @@ function doPost(e) {
   try {
     var w = who_(req.session); if (!w) return out_({ ok: false, auth: false, error: 'Please log in again.' });
     var a = String(req.action || '');
-    if (a === 'nvMe') return out_(me_(w));
+    if (a === 'nvMe') { try { reminders_(); } catch (x) {} return out_(me_(w)); }
     if (a === 'nvBoard') return out_(board_());
     var d = dialer_(w), s = settings_();
     var on = w.staff || (d && d['On trial'] === true);
@@ -194,8 +197,13 @@ function doPost(e) {
     if (a === 'nvOutcome') return out_(withLock_(function () { return outcome_(w, req); }));
     if (a === 'nvBookings') return out_(bookings_(w, false));
     if (a === 'nvSlots') return out_(slots_(w, s, req));
+    if (a === 'nvMissed') return out_(missed_(w, false));
+    if (a === 'nvMissedDone') return out_(missedDone_(w, req));
     if (!w.staff) return out_({ ok: false, error: 'Staff only.' });
     if (a === 'nvAdmin') return out_(admin_(s));
+    if (a === 'nvLive') return out_(live_());
+    if (a === 'nvAllMissed') return out_(missed_(w, true));
+    if (a === 'nvSetSetting') return out_(setSetting_(req));
     if (a === 'nvTestStart') return out_(testStart_(w, d, s, req));
     if (a === 'nvSetKey') return out_(setKey_(req));
     if (a === 'nvSetupTelnyx' || a === 'nvSetupCalls') return out_(withLock_(function () { return setupCalls_(s); }));
@@ -282,7 +290,7 @@ function token_(w, d, s) {
   var now = Math.floor(Date.now() / 1000), b64 = function (o) { return Utilities.base64EncodeWebSafe(typeof o === 'string' ? o : JSON.stringify(o)).replace(/=+$/, ''); };
   var head = b64({ typ: 'JWT', alg: 'HS256', cty: 'twilio-fpa;v=1' });
   var body = b64({ jti: ksid + '-' + now, iss: ksid, sub: acc, iat: now, nbf: now - 5, exp: now + 4 * 3600,
-    grants: { identity: idOf_(w.email), voice: { outgoing: { application_sid: app } } } });
+    grants: { identity: idOf_(w.email), voice: { incoming: { allow: true }, outgoing: { application_sid: app } } } });
   var sig = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(head + '.' + body, ksec)).replace(/=+$/, '');
   return { ok: true, token: head + '.' + body + '.' + sig, number: fromOf_(d, w), provider: 'twilio' };
 }
@@ -368,6 +376,7 @@ function outcome_(w, req) {
     Object.keys(BRIEF).forEach(function (k) { if (b[k] != null) set[BRIEF[k]] = String(b[k]).slice(0, 600); });
   }
   setCells_(sh, t.head, lead._row, set);
+  if (st === 'Booked') { try { calendar_(Object.assign({}, lead, set)); } catch (x) { console.warn('calendar: ' + x); } }
   if (req.callId) {
     var cs = ss_().getSheetByName('Calls'), ct = rows_(cs), c = ct.rows.filter(function (r) { return r['Call ID'] === req.callId; })[0];
     if (c) setCells_(cs, ct.head, c._row, { Result: st });
@@ -395,7 +404,9 @@ function mark_(req) {
   var set = { 'Fred call result': r };
   if (req.after != null) set['Second call notes'] = String(req.after).slice(0, 2000);
   if (req.next != null) set['Next step'] = String(req.next).slice(0, 300);
-  setCells_(sh, t.head, lead._row, set); return { ok: true };
+  setCells_(sh, t.head, lead._row, set);
+  if (r === 'Cancelled') { try { calCancel_(lead); } catch (x) {} }
+  return { ok: true };
 }
 function brief_(r) { var o = {}; Object.keys(BRIEF).forEach(function (k) { if (r[BRIEF[k]] !== '' && r[BRIEF[k]] != null) o[k] = String(r[BRIEF[k]]); }); return o; }
 
@@ -510,6 +521,7 @@ function admin_(s) {
   var list = Object.keys(months).sort().reverse().map(function (k) { var m = months[k]; m.numbers = nums * Number(s['Number cost per month $']); m.total = Math.round((m.cost + m.numbers) * 100) / 100; m.partner = Math.round(m.total * share * 100) / 100; m.cost = Math.round(m.cost * 100) / 100; return m; });
   return { ok: true, months: list, dialers: dialers.map(function (d) { return { row: d._row, name: d.Name, email: d.Email, on: d['On trial'] === true, number: d['US number'], calendly: d['Calendly link'], cred: !!d['Telnyx credential ID'] }; }),
     need: (function () { try { if (!PropertiesService.getScriptProperties().getProperty('TW_TOKEN')) return 0; var used = dialers.map(function (d) { return String(d['US number']); }), h = tw_('get', '/IncomingPhoneNumbers.json?PageSize=50'), free = h.code === 200 ? (h.json.incoming_phone_numbers || []).filter(function (n) { return /^\+1\d{10}$/.test(n.phone_number) && used.indexOf(n.phone_number) === -1; }).length : 0; return Math.max(0, dialers.filter(function (d) { return d['On trial'] === true && !String(d['US number']).trim(); }).length - free); } catch (e) { return 0; } })(),
+    invites: String(s['Invite emails'] || ''), inviteClinic: String(s['Invite the clinic'] || 'No'),
     sheet: ss_().getUrl(), keySet: !!PropertiesService.getScriptProperties().getProperty('TW_TOKEN'), live: String(s['Live (agreement signed)']).toLowerCase() === 'yes' };
 }
 function saveDialer_(req) {
@@ -597,10 +609,98 @@ function localFrom_(lead) {
 }
 /** A clinic rings one of our numbers back: polite message, logged in "Missed calls" for the rep to ring back. */
 function inbound_(q, xml) {
-  var from = String(q.From || ''), lead = rows_(ss_().getSheetByName('Leads')).rows.filter(function (r) { return e164_(r.Phone) === from; })[0];
-  (ss_().getSheetByName('Missed calls') || tab_(ss_(), 'Missed calls', ['When', 'From', 'To (our number)', 'Clinic (if known)', 'Lead ID', 'Done'])).appendRow([new Date(), from, String(q.To || ''), lead ? lead.Clinic : '', lead ? lead['Lead ID'] : '', false]);
+  var from = String(q.From || ''), to = String(q.To || ''), ss = ss_();
+  var lead = rows_(ss.getSheetByName('Leads')).rows.filter(function (r) { return e164_(r.Phone) === from; })[0];
+  var rep = lead ? String(lead['Assigned to'] || '').toLowerCase() : '';
+  if (!rep) { var d = rows_(ss.getSheetByName('Dialers')).rows.filter(function (r) { return String(r['US number']) === to; })[0]; if (d) rep = String(d.Email || '').toLowerCase(); }
+  if (q.missed) {   // the rep didn't pick up in the portal
+    if (q.DialCallStatus === 'completed') return xml('<Hangup/>');
+    logMissed_(from, to, lead, rep);
+    return xml('<Say voice="Polly.Joanna">Sorry we missed you. Thanks for calling Nuvora Scaling, we will call you straight back.</Say><Hangup/>');
+  }
+  if (rep) return xml('<Dial timeout="20" answerOnBridge="true" action="' + SELF_URL + '?missed=1" method="POST"><Client><Identity>' + idOf_(rep) + '</Identity>' +
+    '<Parameter name="clinic" value="' + String(lead ? lead.Clinic : '').replace(/[<>&"]/g, '') + '"/><Parameter name="leadId" value="' + String(lead ? lead['Lead ID'] : '') + '"/></Client></Dial>');
+  logMissed_(from, to, lead, rep);
   return xml('<Say voice="Polly.Joanna">Hi, thanks for calling Nuvora Scaling. Sorry we missed you. We will call you straight back.</Say><Hangup/>');
 }
+function missedTab_() { return ss_().getSheetByName('Missed calls') || tab_(ss_(), 'Missed calls', ['When', 'From', 'To (our number)', 'Clinic (if known)', 'Lead ID', 'Done', 'Rep email']); }
+function logMissed_(from, to, lead, rep) { var sh = missedTab_(); tab_(ss_(), 'Missed calls', ['When', 'From', 'To (our number)', 'Clinic (if known)', 'Lead ID', 'Done', 'Rep email']); var t = rows_(sh); var row = t.head.map(function (h) { return { 'When': new Date(), 'From': from, 'To (our number)': to, 'Clinic (if known)': lead ? lead.Clinic : '', 'Lead ID': lead ? lead['Lead ID'] : '', 'Done': false, 'Rep email': rep }[h]; }); sh.appendRow(row); }
+function missed_(w, all) {
+  var t = rows_(missedTab_());
+  return { ok: true, missed: t.rows.filter(function (r) { return r.Done !== true && (all || String(r['Rep email']).toLowerCase() === w.email); }).map(function (r) {
+    return { row: r._row, at: r.When instanceof Date ? r.When.getTime() : 0, from: String(r.From), clinic: r['Clinic (if known)'], id: String(r['Lead ID'] || ''), rep: r['Rep email'] }; }).reverse().slice(0, 30) };
+}
+function missedDone_(w, req) {
+  var sh = missedTab_(), t = rows_(sh), r = t.rows.filter(function (x) { return x._row === Number(req.row); })[0];
+  if (!r || (!w.staff && String(r['Rep email']).toLowerCase() !== w.email)) return { ok: false, error: 'Not found.' };
+  setCells_(sh, t.head, r._row, { Done: true }); return { ok: true };
+}
+/** Live board: today per rep from the call log (UK day). "On a call" = started in the last 20 min and not ended. */
+function live_() {
+  var today = Utilities.formatDate(new Date(), UK, 'yyyy-MM-dd'), now = Date.now(), reps = {};
+  rows_(ss_().getSheetByName('Calls')).rows.forEach(function (c) {
+    if (!(c.Started instanceof Date) || Utilities.formatDate(c.Started, UK, 'yyyy-MM-dd') !== today || c.Practice === true || c['Lead ID'] === 'TEST') return;
+    var k = String(c.Rep || c['Rep email']), r = reps[k] = reps[k] || { name: k, dials: 0, answered: 0, secs: 0, booked: 0, last: 0, onCall: false };
+    r.dials++; if (c.Answered instanceof Date || Number(c.Seconds) > 0) r.answered++; r.secs += Number(c.Seconds) || 0;
+    if (c.Result === 'Booked') r.booked++;
+    var st = c.Started.getTime(); if (st > r.last) { r.last = st; r.onCall = !c.Ended && now - st < 20 * 60000; }
+  });
+  return { ok: true, reps: Object.keys(reps).map(function (k) { var r = reps[k]; r.mins = Math.round(r.secs / 60); return r; }).sort(function (a, b) { return b.dials - a.dials; }) };
+}
+function setSetting_(req) {
+  var allowed = ['Invite emails', 'Invite the clinic', 'Live (agreement signed)'], k = String(req.key || '');
+  if (allowed.indexOf(k) === -1) return { ok: false, error: 'Not allowed.' };
+  var v = String(req.value == null ? '' : req.value).trim();
+  if (k === 'Invite emails' && v && !v.split(',').every(function (e) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.trim()); })) return { ok: false, error: 'Those don\'t look like emails.' };
+  if (k !== 'Invite emails' && ['Yes', 'No'].indexOf(v) === -1) return { ok: false, error: 'Yes or No.' };
+  var sh = ss_().getSheetByName('Settings'), t = rows_(sh), r = t.rows.filter(function (x) { return x.Setting === k; })[0];
+  if (r) setCells_(sh, t.head, r._row, { Value: v }); else { var def = SETTINGS.filter(function (x) { return x[0] === k; })[0]; sh.appendRow([k, v, def ? def[2] : '']); }
+  CacheService.getScriptCache().remove('settings'); return { ok: true, message: k + ' saved.' };
+}
+/** Google Calendar: an internal event for Fred & Taiwo (with the rep's brief) and, if switched on, a clean invite for the clinic. Re-booking moves the events. */
+function calendar_(lead) {
+  var s = settings_(), cal = CalendarApp.getDefaultCalendar(), at = lead['Call with Fred (UK)'], mins = Number(s['Call length mins']) || 15;
+  if (!(at instanceof Date)) return;
+  var end = new Date(at.getTime() + mins * 60000), sh = ss_().getSheetByName('Leads'), t = rows_(sh), row = t.rows.filter(function (r) { return String(r['Lead ID']) === String(lead['Lead ID']); })[0];
+  var guests = String(s['Invite emails'] || '').split(',').map(function (e) { return e.trim(); }).filter(String);
+  var tz = tzOf_(lead), theirs = tz ? Utilities.formatDate(at, tz, 'EEE h:mm a') + ' their time' : '';
+  var desc = ['Booked by ' + lead['Booked by'] + ' (Maystone) for Nuvora Scaling.', 'Clinic: ' + lead.Clinic + ' · ' + [lead.City, lead.State].filter(String).join(', ') + (theirs ? ' · ' + theirs : ''),
+    'Owner: ' + (lead.Owner || '') + ' · Phone: ' + (lead.Phone || '') + (lead.Email ? ' · ' + lead.Email : '') + (lead.Website ? ' · ' + lead.Website : ''), '', 'BRIEF'].concat(Object.keys(BRIEF).filter(function (k) { return String(lead[BRIEF[k]] || '').trim(); }).map(function (k) { return BRIEF[k] + ': ' + lead[BRIEF[k]]; })).join('\n');
+  var title = 'Nuvora call: ' + lead.Clinic + ' (' + (lead['Call with'] || 'Fred & Taiwo') + ')', set = {};
+  var ev = row && row['Calendar event'] ? safeEvent_(cal, row['Calendar event']) : null;
+  if (ev) { ev.setTime(at, end); ev.setTitle(title); ev.setDescription(desc); guests.forEach(function (g) { try { ev.addGuest(g); } catch (x) {} }); }
+  else { ev = cal.createEvent(title, at, end, { description: desc, guests: guests.join(','), sendInvites: true }); set['Calendar event'] = ev.getId(); }
+  var email = /@/.test(String(lead.Email || '')) ? String(lead.Email).trim() : (/@/.test(String(lead['Best contact'] || '')) ? (String(lead['Best contact']).match(/[^\s,;]+@[^\s,;]+/) || [''])[0] : '');
+  if (String(s['Invite the clinic']).toLowerCase() === 'yes' && email) {
+    var cdesc = 'A ' + mins + '-minute call with Fred from Nuvora Scaling about filling your clinic\'s schedule. Fred will call you on ' + (lead.Phone || 'your clinic number') + '.' + (theirs ? '\nThat\'s ' + theirs + '.' : '');
+    var cev = row && row['Clinic invite'] ? safeEvent_(cal, row['Clinic invite']) : null;
+    if (cev) cev.setTime(at, end); else { cev = cal.createEvent('Call with Fred – Nuvora Scaling', at, end, { description: cdesc, guests: email, sendInvites: true }); set['Clinic invite'] = cev.getId(); }
+  }
+  set['Reminder sent'] = '';
+  if (row) setCells_(sh, t.head, row._row, set);
+}
+function safeEvent_(cal, id) { try { return cal.getEventById(String(id)); } catch (x) { return null; } }
+function calCancel_(lead) {
+  var cal = CalendarApp.getDefaultCalendar();
+  [lead['Calendar event'], lead['Clinic invite']].forEach(function (id) { var ev = id ? safeEvent_(cal, id) : null; if (ev && !/^CANCELLED/.test(ev.getTitle())) ev.setTitle('CANCELLED – ' + ev.getTitle()); });
+}
+/** Day-before reminder email to clinics that got an invite (only if "Invite the clinic" = Yes). Runs at most every 15 min, piggybacking on portal use. */
+function reminders_() {
+  var c = CacheService.getScriptCache(); if (c.get('remind')) return; c.put('remind', '1', 900);
+  var s = settings_(); if (String(s['Invite the clinic']).toLowerCase() !== 'yes') return;
+  var sh = ss_().getSheetByName('Leads'), t = rows_(sh), now = Date.now();
+  t.rows.forEach(function (r) {
+    var at = r['Call with Fred (UK)']; if (!(at instanceof Date) || !r['Clinic invite'] || r['Reminder sent'] || ['Booked', 'Rescheduled'].indexOf(String(r['Fred call result'])) === -1) return;
+    var left = at.getTime() - now; if (left < 2 * 3600000 || left > 26 * 3600000) return;
+    var email = /@/.test(String(r.Email || '')) ? String(r.Email).trim() : (String(r['Best contact'] || '').match(/[^\s,;]+@[^\s,;]+/) || [''])[0]; if (!email) return;
+    var tz = tzOf_(r), when = tz ? Utilities.formatDate(at, tz, "EEEE 'at' h:mm a") : Utilities.formatDate(at, UK, "EEEE 'at' HH:mm 'UK'");
+    MailApp.sendEmail({ to: email, name: 'Nuvora Scaling', subject: 'Reminder: your call with Fred tomorrow',
+      body: 'Hi ' + (String(r.Owner || '').split(' ')[0] || 'there') + ',\n\nJust a reminder of your call with Fred from Nuvora Scaling on ' + when + '. He\'ll call you on ' + (r.Phone || 'your clinic number') + '.\n\nIf the time no longer works, just reply to this email.\n\nThanks,\nNuvora Scaling' });
+    setCells_(sh, t.head, r._row, { 'Reminder sent': new Date() });
+  });
+}
+/** Run once from the editor after this update so Google asks for the new permissions (Calendar + email). */
+function authorise() { CalendarApp.getDefaultCalendar().getName(); MailApp.getRemainingDailyQuota(); return 'ok'; }
 /** Buys one local number per state given (e.g. ['FL','TX','CA','NY']) for the shared pool; Harvey okays the list. Max 8 per press. */
 function buyLocal_(req) {
   if (!PropertiesService.getScriptProperties().getProperty('TW_TOKEN')) return { ok: false, error: 'Connect Twilio first.' };

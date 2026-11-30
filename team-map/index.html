@@ -173,29 +173,47 @@ const isRep=p=>p.under&&p.role!=='Ambassador'&&p.stage!=='applied';
 
 /* ---------- layout: each leader's people fan out around them ---------- */
 function layout(){
-  // Circles around the centre. Everyone gets their own slice of the circle, sized by how many
-  // people are under them, and each ring is far enough out that neighbours always have room.
-  // Nobody can touch anyone, and lines stay inside their own slice, so they never cross.
+  // Each leader sits in the middle of their own circle of people. Every team's circle is made big enough
+  // to hold everyone in it, and circles are placed side by side around their leader without touching,
+  // so nobody can ever overlap anyone else and lines can't cross.
   const top=people.find(p=>!p.under)||people[0];if(!top)return;
   const hub=(data&&data.centre&&byName[data.centre]&&byName[data.centre].under===top.name)?byName[data.centre]:top;
-  people.forEach(p=>{p.r=!p.under?50:p===hub?46:kids(p.name).length?38:30;p.x=undefined;p.y=undefined;});
-  const S=175,G=190;                                   // room per person on a ring, gap between rings
-  const units={};const uOf=p=>{const ks=kids(p.name).filter(k=>k!==hub);return units[p.name]=ks.length?ks.reduce((t,k)=>t+uOf(k),0):1;};
-  const ring=kids(hub.name).filter(k=>k!==top);
-  const total=ring.reduce((t,k)=>t+uOf(k),0)||1;
-  const gap=hub!==top?1.6:0;                           // room at the top for Harvey
-  const u=2*Math.PI/(total+gap), R1=Math.max(230,S/u);
-  const order=ks=>{ks=ks.slice().sort((a,b)=>units[b.name]-units[a.name]);const o=[];ks.forEach((k,i)=>i%2?o.push(k):o.unshift(k));return o;};
-  hub.x=0;hub.y=0;hub.rad=0;
-  let a=-Math.PI/2+gap*u/2;
-  const place=(p,a0,depth)=>{
-    const span=units[p.name]*u,mid=a0+span/2,R=R1+(depth-1)*G;
-    p.x=Math.cos(mid)*R;p.y=Math.sin(mid)*R;p.ang=mid;p.rad=R;
-    let a1=a0;order(kids(p.name)).forEach(k=>{place(k,a1,depth+1);a1+=units[k.name]*u;});
-  };
-  order(ring).forEach(k=>{place(k,a,1);a+=units[k.name]*u;});
-  if(hub!==top){top.x=0;top.y=-Math.min(R1*0.62,R1-130);}
-  let ox=0;people.filter(p=>p.x===undefined).forEach(p=>{p.x=ox;p.y=R1+G*4;ox+=S;});
+  people.forEach(p=>{p.r=!p.under?50:p===hub?46:kids(p.name).length?38:30;p.x=undefined;p.y=undefined;p.ang=undefined;p.rad=undefined;});
+  const FOOT=82,PAD=14;                                // room each person needs (circle + name), gap between
+  const size={},dist={},fan={};
+  const ks=p=>kids(p.name).filter(k=>k!==top&&k!==hub);
+  const order=list=>{list=list.slice().sort((a,b)=>size[b.name]-size[a.name]);const o=[];list.forEach((k,i)=>i%2?o.push(k):o.unshift(k));return o;};
+  function measure(p,isRoot){
+    const c=ks(p);c.forEach(k=>measure(k,false));
+    if(!c.length){size[p.name]=FOOT;return;}
+    const extra=isRoot&&hub!==top?[FOOT]:[];         // Harvey sits in Fin's circle, at the top
+    const radii=c.map(k=>size[k.name]).concat(extra);
+    const avail=isRoot?2*Math.PI:Math.PI*1.35;
+    let D=FOOT+Math.max(...radii)+PAD;
+    const need=D0=>radii.reduce((t,r)=>t+2*Math.asin(Math.min(1,(r+PAD)/D0)),0);
+    while(need(D)>avail)D*=1.06;
+    dist[p.name]=D;fan[p.name]=Math.min(avail,need(D)*1.15);
+    size[p.name]=D+Math.max(...radii);
+  }
+  function place(p,x,y,dir,isRoot){
+    p.x=x;p.y=y;const c=ks(p);if(!c.length)return;
+    const D=dist[p.name];let list=order(c);
+    if(isRoot&&hub!==top){                            // full circle, Harvey straight up
+      const w=r=>2*Math.asin(Math.min(1,(r+PAD)/D));
+      const tot=list.reduce((t,k)=>t+w(size[k.name]),0)+w(FOOT),spare=(2*Math.PI-tot)/(list.length+1);
+      let a=-Math.PI/2+w(FOOT)/2+spare;
+      top.x=x;top.y=y-D;
+      list.forEach(k=>{const wk=w(size[k.name]);place(k,x+Math.cos(a+wk/2)*D,y+Math.sin(a+wk/2)*D,a+wk/2,false);a+=wk+spare;});
+      return;
+    }
+    const w=r=>2*Math.asin(Math.min(1,(r+PAD)/D));
+    const total=list.reduce((t,k)=>t+w(size[k.name]),0),F=isRoot?2*Math.PI:fan[p.name],spare=(F-total)/(isRoot?list.length:Math.max(1,list.length-1)||1);
+    let a=isRoot?-Math.PI/2:dir-F/2;
+    list.forEach(k=>{const wk=w(size[k.name]);const m=a+wk/2;place(k,x+Math.cos(m)*D,y+Math.sin(m)*D,m,false);a+=wk+(list.length>1||isRoot?spare:0);});
+  }
+  measure(hub,true);place(hub,0,0,-Math.PI/2,true);
+  if(top!==hub&&top.x===undefined){top.x=0;top.y=-(dist[hub.name]||FOOT*2);}
+  let ox=0;people.filter(p=>p.x===undefined).forEach(p=>{p.x=ox;p.y=(size[hub.name]||300)+200;ox+=FOOT*2;});
 }
 
 /* ---------- drawing ---------- */
@@ -203,14 +221,9 @@ function draw(){
   const L=$('links'),N=$('nodes');
   const path=new Set();if(selected){let p=byName[selected];while(p){path.add(p.name);p=byName[p.under];}}
   L.innerHTML=people.filter(p=>p.under&&byName[p.under]).map(p=>{
-    const q=byName[p.under],on=path.has(p.name);
-    let d;
-    if(q.rad>0&&p.rad>0&&p.ang!==undefined&&q.ang!==undefined){
-      // follow the circle: angle and distance change together, so the line stays in its own slice and band
-      const pts=[];for(let i=0;i<=16;i++){const t=i/16,an=q.ang+(p.ang-q.ang)*t,r=q.rad+(p.rad-q.rad)*t;pts.push((i?'L':'M')+(Math.cos(an)*r).toFixed(1)+','+(Math.sin(an)*r).toFixed(1));}
-      d=pts.join(' ');
-    } else d=`M${q.x},${q.y} L${p.x},${p.y}`;
-    return `<path d="${d}" fill="none" stroke="${on?'#16233A':'#C3CAD6'}" stroke-width="${on?3:2}" ${p.stage==='applied'?'stroke-dasharray="6 6"':''}/>`;
+    const q=byName[p.under],on=path.has(p.name),dx=p.x-q.x,dy=p.y-q.y,d=Math.hypot(dx,dy)||1;
+    const x1=q.x+dx/d*(q.r+4),y1=q.y+dy/d*(q.r+4),x2=p.x-dx/d*(p.r+4),y2=p.y-dy/d*(p.r+4);
+    return `<path d="M${x1.toFixed(1)},${y1.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)}" fill="none" stroke="${on?'#16233A':'#C3CAD6'}" stroke-width="${on?3:2}" ${p.stage==='applied'?'stroke-dasharray="6 6"':''}/>`;
   }).join('');
   N.innerHTML=people.map(p=>{
     const s=status(p),sel=p.name===selected,lead=kids(p.name).length;

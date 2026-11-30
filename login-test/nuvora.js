@@ -469,6 +469,8 @@
   function dial(l) {
     if (!l || (NV.call && !NV.call.ended)) return;
     if (ukHour() >= (NV.me.ukCutoff || 22)) { say('Calls stop at ' + (NV.me.ukCutoff || 22) + ':00 UK.'); return; }
+    if (!DEMO && !NV.me.telnyx && !l._rechecked) { l._rechecked = true; return refreshMe(3).then(function () { dial(l); }); }
+    l._rechecked = false;
     var practice = DEMO || !NV.me.telnyx;
     NV.call = { id: l.id, label: 'Connecting…' }; draw();
     (practice ? Promise.resolve(null) : client()).then(function (c) {

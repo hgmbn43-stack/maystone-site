@@ -85,6 +85,8 @@ h2 .n{background:var(--bg);border-radius:99px;padding:0 8px;font-size:13px}
 .ef button.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .rows a{color:var(--blue);text-decoration:none}
 body.embed header h1{display:none}
+.wa{display:block;text-align:center;margin-top:12px;background:#25D366;color:#fff;font-weight:800;text-decoration:none;border-radius:12px;padding:11px}
+.tr{font-size:13px;color:var(--soft)}
 .tag{font-size:12px;font-weight:800;border-radius:99px;padding:2px 8px;white-space:nowrap}
 .tag.ok{background:var(--greenbg);color:var(--green)}.tag.wait{background:var(--amberbg);color:#A86F00}
 .s-dialling{border-color:var(--green);background:var(--greenbg);color:var(--green)}
@@ -213,7 +215,7 @@ function draw(){
   }).join('');
   N.innerHTML=people.map(p=>{
     const s=status(p),sel=p.name===selected,lead=kids(p.name).length;
-    const sub=!p.under?'':p.stage==='applied'?'applied':p.role==='Ambassador'?'ambassador':(p.calls7||0)+' calls this week';
+    const sub=!p.under?'':p.stage==='applied'?'applied':p.role==='Ambassador'?'ambassador':(p.calls7||0)+' calls '+(trend(p.calls7,p.callsPrev)||'this week');
     const team=lead&&p.under?`${esc(p.team||p.name+"'s team")} · ${down(p.name).length}`:'';
     const w=Math.max(70,p.name.length*9+24);
     return `<g data-n="${esc(p.name)}" transform="translate(${p.x},${p.y})" style="cursor:pointer">
@@ -240,7 +242,7 @@ function fit(){
   view={k,x:r.width/2-(x0+x1)/2*k,y:r.height/2-(y0+y1)/2*k};apply();
 }
 function focus(name){
-  const p=byName[name];if(!p)return;const r=$('map').getBoundingClientRect();
+  const p=byName[name];if(!p)return;const r=$('map').getBoundingClientRect();if(p.x===undefined){select(name);return;}
   const k=Math.max(view.k,1.1);view={k,x:r.width/2-p.x*k,y:r.height/2-p.y*k};select(name);
 }
 function zoomAt(f,cx,cy){const k=Math.min(3,Math.max(0.25,view.k*f));view.x=cx-(cx-view.x)*k/view.k;view.y=cy-(cy-view.y)*k/view.k;view.k=k;apply();}
@@ -258,20 +260,49 @@ function attention(){
   const applied=data.waiting||[];
   const sec=(t,hint,arr)=>arr.length?`<h2>${t}<span class="n">${arr.length}</span></h2><p class="hint">${hint}</p>${arr.join('')}`:'';
   const under=p=>p.under&&p.under!==data.me&&p.under!==data.centre?' · '+p.under+"'s team":'';
-  return sec('Red','Give them a push.',red.map(p=>item(p,p.calls7+' calls',p.why+under(p))))
+  return sec('Red','Give them a push.',red.map(p=>item(p,p.calls7+' calls',p.why+(p.lastAt?' · last call '+ago(p.lastAt):'')+under(p))))
     +sec('Yellow','Dialling, but could do more.',yel.map(p=>item(p,p.calls7+' calls',p.why+under(p))))
     +sec('Just joined','Help them get their first calls done.',newb.map(p=>item(p,'',p.lastLogin?'Logged in':'Not logged in yet')))
     +sec(data.mode==='admin'?'Waiting on us':'Applied to your team',data.mode==='admin'?'Applied. Book their intro call or make their login.':'They applied. Harvey and Fin will be in touch.',applied.map(p=>item(p,'',`Sent by ${p.referredBy||'?'}${p.where?' · '+p.where:''}`)))
     ||'<p class="hint">Everyone\'s green. Nobody needs a push right now.</p>';
 }
+function trend(cur,prev){cur=cur||0;prev=prev||0;if(cur===prev)return'';return cur>prev?'▲'+(cur-prev):'▼'+(prev-cur);}
+function ago(t){if(!t)return'';const m=Math.round((Date.now()-new Date(t))/60000);if(m<1)return'just now';if(m<60)return m+'m ago';const h=Math.round(m/60);if(h<24)return h+'h ago';const d=Math.round(h/24);return d+'d ago';}
+function waLink(p){
+  let n=String(p.phone||'').replace(/[^0-9]/g,'');if(!n)return'';
+  if(n.startsWith('0'))n='44'+n.slice(1);else if(n.length===10&&n.startsWith('7'))n='44'+n;
+  const f=String(p.name).split(' ')[0].toLowerCase(),s=status(p);
+  const t=s==='stuck'&&!p.lastCall?`yo ${f} how you getting on mate? you sorted with your login? give me a shout if you need a hand getting your first calls done`
+    :s==='stuck'?`yo ${f} all good mate? seen it's been quiet on the calls, anything i can help with?`
+    :s==='quiet'?`yo ${f} good stuff this week mate, keep pushing, you're not far off`
+    :s==='new'?`yo ${f} welcome in mate, shout me if you need anything getting set up`
+    :`yo ${f} flying this week mate, keep it going`;
+  return 'https://wa.me/'+n+'?text='+encodeURIComponent(t);
+}
+function makeForm(p){
+  const m=p.make,pt=data.partner||{};
+  return `<h2>Make ${esc(String(p.name).split(' ')[0])} a login</h2>
+   <form id="mf" class="ef">
+    <label>Name<input id="m-name" value="${esc(m.name)}"></label>
+    <label>Email<input id="m-email" type="email" value="${esc(m.email)}"></label>
+    <label>Phone<input id="m-phone" value="${esc(m.phone)}"></label>
+    <label>Sells for<input id="m-partner" value="${esc(pt.name||'')}"></label>
+    ${data.isAdmin?`<label>Commission per sale (£)<input id="m-comm" type="number" min="0" value="${esc(pt.commission||'')}"></label>`:''}
+    <div class="row"><button type="submit" id="m-go">Make login and email them</button></div>
+    <p class="hint" style="margin:0">Makes their portal login and call list tab, then emails them their login link. They'll go under ${esc(p.under||'Fin')} on the map.</p>
+    <p id="m-msg" class="hint"></p>
+   </form>`;
+}
 function topList(){
   const reps=people.filter(isRep);
   const calls=[...reps].sort((a,b)=>b.calls7-a.calls7).slice(0,6);
   const prev=reps.filter(p=>p.prev7).sort((a,b)=>b.prev7-a.prev7).slice(0,6);
-  const leads=people.filter(p=>p.under&&kids(p.name).length).map(p=>({p,n:down(p.name).length,c:down(p.name).reduce((t,q)=>t+(q.calls7||0),0)})).sort((a,b)=>b.n-a.n);
-  return `<h2>Most calls this week</h2>${calls.map(p=>item(p,p.calls7,'calls in 7 days')).join('')}
+  const leads=people.filter(p=>p.under&&kids(p.name).length).map(p=>({p,n:down(p.name).length,c:down(p.name).reduce((t,q)=>t+(q.calls7||0),0),cp:down(p.name).reduce((t,q)=>t+(q.callsPrev||0),0)})).sort((a,b)=>b.n-a.n);
+  const sales=reps.filter(p=>p.sales).sort((a,b)=>b.sales-a.sales).slice(0,6);
+  return `<h2>Most calls this week</h2>${calls.map(p=>item(p,p.calls7,'calls in 7 days '+trend(p.calls7,p.callsPrev)+' vs last week')).join('')}
    <h2>Previews booked this week</h2>${prev.map(p=>item(p,p.prev7,'previews')).join('')||'<p class="hint">None yet this week.</p>'}
-   <h2>Biggest teams</h2>${leads.map(({p,n,c})=>item(p,n+' people',`${c} team calls this week`)).join('')}
+   <h2>Sales</h2>${sales.map(p=>item(p,p.sales,(p.sales7?p.sales7+' this week · ':'')+'sales all time')).join('')||'<p class="hint">No sales logged yet.</p>'}
+   <h2>Biggest teams</h2>${leads.map(({p,n,c,cp})=>item(p,n+' people',`${c} team calls this week ${trend(c,cp)}`)).join('')}
    <h2>Ambassadors</h2><ul class="small">${(data.ambassadors||[]).map(a=>`<li>${esc(a.name)} <span>${esc(a.where)}</span></li>`).join('')}</ul>
    <h2>Left the team</h2><ul class="small">${(data.left||[]).map(a=>`<li>${esc(a.name)} <span>${esc(a.note)}</span></li>`).join('')}</ul>`;
 }
@@ -283,19 +314,22 @@ function detail(p){
    <div class="card"><div class="top"><span class="av s-${s}">${esc(initials(p))}</span>
    <div><h3>${esc(p.full||p.name)}</h3><div class="sub">${esc(p.role||'Rep')}${p.where?' · '+esc(p.where):''}</div><span class="pill s-${s}">${esc(LABEL[s])}${s==='quiet'?' · '+gap+' working days':''}</span></div></div>
    ${p.stage==='applied'||p.role==='Ambassador'?'':`<div class="grid">
-     <div><b>${p.today||0}</b><span>calls today</span></div><div><b>${p.calls7||0}</b><span>calls this week</span></div>
-     <div><b>${p.prev7||0}</b><span>previews this week</span></div><div><b>${p.prevAll||0}</b><span>previews all time</span></div></div>`}
+     <div><b>${p.today||0}</b><span>calls today</span></div><div><b>${p.calls7||0} <small class="tr">${trend(p.calls7,p.callsPrev)}</small></b><span>calls this week (${p.callsPrev||0} last week)</span></div>
+     <div><b>${p.prev7||0} <small class="tr">${trend(p.prev7,p.prevPrev)}</small></b><span>previews this week (${p.prevPrev||0} last week)</span></div><div><b>${p.prevAll||0}</b><span>previews all time</span></div>
+     <div><b>${p.sales||0}</b><span>sales${p.sales7?' ('+p.sales7+' this week)':''}</span></div>${p.earned!==undefined?`<div><b>£${(p.earned||0).toLocaleString('en-GB')}</b><span>commission earned</span></div>`:''}</div>`}
    <div class="rows">
      ${p.under?`<div><span>Sits under</span><b>${esc(p.under)}</b></div>`:''}
      ${p.referredBy&&p.referredBy!==p.under?`<div><span>Referred by</span><b>${esc(p.referredBy)}</b></div>`:''}
      <div><span>${p.stage==='applied'?'Applied':'Joined'}</span><b>${esc(fmt(p.joined))}</b></div>
-     ${p.stage==='applied'||p.role==='Ambassador'?'':`<div><span>Last call</span><b>${esc(fmt(p.lastCall))}</b></div><div><span>Last login</span><b>${esc(fmt(p.lastLogin))}</b></div>`}
+     ${p.stage==='applied'||p.role==='Ambassador'?'':`<div><span>Last call</span><b>${p.lastAt?esc(fmt(p.lastCall)+' '+String(p.lastAt).slice(11,16)+' ('+ago(p.lastAt)+')'):'never'}</b></div><div><span>Last login</span><b>${esc(fmt(p.lastLogin))}</b></div>`}
      ${dir.length?`<div><span>Brought in</span><b>${dir.length}</b></div><div><span>Whole team below</span><b>${team.length}</b></div>`:''}
      ${p.note?`<div><span>Note</span><b style="text-align:right">${esc(p.note)}</b></div>`:''}
      ${p.phone?`<div><span>Phone</span><b><a href="tel:${esc(String(p.phone).replace(/[^0-9+]/g,''))}">${esc(p.phone)}</a></b></div>`:''}
      ${p.email?`<div><span>Email</span><b style="text-align:right;overflow-wrap:anywhere"><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></b></div>`:''}
    </div>
    ${p.why?`<p class="hint" style="margin-top:10px">${esc(p.why)}</p>`:''}
+   ${p.phone&&p.stage!=='applied'&&p.name!==data.me&&waLink(p)?`<a class="wa" href="${esc(waLink(p))}" target="_blank" rel="noopener">Message ${esc(String(p.name).split(' ')[0])} on WhatsApp</a>`:''}
+   ${data.mode==='admin'&&p.make?makeForm(p):''}
    ${data.mode==='admin'&&p.edit?editForm(p):''}
    ${data.mode==='admin'&&p.under&&!p.edit&&p.stage!=='applied'?'':''}
    ${dir.length?`<h2>Their people</h2>${dir.map(k=>item(k,k.stage==='applied'?'':(k.calls7||0)+' calls',LABEL[status(k)])).join('')}`:''}</div>`;
@@ -342,7 +376,7 @@ let asName=new URLSearchParams(location.search).get('as')||'';
 const EMBED=/[?&]embed=1/.test(location.search)||window.self!==window.top;
 
 function show(d){
-  data=d;people=d.people;byName={};people.forEach(p=>byName[p.name]=p);
+  data=d;people=d.people;byName={};people.forEach(p=>byName[p.name]=p);(d.waiting||[]).forEach(w=>{if(!byName[w.name])byName[w.name]=w;});
   if(selected&&!byName[selected])selected=null;
   today=new Date(String(d.updated).slice(0,10)+'T12:00:00');
   const sig=people.map(p=>p.name+p.under).join('|');
@@ -358,7 +392,7 @@ function show(d){
   document.querySelector('header h1').innerHTML=d.mode==='rep'?'<b>Your</b> team':'<b>Maystone</b> team';
   try{if(navigator.setAppBadge&&!EMBED)red?navigator.setAppBadge(red):navigator.clearAppBadge();}catch(e){}
 }
-const editing=()=>{const a=document.activeElement;return a&&a.closest&&a.closest('#ef');};
+const editing=()=>{const a=document.activeElement;return a&&a.closest&&(a.closest('#ef')||a.closest('#mf'));};
 function tick(){
   if(!lastOk)return;const s=Math.round((Date.now()-lastOk)/1000);
   $('upd').textContent=s<60?'Live · updated '+s+'s ago':'Updated '+Math.round(s/60)+' min ago';
@@ -449,6 +483,17 @@ $('zout').onclick=()=>{const r=map.getBoundingClientRect();zoomAt(0.8,r.width/2,
 $('fit').onclick=fit;
 $('q').addEventListener('change',e=>{const v=e.target.value.trim().toLowerCase();const p=people.find(p=>p.name.toLowerCase()===v)||people.find(p=>(p.full||p.name).toLowerCase().includes(v));if(p)focus(p.name);});
 $('panel').addEventListener('submit',async e=>{
+  if(e.target.id==='mf'){
+    e.preventDefault();const p=byName[selected];const msg=$('m-msg');msg.textContent='Making their login…';$('m-go').disabled=true;
+    try{
+      const u={email:$('m-email').value.trim(),name:$('m-name').value.trim(),role:'Rep',status:'Active',partner:$('m-partner').value.trim(),callListTab:'',commission:$('m-comm')?$('m-comm').value:0,phone:$('m-phone').value.trim(),notes:'Applied '+String(p.applied||'').slice(0,10)+(p.referredBy?', sent by '+p.referredBy:'')};
+      const r=await api({action:'adminSaveUser',session,user:u,invite:true});
+      msg.textContent=r.ok?(r.message||'Done.'):(r.error||'Could not make the login.');
+      if(r.ok){document.activeElement&&document.activeElement.blur();setTimeout(pull,500);}
+    }catch(err){msg.textContent='Couldn\'t reach the portal.';}
+    finally{if($('m-go'))$('m-go').disabled=false;}
+    return;
+  }
   if(e.target.id!=='ef')return;e.preventDefault();
   const p=byName[selected];if(!p||!p.edit)return;const msg=$('e-msg');msg.textContent='Saving…';
   try{

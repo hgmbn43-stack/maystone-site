@@ -471,7 +471,7 @@
         NV.call.callId = r.callId;
         if (practice) { setState('Ringing… (practice)'); NV.call.sim = setTimeout(function () { if (NV.call && !NV.call.ended) { NV.call.answeredAt = Date.now(); setState('Connected (practice)'); tick(); } }, 2500); return; }
         setState('Calling…');
-        return c.connect({ params: { To: r.to } }).then(function (tx) { NV.call.tx = tx; watch(tx); });
+        return c.connect({ params: { To: r.to, CallId: r.callId } }).then(function (tx) { NV.call.tx = tx; watch(tx); });
       });
     }).catch(function (e) { NV.call = null; draw(); say(e.message); });
   }
@@ -563,7 +563,7 @@
     client().then(function (c) {
       return call('nvTestStart', { to: to }).then(function (r) {
         if (!r.ok) throw new Error(r.error);
-        NV.call.callId = r.callId; return c.connect({ params: { To: r.to } }).then(function (tx) { NV.call.tx = tx; watch(tx); st.textContent = 'Ringing ' + r.to + '… press Hang up to end.'; });
+        NV.call.callId = r.callId; return c.connect({ params: { To: r.to, CallId: r.callId } }).then(function (tx) { NV.call.tx = tx; watch(tx); st.textContent = 'Ringing ' + r.to + '… press Hang up to end.'; });
       });
     }).catch(function (e) { NV.call = null; st.textContent = e.message; });
   }

@@ -36,6 +36,7 @@ var BRIEF = { spoke: 'Spoke to', dm: 'Decision maker joining', size: 'Clinic siz
   contact: 'Best contact', temp: 'Temperature', brief: 'Brief for the call' };
 var CALL_HEAD = ['Call ID', 'Rep email', 'Rep', 'Lead ID', 'Clinic', 'To', 'From', 'Started', 'Answered', 'Ended', 'Seconds',
   'Billable mins', 'Est cost $', 'Twilio call ID', 'Result', 'Practice'];
+var NUM_HEAD = ['Number', 'State', 'Use', 'Bought', 'Notes'];   // Use: Rep (a rep's own line) or Local (shared pool, picked to match the clinic's state)
 var DIALER_HEAD = ['Name', 'Email', 'On trial', 'US number', 'Calendly link', 'Telnyx credential ID', 'Notes'];   // 'Telnyx credential ID' no longer used (Twilio)
 var SETTINGS = [
   ['Live (agreement signed)', 'No', 'Yes = trial dialers can call. Until then only staff can test.'],
@@ -94,6 +95,8 @@ function setup() {
   var d = tab_(ss, 'Dialers', DIALER_HEAD);
   if (d.getLastRow() < 2) d.getRange(2, 1, 3, 3).setValues([['Anil', '', true], ['Gabriel', '', true], ['Kyle', '', true]]);   // 29 Nov: Dylan off Nuvora, Kyle on
   tab_(ss, 'Calls', CALL_HEAD);
+  tab_(ss, 'Numbers', NUM_HEAD);
+  tab_(ss, 'Missed calls', ['When', 'From', 'To (our number)', 'Clinic (if known)', 'Lead ID', 'Done']);
   var s = tab_(ss, 'Settings', ['Setting', 'Value', 'What it does']);
   var have = s.getLastRow() > 1 ? s.getRange(2, 1, s.getLastRow() - 1, 1).getValues().map(function (r) { return r[0]; }) : [];
   SETTINGS.forEach(function (row) { if (have.indexOf(row[0]) === -1) s.appendRow(row); });
@@ -196,6 +199,7 @@ function doPost(e) {
     if (a === 'nvTestStart') return out_(testStart_(w, d, s, req));
     if (a === 'nvSetKey') return out_(setKey_(req));
     if (a === 'nvSetupTelnyx' || a === 'nvSetupCalls') return out_(withLock_(function () { return setupCalls_(s); }));
+    if (a === 'nvBuyLocal') return out_(withLock_(function () { return buyLocal_(req); }));
     if (a === 'nvBuyNumbers') return out_(withLock_(function () { var b = buyNumbers_(req); if (!b.ok) return b; var r = setupCalls_(settings_()); return { ok: r.ok, message: b.message + ' ' + (r.message || r.error || '') }; }));
     if (a === 'nvSaveDialer') return out_(saveDialer_(req));
     if (a === 'nvSetDialer') return out_(withLock_(function () { return setDialer_(req); }));
@@ -251,8 +255,9 @@ function start_(w, d, s, req) {
   if (!practice) setCells_(sh, t.head, lead._row, { Tries: (Number(lead.Tries) || 0) + 1, 'Tries today': today + ':' + ((tt[0] === today ? Number(tt[1]) || 0 : 0) + 1), 'Last called': now });
   var calls = ss_().getSheetByName('Calls'), id = 'C' + now.getTime().toString(36).toUpperCase();
   if (!practice && overCap_(s)) return { ok: false, error: 'Today\'s call budget is used up. Tell Harvey.' };
-  calls.appendRow([id, w.email, w.name, lead['Lead ID'], lead.Clinic, e164_(lead.Phone), fromOf_(d, w), now, '', '', '', '', '', '', '', practice]);
-  return { ok: true, callId: id, to: e164_(lead.Phone), from: fromOf_(d, w) };
+  var from = localFrom_(lead) || fromOf_(d, w);
+  calls.appendRow([id, w.email, w.name, lead['Lead ID'], lead.Clinic, e164_(lead.Phone), from, now, '', '', '', '', '', '', '', practice]);
+  return { ok: true, callId: id, to: e164_(lead.Phone), from: from };
 }
 /** Staff only: a real test call to any US or UK number (e.g. Harvey's own mobile). Logged, costs real money. */
 function testStart_(w, d, s, req) {
@@ -298,7 +303,9 @@ function twiml_(q) {
   var xml = function (inner) { return ContentService.createTextOutput('<?xml version="1.0" encoding="UTF-8"?><Response>' + inner + '</Response>').setMimeType(ContentService.MimeType.XML); };
   var no = function (why) { return xml('<Say voice="alice" language="en-GB">' + why + '</Say><Hangup/>'); };
   var p = PropertiesService.getScriptProperties();
-  if (q.AccountSid !== p.getProperty('TW_SID') || q.ApplicationSid !== p.getProperty('TW_APP')) return no('Not allowed.');
+  if (q.AccountSid !== p.getProperty('TW_SID')) return no('Not allowed.');
+  if (!q.ApplicationSid && q.Direction === 'inbound') return inbound_(q, xml);
+  if (q.ApplicationSid !== p.getProperty('TW_APP')) return no('Not allowed.');
   var s = settings_(), email = emailOf_(q.From || q.Caller), staff = STAFF_EMAILS.indexOf(email) !== -1;
   var dl = rows_(ss_().getSheetByName('Dialers')).rows.filter(function (r) { return String(r.Email).toLowerCase() === email; })[0];
   if (!staff && !(dl && dl['On trial'] === true)) return no('You are not on this offer.');
@@ -307,7 +314,12 @@ function twiml_(q) {
   var to = String(q.To || '').replace(/[^\d+]/g, '');
   var okTo = /^\+1\d{10}$/.test(to) || (staff && /^\+44\d{10}$/.test(to));
   if (!okTo) return no('That number is not allowed.');
-  var from = fromOf_(dl, { staff: staff }); if (!from) return no('No calling number set up.');
+  var from = fromOf_(dl, { staff: staff });
+  if (q.CallId) {   // the number start_ picked for this call (local presence), if it's one of ours
+    var c = rows_(ss_().getSheetByName('Calls')).rows.filter(function (r) { return r['Call ID'] === q.CallId && String(r['Rep email']).toLowerCase() === email; })[0];
+    if (c && ourNumbers_().indexOf(String(c.From)) !== -1) from = String(c.From);
+  }
+  if (!from) return no('No calling number set up.');
   return xml('<Dial callerId="' + from + '" answerOnBridge="true" timeLimit="1800" timeout="30"><Number>' + to + '</Number></Dial>');
 }
 function end_(w, s, req) {
@@ -542,6 +554,7 @@ function setupCalls_(s) {
   if (nums.code !== 200) return { ok: false, error: 'Numbers: ' + nums.text.slice(0, 200) };
   var list = (nums.json.incoming_phone_numbers || []).map(function (n) { return n.phone_number; }).filter(function (n) { return /^\+1\d{10}$/.test(n); });
   if (list.length) p.setProperty('TW_FROM', list[0]);
+  (nums.json.incoming_phone_numbers || []).forEach(function (n) { if (/^\+1/.test(n.phone_number) && n.voice_url !== voiceUrl) tw_('post', '/IncomingPhoneNumbers/' + n.sid + '.json', { VoiceUrl: voiceUrl, VoiceMethod: 'POST' }); });
   var sh = ss_().getSheetByName('Dialers'), t = rows_(sh), used = t.rows.map(function (d) { return String(d['US number']); }), free = list.filter(function (n) { return used.indexOf(n) === -1; });
   t.rows.forEach(function (d) {
     if (d['On trial'] !== true || String(d['US number']).trim() || !free.length) return;
@@ -553,6 +566,44 @@ function setupCalls_(s) {
   return { ok: true, message: log.join(' ') || 'Everything was already set up.' };
 }
 
+/** All our US numbers (reps' own + local pool). */
+function ourNumbers_() {
+  var n = rows_(ss_().getSheetByName('Dialers')).rows.map(function (d) { return String(d['US number']).trim(); });
+  var sh = ss_().getSheetByName('Numbers'); if (sh) n = n.concat(rows_(sh).rows.map(function (r) { return String(r.Number).trim(); }));
+  return n.filter(String);
+}
+/** Local presence: a pool number in the clinic's state, else one in the same time zone, else none (rep's own number is used). */
+function localFrom_(lead) {
+  var sh = ss_().getSheetByName('Numbers'); if (!sh) return '';
+  var pool = rows_(sh).rows.filter(function (r) { return String(r.Number).trim(); }), st = stateCode_(lead.State), tz = tzOf_(lead);
+  var same = pool.filter(function (r) { return String(r.State) === st; });
+  if (!same.length && tz) same = pool.filter(function (r) { return String(r.Use) === 'Local' && STATE_TZ[String(r.State)] === tz; });
+  return same.length ? String(same[Math.floor(Math.random() * same.length)].Number) : '';
+}
+/** A clinic rings one of our numbers back: polite message, logged in "Missed calls" for the rep to ring back. */
+function inbound_(q, xml) {
+  var from = String(q.From || ''), lead = rows_(ss_().getSheetByName('Leads')).rows.filter(function (r) { return e164_(r.Phone) === from; })[0];
+  (ss_().getSheetByName('Missed calls') || tab_(ss_(), 'Missed calls', ['When', 'From', 'To (our number)', 'Clinic (if known)', 'Lead ID', 'Done'])).appendRow([new Date(), from, String(q.To || ''), lead ? lead.Clinic : '', lead ? lead['Lead ID'] : '', false]);
+  return xml('<Say voice="Polly.Joanna">Hi, thanks for calling Nuvora Scaling. Sorry we missed you. We will call you straight back.</Say><Hangup/>');
+}
+/** Buys one local number per state given (e.g. ['FL','TX','CA','NY']) for the shared pool; Harvey okays the list. Max 8 per press. */
+function buyLocal_(req) {
+  if (!PropertiesService.getScriptProperties().getProperty('TW_TOKEN')) return { ok: false, error: 'Connect Twilio first.' };
+  var states = (req.states || []).map(function (x) { return String(x).toUpperCase(); }).filter(function (x) { return STATE_TZ[x]; });
+  if (!states.length || states.length > 8) return { ok: false, error: 'Give 1–8 US states.' };
+  var sh = ss_().getSheetByName('Numbers') || tab_(ss_(), 'Numbers', NUM_HEAD), have = rows_(sh).rows.map(function (r) { return String(r.State); }), out = [], skip = [];
+  states.forEach(function (st) {
+    if (have.indexOf(st) !== -1) { skip.push(st); return; }
+    var r = tw_('get', '/AvailablePhoneNumbers/US/Local.json?VoiceEnabled=true&ExcludeAllAddressRequired=true&PageSize=5&InRegion=' + st);
+    var list = r.code === 200 ? (r.json.available_phone_numbers || []) : [];
+    for (var i = 0; i < list.length; i++) {
+      var b = tw_('post', '/IncomingPhoneNumbers.json', { PhoneNumber: list[i].phone_number, FriendlyName: 'Maystone Nuvora local ' + st, VoiceUrl: SELF_URL, VoiceMethod: 'POST' });
+      if (b.code < 300) { sh.appendRow([list[i].phone_number, st, 'Local', new Date(), list[i].locality || '']); out.push(st + ' ' + list[i].phone_number + (list[i].locality ? ' (' + list[i].locality + ')' : '')); return; }
+    }
+    skip.push(st + ' (none available)');
+  });
+  return { ok: true, message: (out.length ? 'Bought: ' + out.join(', ') + '.' : 'Nothing bought.') + (skip.length ? ' Skipped: ' + skip.join(', ') + '.' : '') };
+}
 /** Buys US local numbers for every Nuvora dialer who hasn't got one (Harvey presses the button and confirms the count). Max 5 per press. */
 function buyNumbers_(req) {
   if (!PropertiesService.getScriptProperties().getProperty('TW_TOKEN')) return { ok: false, error: 'Connect Twilio first.' };

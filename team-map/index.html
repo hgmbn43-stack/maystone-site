@@ -76,6 +76,15 @@ h2 .n{background:var(--bg);border-radius:99px;padding:0 8px;font-size:13px}
 #lf{background:#fff;border-radius:18px;padding:24px;width:min(380px,92vw);display:grid;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 #lf input{height:46px;border-radius:12px;border:1px solid var(--line);padding:0 12px;font:16px Nunito,sans-serif}
 #lf button{height:46px;border-radius:12px;border:0;background:var(--ink);color:#fff;font:800 16px Nunito,sans-serif;cursor:pointer}
+.ef{display:grid;gap:8px;margin-top:6px}
+.ef label{display:grid;gap:3px;font-size:13px;color:var(--soft);font-weight:700}
+.ef input,.ef select,.ef textarea{font:15px Nunito,sans-serif;border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--ink);background:#fff;min-height:40px}
+.ef textarea{min-height:60px}
+.ef .row{display:flex;gap:8px;flex-wrap:wrap}
+.ef button{height:40px;border-radius:10px;border:0;background:var(--ink);color:#fff;font:800 14px Nunito,sans-serif;padding:0 14px;cursor:pointer}
+.ef button.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.rows a{color:var(--blue);text-decoration:none}
+body.embed header h1{display:none}
 .tag{font-size:12px;font-weight:800;border-radius:99px;padding:2px 8px;white-space:nowrap}
 .tag.ok{background:var(--greenbg);color:var(--green)}.tag.wait{background:var(--amberbg);color:#A86F00}
 .s-dialling{border-color:var(--green);background:var(--greenbg);color:var(--green)}
@@ -101,9 +110,9 @@ h2 .n{background:var(--bg);border-radius:99px;padding:0 8px;font-size:13px}
 <main>
   <div class="col">
   <div class="legend">
-    <span><i class="s-dialling"></i>Dialling</span>
-    <span><i class="s-quiet"></i>Gone quiet</span>
-    <span><i class="s-stuck"></i>Hasn't started</span>
+    <span><i class="s-dialling"></i>Green: 150+ calls this week or 3+ previews</span>
+    <span><i class="s-quiet"></i>Yellow: 50–149 calls</span>
+    <span><i class="s-stuck"></i>Red: under 50, or no calls for 2 working days</span>
     <span><i class="s-new"></i>Just joined</span>
     <span><i class="s-applied"></i>Applied, no login yet</span>
     <span>Drag to move · scroll or pinch to zoom · tap someone for details</span>
@@ -147,19 +156,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const NS='http://www.w3.org/2000/svg';
 const COL={dialling:'#22A45D',quiet:'#E39B12',stuck:'#E0483D',new:'#3B6FE0',applied:'#98A1B0',amb:'#7B5CD6',boss:'#F26A2E'};
 const BG={dialling:'#E3F5EA',quiet:'#FDF1D9',stuck:'#FCE6E3',new:'#E5EDFC',applied:'#F1F3F6',amb:'#EEE9FB',boss:'#F26A2E'};
-const LABEL={dialling:'Dialling',quiet:'Gone quiet',stuck:"Hasn't started",new:'Just joined',applied:'Applied, no login yet',amb:'Ambassador',boss:'Founder'};
+const LABEL={dialling:'Green',quiet:'Yellow',stuck:'Red',new:'Just joined',applied:'Applied, no login yet',amb:'Ambassador',boss:'Founder'};
 let data=null,people=[],byName={},today=null,view={x:0,y:0,k:1},selected=null,tab='att',lastStamp='';
 
 const D=s=>new Date(s.slice(0,10)+'T12:00:00');
 function workdaysBetween(a,b){let n=0;const d=new Date(a);d.setDate(d.getDate()+1);while(d<b){const w=d.getDay();if(w&&w<6)n++;d.setDate(d.getDate()+1);}return n;}
 function daysSince(s){return Math.round((today-D(s))/864e5);}
-function status(p){
-  if(p.stage==='applied')return'applied';
-  if(!p.under)return'boss';
-  if(p.role==='Ambassador')return'amb';
-  if(!p.lastCall)return daysSince(p.joined)<2?'new':'stuck';
-  return workdaysBetween(D(p.lastCall),today)>=2?'quiet':'dialling';
-}
+const CMAP={green:'dialling',yellow:'quiet',red:'stuck',new:'new',applied:'applied',boss:'boss'};
+function status(p){return CMAP[p.colour]||(p.under?'quiet':'boss');}
 const initials=p=>(p.full||p.name).split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
 const kids=n=>people.filter(p=>p.under===n);
 const down=n=>kids(n).reduce((a,c)=>a.concat([c],down(c.name)),[]);
@@ -247,17 +251,18 @@ function item(p,right,why){
   return `<button class="item" data-go="${esc(p.name)}"><span class="av s-${s}">${esc(initials(p))}</span><span class="t"><b>${esc(p.name)}</b><span>${esc(why)}</span></span>${right?`<span class="v">${esc(right)}</span>`:''}</button>`;
 }
 function attention(){
-  const reps=people.filter(isRep);
-  const stuck=reps.filter(p=>status(p)==='stuck').sort((a,b)=>daysSince(b.joined)-daysSince(a.joined));
-  const quiet=reps.filter(p=>status(p)==='quiet').map(p=>({p,g:workdaysBetween(D(p.lastCall),today)})).sort((a,b)=>b.g-a.g);
-  const low=reps.filter(p=>status(p)==='dialling'&&p.calls7<20&&daysSince(p.joined)>=3);
-  const applied=data.waiting||people.filter(p=>p.stage==='applied');
+  const reps=people.filter(p=>isRep(p)&&p.name!==data.me);
+  const red=reps.filter(p=>status(p)==='stuck').sort((a,b)=>(b.gap||9)-(a.gap||9)||a.calls7-b.calls7);
+  const yel=reps.filter(p=>status(p)==='quiet').sort((a,b)=>a.calls7-b.calls7);
+  const newb=reps.filter(p=>status(p)==='new');
+  const applied=data.waiting||[];
   const sec=(t,hint,arr)=>arr.length?`<h2>${t}<span class="n">${arr.length}</span></h2><p class="hint">${hint}</p>${arr.join('')}`:'';
-  return sec("Hasn't made a call yet","Give them a ring and help them get going.",stuck.map(p=>item(p,daysSince(p.joined)+'d',p.lastLogin?'Logged in, no calls':'Never logged in')))
-    +sec('Gone quiet','No calls for a couple of working days. Check in.',quiet.map(({p,g})=>item(p,g+' days',`Last call ${D(p.lastCall).toLocaleDateString('en-GB',{weekday:'short',day:'numeric'})} · ${p.calls7} this week`)))
-    +sec('Dialling, but not much','Under 20 calls this week.',low.map(p=>item(p,p.calls7+' calls','Might need a hand')))
-    +sec('Waiting on us','Applied. Book their intro call or make their login.',applied.map(p=>item(p,'',`Sent by ${p.referredBy||p.under}${p.where?' · '+p.where:''}`)))
-    ||'<p class="hint">Nobody needs a hand right now.</p>';
+  const under=p=>p.under&&p.under!==data.me&&p.under!==data.centre?' · '+p.under+"'s team":'';
+  return sec('Red','Give them a push.',red.map(p=>item(p,p.calls7+' calls',p.why+under(p))))
+    +sec('Yellow','Dialling, but could do more.',yel.map(p=>item(p,p.calls7+' calls',p.why+under(p))))
+    +sec('Just joined','Help them get their first calls done.',newb.map(p=>item(p,'',p.lastLogin?'Logged in':'Not logged in yet')))
+    +sec(data.mode==='admin'?'Waiting on us':'Applied to your team',data.mode==='admin'?'Applied. Book their intro call or make their login.':'They applied. Harvey and Fin will be in touch.',applied.map(p=>item(p,'',`Sent by ${p.referredBy||'?'}${p.where?' · '+p.where:''}`)))
+    ||'<p class="hint">Everyone\'s green. Nobody needs a push right now.</p>';
 }
 function topList(){
   const reps=people.filter(isRep);
@@ -287,8 +292,29 @@ function detail(p){
      ${p.stage==='applied'||p.role==='Ambassador'?'':`<div><span>Last call</span><b>${esc(fmt(p.lastCall))}</b></div><div><span>Last login</span><b>${esc(fmt(p.lastLogin))}</b></div>`}
      ${dir.length?`<div><span>Brought in</span><b>${dir.length}</b></div><div><span>Whole team below</span><b>${team.length}</b></div>`:''}
      ${p.note?`<div><span>Note</span><b style="text-align:right">${esc(p.note)}</b></div>`:''}
+     ${p.phone?`<div><span>Phone</span><b><a href="tel:${esc(String(p.phone).replace(/[^0-9+]/g,''))}">${esc(p.phone)}</a></b></div>`:''}
+     ${p.email?`<div><span>Email</span><b style="text-align:right;overflow-wrap:anywhere"><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></b></div>`:''}
    </div>
+   ${p.why?`<p class="hint" style="margin-top:10px">${esc(p.why)}</p>`:''}
+   ${data.mode==='admin'&&p.edit?editForm(p):''}
+   ${data.mode==='admin'&&p.under&&!p.edit&&p.stage!=='applied'?'':''}
    ${dir.length?`<h2>Their people</h2>${dir.map(k=>item(k,k.stage==='applied'?'':(k.calls7||0)+' calls',LABEL[status(k)])).join('')}`:''}</div>`;
+}
+function editForm(p){
+  const e=p.edit,opt=(list,v)=>list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+  const roles=(data.roles||[]).includes(e.role)?data.roles:[e.role].concat(data.roles||[]);
+  const others=people.filter(q=>q.name!==p.name&&q.stage!=='applied').map(q=>q.name);
+  return `<h2>Edit ${esc(p.name)}</h2>
+   <form id="ef" class="ef" data-email="${esc(e.email)}">
+    <label>Sits under<select id="e-under"><option value="">Automatic (who sent them)</option>${others.map(n=>`<option${n===p.under?' selected':''}>${esc(n)}</option>`).join('')}</select></label>
+    <label>Role<select id="e-role">${opt(roles,e.role)}</select></label>
+    <label>Status<select id="e-status">${opt(data.statuses||['Active','Paused','Left'],e.status)}</select></label>
+    <label>Phone<input id="e-phone" value="${esc(e.phone)}"></label>
+    <label>Call list tab<input id="e-tab" value="${esc(e.callListTab)}"></label>
+    <label>Notes<textarea id="e-notes">${esc(e.notes)}</textarea></label>
+    <div class="row"><button type="submit" id="e-save">Save</button><button type="button" id="e-link" class="ghost">Email them a login link</button></div>
+    <p id="e-msg" class="hint"></p>
+   </form>`;
 }
 function appsList(){
   const apps=(data.applications||[]);
@@ -311,95 +337,32 @@ function select(name){selected=name;draw();renderPanel();}
 const API='https://script.google.com/macros/s/AKfycbyTMyA_Ut2nhNpUGAPh0Yt-DcIBOSwLOyFFeKCAOWDEAsJX8HpJdHxuADivs71IWXY/exec';
 const KEY='maystone.session',SEEN='maystone.tm.seenApp';
 const ls={get:k=>{try{return localStorage.getItem(k)||'';}catch(e){return'';}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k);}catch(e){}}};
-let live=true,session=ls.get(KEY),busy=false,first=true,lastOk=0;
+let live=true,session=ls.get(KEY),busy=false,first=true,lastOk=0,lastSig='',every=30;const pos={};
+const EMBED=/[?&]embed=1/.test(location.search)||window.self!==window.top;
 
 function show(d){
   data=d;people=d.people;byName={};people.forEach(p=>byName[p.name]=p);
   if(selected&&!byName[selected])selected=null;
-  today=new Date(d.updated.slice(0,10)+'T12:00:00');
-  layout();draw();if(first){fit();setTimeout(fit,400);first=false;}renderPanel();
-  const reps=people.filter(isRep);
-  const dial=reps.filter(p=>status(p)==='dialling').length,need=reps.filter(p=>['stuck','quiet'].includes(status(p))).length;
-  $('chips').innerHTML=[[reps.length,'reps'],[reps.reduce((t,p)=>t+(p.today||0),0),'calls today'],[dial,'dialling'],[need,'need a hand'],[reps.reduce((t,p)=>t+(p.calls7||0),0),'calls this week'],[reps.reduce((t,p)=>t+(p.prev7||0),0),'previews this week'],[(d.waiting||[]).length,'applied']]
+  today=new Date(String(d.updated).slice(0,10)+'T12:00:00');
+  const sig=people.map(p=>p.name+p.under).join('|');
+  if(sig!==lastSig){layout();lastSig=sig;}else{people.forEach(p=>{const o=pos[p.name];if(o){p.x=o.x;p.y=o.y;p.r=o.r;}});}
+  people.forEach(p=>pos[p.name]={x:p.x,y:p.y,r:p.r});
+  draw();if(first){fit();setTimeout(fit,400);first=false;}
+  if(!editing())renderPanel();
+  const reps=people.filter(p=>isRep(p)&&!(d.mode==='rep'&&p.name===d.me));
+  const green=reps.filter(p=>status(p)==='dialling').length,yel=reps.filter(p=>status(p)==='quiet').length,red=reps.filter(p=>status(p)==='stuck').length;
+  $('chips').innerHTML=[[reps.length,d.mode==='rep'?'in your team':'reps'],[reps.reduce((t,p)=>t+(p.today||0),0),'calls today'],[reps.reduce((t,p)=>t+(p.calls7||0),0),'calls this week'],[reps.reduce((t,p)=>t+(p.prev7||0),0),'previews this week'],[green,'green'],[yel,'yellow'],[red,'red'],[(d.waiting||[]).length,'applied']]
     .map(([n,l])=>`<span class="chip"><b>${esc(n)}</b> ${esc(l)}</span>`).join('');
   $('names').innerHTML=people.map(p=>`<option value="${esc(p.name)}">`).join('');
-  try{if(navigator.setAppBadge)need?navigator.setAppBadge(need):navigator.clearAppBadge();}catch(e){}
+  document.querySelector('header h1').innerHTML=d.mode==='rep'?'<b>Your</b> team':'<b>Maystone</b> team';
+  try{if(navigator.setAppBadge&&!EMBED)red?navigator.setAppBadge(red):navigator.clearAppBadge();}catch(e){}
 }
+const editing=()=>{const a=document.activeElement;return a&&a.closest&&a.closest('#ef');};
 function tick(){
   if(!lastOk)return;const s=Math.round((Date.now()-lastOk)/1000);
   $('upd').textContent=s<60?'Live · updated '+s+'s ago':'Updated '+Math.round(s/60)+' min ago';
 }
 setInterval(tick,5000);
-
-/* Turn the portal's raw feed into the people on the map. */
-function build(raw){
-  const cap=w=>w?w[0].toUpperCase()+w.slice(1).toLowerCase():'';
-  const rows={};(raw.map||[]).forEach(r=>rows[r.name.toLowerCase()]=r);
-  const row=n=>rows[String(n).toLowerCase()]||{};
-  const users=[...raw.users].sort((a,b)=>(b.isAdmin-a.isAdmin)||String(a.joined).localeCompare(String(b.joined)));
-  const taken={};
-  function nameFor(full,last){
-    const w=String(full).trim().split(/\s+/),f=cap(w[0]);let n=f;
-    if(taken[f.toLowerCase()]){const l=(w[1]||last||'')[0];n=f+(l?' '+l.toUpperCase():' 2');}
-    taken[n.toLowerCase()]=taken[f.toLowerCase()]=true;return n;
-  }
-  const out=[],left=[],founder={};
-  users.forEach(u=>{
-    const n=u.isAdmin?'Harvey':nameFor(u.name);u._n=n;
-    if(u.isAdmin){taken.harvey=true;}
-    const r=row(n);
-    if(u.status!=='Active'){left.push({name:n,note:u.status==='Left'?'left the team':'login '+u.status.toLowerCase()});return;}
-    if(r.name&&!r.show){if(r.note&&!r.ambassador)left.push({name:n,note:r.note});return;}
-    out.push({name:n,full:u.name.replace(/\b\w/g,c=>c.toUpperCase()),key:u.key,role:u.isAdmin?'Founder':(r.role||'Rep'),team:r.team||'',joined:u.joined,today:u.today,calls3:u.calls3,calls7:u.calls7,prev7:u.prev7,prevAll:u.prevAll,lastCall:u.lastCall,lastLogin:u.lastLogin,note:r.note&&!r.ambassador?r.note:'',founder:u.isAdmin,_over:r.under||''});
-  });
-  const onMap={};out.forEach(p=>onMap[p.name.toLowerCase()]=p);
-  const boss=out.find(p=>p.founder),centreRow=(raw.map||[]).find(r=>/head coach/i.test(r.role)),centre=(centreRow&&onMap[centreRow.name.toLowerCase()])||onMap.fin||boss;
-  function resolve(sent){
-    sent=String(sent||'').trim();if(!sent||/^(a |an )?(friend|mate|someone|other)/i.test(sent))return null;
-    const w=sent.split(/\s+/),f=w[0].toLowerCase();
-    let c=out.filter(p=>p.name.split(' ')[0].toLowerCase()===f);
-    if(c.length>1&&w[1]){const m=c.filter(p=>p.full.toLowerCase().includes(w[1].toLowerCase()));if(m.length)c=m;}
-    if(c.length>1)c=c.filter(p=>p.founder).concat(c.filter(p=>!p.founder));
-    return c[0]||null;
-  }
-  // Referrer for people who already have a login, from their latest application.
-  const apps=[...(raw.applications||[])].sort((a,b)=>a.date.localeCompare(b.date));
-  // Applied with a different email from their login? Match on name instead.
-  const hasApp=new Set(apps.filter(a=>a.userKey).map(a=>a.userKey));
-  apps.forEach(a=>{
-    if(a.userKey)return;
-    const f=String(a.first).trim().toLowerCase(),l=String(a.last).trim().toLowerCase();
-    const m=out.filter(p=>!p.founder&&!hasApp.has(p.key)&&p.full.split(' ')[0].toLowerCase()===f&&(p.full.split(' ').length<2||!l||p.full.toLowerCase().split(' ').slice(1).join(' ')===l));
-    if(m.length===1){a.userKey=m[0].key;}
-  });
-  const refOf={};apps.forEach(a=>{if(a.userKey&&a.sentBy)refOf[a.userKey]=a.sentBy;});
-  out.forEach(p=>{
-    if(p===boss)return;
-    const ref=resolve(refOf[p.key]);if(ref&&ref!==p)p.referredBy=ref.name;else if(refOf[p.key]&&!/^(a |an )?(friend|mate|someone|other)/i.test(refOf[p.key]))p.referredBy=refOf[p.key];
-    let u=p._over&&onMap[p._over.toLowerCase()]?onMap[p._over.toLowerCase()]:ref&&ref!==p?(ref.founder?centre:ref):(p===centre?boss:centre);
-    if(p===centre&&!p._over)u=boss;
-    p.under=u.name;
-  });
-  // Break any loops back to the centre.
-  out.forEach(p=>{let q=p,seen=new Set();while(q&&q.under){if(seen.has(q.name)){p.under=centre.name;break;}seen.add(q.name);q=onMap[q.under.toLowerCase()];}});
-  boss.under='';
-  // Applicants without a login yet.
-  const seenApp={},waiting=[],nowMs=new Date(raw.now).getTime();
-  const appList=[...apps].reverse().map(a=>({...a,hasLogin:!!a.userKey}));
-  appList.forEach(a=>{
-    if(a.userKey)return;const k=(a.first+' '+a.last).toLowerCase().trim();if(seenApp[k])return;seenApp[k]=1;
-    const age=(nowMs-new Date(a.date).getTime())/864e5;if(age>21)return;
-    const n=nameFor(a.first,a.last),r=row(n);if(r.name&&!r.show)return;
-    const ref=resolve(a.sentBy);
-    const p={name:n,full:cap(a.first)+' '+cap(a.last),under:ref?(ref.founder?centre.name:ref.name):'',referredBy:ref?ref.name:(a.sentBy||''),role:'Rep',stage:'applied',joined:a.date.slice(0,10),where:a.based};
-    waiting.push(p);
-    if(ref)out.push(p);
-  });
-  const ambassadors=(raw.map||[]).filter(r=>r.ambassador).map(r=>({name:r.name,where:r.note}));
-  out.forEach(p=>{delete p._over;});
-  return {updated:raw.now,centre:centre.name,people:out,ambassadors,left,applications:appList,waiting};
-}
-
 
 async function api(body){
   const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});
@@ -411,7 +374,7 @@ async function pull(){
     const raw=await api({action:'teamMap',session});
     if(raw.auth===false){session='';ls.set(KEY,'');askLogin();return;}
     if(!raw.ok){$('mode').innerHTML='<span class="hint" style="margin:0">'+esc(raw.error||'Portal error')+'</span>';return;}
-    show(build(raw));lastOk=Date.now();tick();alertNew(raw.applications||[]);modeButtons();
+    every=raw.refresh||30;show(raw);lastOk=Date.now();tick();if(raw.mode==='admin')alertNew(raw.applications||[]);modeButtons();
   }catch(e){$('upd').textContent='Can\'t reach the portal. Trying again…';}
   finally{busy=false;}
 }
@@ -432,9 +395,9 @@ function alertNew(apps){
 }
 function modeButtons(){
   const can=window.Notification&&Notification.permission==='default';
-  $('mode').innerHTML=(can?'<button id="nb" class="soft">Turn on alerts</button> ':'')+'<button id="lo" class="soft">Log out</button>';
-  if(can)$('nb').onclick=()=>Notification.requestPermission().then(modeButtons);
-  $('lo').onclick=()=>{api({action:'logout',session}).catch(()=>{});session='';ls.set(KEY,'');location.reload();};
+  $('mode').innerHTML=(can&&data&&data.mode==='admin'?'<button id="nb" class="soft">Turn on alerts</button> ':'')+(EMBED?'':'<button id="lo" class="soft">Log out</button>');
+  if($('nb'))$('nb').onclick=()=>Notification.requestPermission().then(modeButtons);
+  if($('lo'))$('lo').onclick=()=>{api({action:'logout',session}).catch(()=>{});session='';ls.set(KEY,'');location.reload();};
 }
 function askLogin(){$('login').hidden=false;$('le').focus();}
 $('lf').addEventListener('submit',async e=>{
@@ -448,8 +411,14 @@ $('lf').addEventListener('submit',async e=>{
   finally{$('lb').disabled=false;$('lb').textContent='Sign in';}
 });
 function boot(){
+  if(EMBED)document.body.classList.add('embed');
   if(!session)askLogin();else pull();
-  setInterval(()=>{if(document.visibilityState==='visible'||Date.now()-lastOk>120000)pull();},30000);
+  let lastTry=0;
+  setInterval(()=>{
+    let vis=document.visibilityState==='visible';
+    try{if(window.frameElement&&window.frameElement.offsetParent===null)vis=false;}catch(e){}
+    if(vis&&Date.now()-lastTry>=every*1000-200){lastTry=Date.now();pull();}
+  },1000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull();});
 }
 
@@ -476,7 +445,21 @@ $('zin').onclick=()=>{const r=map.getBoundingClientRect();zoomAt(1.25,r.width/2,
 $('zout').onclick=()=>{const r=map.getBoundingClientRect();zoomAt(0.8,r.width/2,r.height/2);};
 $('fit').onclick=fit;
 $('q').addEventListener('change',e=>{const v=e.target.value.trim().toLowerCase();const p=people.find(p=>p.name.toLowerCase()===v)||people.find(p=>(p.full||p.name).toLowerCase().includes(v));if(p)focus(p.name);});
-$('panel').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){focus(b.dataset.go);return;}if(e.target.id==='back'){selected=null;draw();renderPanel();}});
+$('panel').addEventListener('submit',async e=>{
+  if(e.target.id!=='ef')return;e.preventDefault();
+  const p=byName[selected];if(!p||!p.edit)return;const msg=$('e-msg');msg.textContent='Saving…';
+  try{
+    const u={...p.edit,role:$('e-role').value,status:$('e-status').value,phone:$('e-phone').value,callListTab:$('e-tab').value,notes:$('e-notes').value};
+    const r=await api({action:'adminSaveUser',session,user:u});
+    if(!r.ok){msg.textContent=r.error||'Could not save.';return;}
+    const newUnder=$('e-under').value;
+    if(newUnder!==p.under){const r2=await api({action:'teamMapSetUnder',session,name:p.name,under:newUnder});if(!r2.ok){msg.textContent=r2.error;return;}}
+    msg.textContent='Saved.';document.activeElement&&document.activeElement.blur();setTimeout(pull,300);
+  }catch(err){msg.textContent='Couldn\'t reach the portal.';}
+});
+$('panel').addEventListener('click',async e=>{
+  if(e.target.id==='e-link'){const p=byName[selected];const msg=$('e-msg');msg.textContent='Sending…';try{const r=await api({action:'adminSendLink',session,email:p.edit.email});msg.textContent=r.ok?(r.message||'Login link sent.'):(r.error||'Could not send.');}catch(err){msg.textContent='Couldn\'t reach the portal.';}return;}
+const b=e.target.closest('[data-go]');if(b){focus(b.dataset.go);return;}if(e.target.id==='back'){selected=null;draw();renderPanel();}});
 $('t-att').onclick=()=>{tab='att';selected=null;draw();renderPanel();};
 $('t-top').onclick=()=>{tab='top';selected=null;draw();renderPanel();};
 $('t-app').onclick=()=>{tab='app';selected=null;draw();renderPanel();};

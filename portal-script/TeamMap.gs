@@ -76,6 +76,8 @@ function teamModel_() {
   var day = function (d) { return Utilities.formatDate(d, tz, 'yyyy-MM-dd'); }, today = day(now);
   var cap = function (w) { w = String(w || ''); return w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : ''; };
   var title = function (s) { return String(s || '').trim().split(/\s+/).map(cap).join(' '); };
+  // Weekly race: Monday 00:00 UK to now (resets every Monday). lwSame = last week up to the same point.
+  var dow = Number(Utilities.formatDate(now, tz, 'u')), wkStart = day(new Date(ms - (dow - 1) * DAY)), lwStart = day(new Date(ms - (dow + 6) * DAY));
 
   // Calls and previews from the Log.
   var stats = {}, lg = sheet_('Log'), last = lg.getLastRow(), from = Math.max(2, last - 8000);
@@ -83,8 +85,10 @@ function teamModel_() {
   rows.forEach(function (r) {
     var t = r[0] instanceof Date ? r[0] : new Date(r[0]); if (isNaN(t.getTime())) return;
     var who = cleanEmail_(r[1]), act = String(r[2]); if (!who) return;
-    var s = stats[who] || (stats[who] = { today: 0, d3: 0, d7: 0, prev7: 0, prevToday: 0, lastCall: '', lastAt: '', w2: 0, pw2: 0 });
-    var age = ms - t.getTime(), d = day(t);
+    var s = stats[who] || (stats[who] = { today: 0, d3: 0, d7: 0, prev7: 0, prevToday: 0, lastCall: '', lastAt: '', w2: 0, pw2: 0, wk: 0, wkP: 0, lw: 0, lwP: 0, lwS: 0, lwPS: 0 });
+    var age = ms - t.getTime(), d = day(t), thisWk = d >= wkStart, lastWk = !thisWk && d >= lwStart, same = lastWk && age >= 7 * DAY;
+    if (act === 'call logged') { if (thisWk) s.wk++; else if (lastWk) { s.lw++; if (same) s.lwS++; } }
+    else if (act === 'preview booked') { if (thisWk) s.wkP++; else if (lastWk) { s.lwP++; if (same) s.lwPS++; } }
     if (act === 'call logged') { if (d === today) s.today++; if (age < 3 * DAY) s.d3++; if (age < 7 * DAY) s.d7++; else if (age < 14 * DAY) s.w2++; s.lastCall = d; s.lastAt = Utilities.formatDate(t, tz, "yyyy-MM-dd'T'HH:mm"); }
     else if (act === 'preview booked') { if (age < 7 * DAY) s.prev7++; else if (age < 14 * DAY) s.pw2++; if (d === today) s.prevToday++; }
   });
@@ -93,8 +97,9 @@ function teamModel_() {
   var sales = {};
   table_('Sales').forEach(function (x) {
     var e = cleanEmail_(x['Rep email']); if (!e || /refund/i.test(String(x.Status))) return;
-    var d = x.Date instanceof Date ? x.Date : new Date(x.Date), o = sales[e] || (sales[e] = { n: 0, n7: 0, earned: 0 });
-    o.n++; if (!isNaN(d.getTime()) && ms - d.getTime() < 7 * DAY) o.n7++; o.earned += Number(x.Commission) || 0;
+    var d = x.Date instanceof Date ? x.Date : new Date(x.Date), o = sales[e] || (sales[e] = { n: 0, n7: 0, wk: 0, lw: 0, earned: 0 });
+    o.n++; if (!isNaN(d.getTime()) && ms - d.getTime() < 7 * DAY) o.n7++;
+    if (!isNaN(d.getTime())) { var sd = day(d); if (sd >= wkStart) o.wk++; else if (sd >= lwStart) o.lw++; } o.earned += Number(x.Commission) || 0;
   });
 
   var rowsMap = teamMapRows_(), byRow = {};
@@ -108,6 +113,7 @@ function teamModel_() {
       joined: u.Joined ? day(new Date(u.Joined)) : '', lastLogin: u['Last login'] ? day(new Date(u['Last login'])) : '',
       today: s.today || 0, calls3: s.d3 || 0, calls7: s.d7 || 0, prev7: s.prev7 || 0, prevToday: s.prevToday || 0, prevAll: Number(a['Previews booked']) || 0,
       lastCall: s.lastCall || '', lastAt: s.lastAt || '', callsPrev: s.w2 || 0, prevPrev: s.pw2 || 0, sales: (sales[e] || {}).n || 0, sales7: (sales[e] || {}).n7 || 0, earned: (sales[e] || {}).earned || 0,
+      wkCalls: s.wk || 0, wkPrev: s.wkP || 0, wkSales: (sales[e] || {}).wk || 0, lwCalls: s.lw || 0, lwPrev: s.lwP || 0, lwSales: (sales[e] || {}).lw || 0, lwCallsSame: s.lwS || 0, lwPrevSame: s.lwPS || 0,
       phone: str_(u.Phone, 30), founder: e === ADMIN_EMAIL,
       edit: { email: e, name: str_(u.Name, 80), role: str_(u.Role, 20), status: str_(u.Status, 10), partner: str_(u.Partner, 80), callListTab: str_(u['Call list tab'], 60), commission: Number(u['Commission per sale']) || 0, phone: str_(u.Phone, 30), notes: str_(u.Notes, 500) } };
   }).sort(function (a, b) { return (b.founder - a.founder) || String(a.joined).localeCompare(String(b.joined)); });
@@ -179,6 +185,7 @@ function teamModel_() {
     }
     var p = { key: u.key, name: u.name, full: u.full, under: u.under ? upTo(u.under) : '', role: u.founder ? 'Founder' : (r.role || (u.role === 'Manager' ? 'Manager' : 'Rep')), team: r.team || '',
       joined: u.joined, lastLogin: u.lastLogin, today: u.today, calls3: u.calls3, calls7: u.calls7, prev7: u.prev7, prevToday: u.prevToday, prevAll: u.prevAll, lastCall: u.lastCall, lastAt: u.lastAt, callsPrev: u.callsPrev, prevPrev: u.prevPrev, sales: u.sales, sales7: u.sales7, earned: u.earned,
+      wkCalls: u.wkCalls, wkPrev: u.wkPrev, wkSales: u.wkSales, lwCalls: u.lwCalls, lwPrev: u.lwPrev, lwSales: u.lwSales, lwCallsSame: u.lwCallsSame, lwPrevSame: u.lwPrevSame,
       referredBy: u.referredBy || '', note: r.note && !r.ambassador ? r.note : '', email: u.email, phone: u.phone || phoneOf[u.key] || '', edit: u.edit };
     var c = colour_(p, today); p.colour = c.colour; p.why = c.why; p.gap = c.gap;
     people.push(p);
@@ -259,6 +266,18 @@ function teamMorningEmail() {
   var now = new Date(); if (now.getDay() === 0) return;              // not Sundays
   CacheService.getScriptCache().remove(TM_CACHE);
   var m = teamModel_(), DAY = 86400000, ms = now.getTime();
+  var monday = Number(Utilities.formatDate(now, 'Europe/London', 'u')) === 1;
+  // Monday: last week's winners (Mon–Sun) and a message ready to paste in the group. Nothing is posted automatically.
+  var weekly = function (reps, esc) {
+    var top = function (k) { var a = reps.filter(function (p) { return p[k] > 0; }).sort(function (a, b) { return b[k] - a[k]; }); return a.length ? a[0] : null; };
+    var c = top('lwCalls'), v = top('lwPrev'), sl = top('lwSales');
+    var tot = function (k) { return reps.reduce(function (t, p) { return t + (p[k] || 0); }, 0); };
+    var msg = 'last week\'s results lads 🏆\n\n' + (c ? 'most calls: ' + c.name.toLowerCase() + ' with ' + c.lwCalls + '\n' : '') + (v ? 'most previews: ' + v.name.toLowerCase() + ' with ' + v.lwPrev + '\n' : '') + (sl ? 'most sales: ' + sl.name.toLowerCase() + ' with ' + sl.lwSales + '\n' : '') +
+      '\nteam total: ' + tot('lwCalls') + ' calls, ' + tot('lwPrev') + ' previews' + (tot('lwSales') ? ', ' + tot('lwSales') + ' sales' : '') + '\n\nnew week, everyone\'s back on 0. let\'s go';
+    return '<h3 style="margin:18px 0 4px">Last week\'s winners (Mon–Sun)</h3>' +
+      '<ul><li>Most calls: ' + (c ? '<b>' + esc(c.name) + '</b> (' + c.lwCalls + ')' : 'nobody') + '</li><li>Most previews: ' + (v ? '<b>' + esc(v.name) + '</b> (' + v.lwPrev + ')' : 'nobody') + '</li><li>Most sales: ' + (sl ? '<b>' + esc(sl.name) + '</b> (' + sl.lwSales + ')' : 'nobody') + '</li></ul>' +
+      '<p style="margin:10px 0 4px;color:#6B7588">Ready to paste in the group (not sent):</p><pre style="background:#F4F6F9;padding:10px;border-radius:8px;white-space:pre-wrap;font-family:Arial,sans-serif">' + esc(msg) + '</pre>';
+  };
   var to = table_('Users').filter(function (u) { return u.Status === 'Active' && (u.Role === 'Admin' || u.Role === 'Manager'); }).map(function (u) { return cleanEmail_(u.Email); }).filter(String);
   var send = function (addr, who, people, waiting) {
     var reps = people.filter(function (p) { return p.under && p.stage !== 'applied' && p.colour !== 'boss'; });
@@ -274,8 +293,9 @@ function teamMorningEmail() {
       '<h3 style="color:#E0483D;margin:14px 0 4px">Needs a push (' + red.length + ')</h3>' + li(red, function (p) { return '<b>' + esc(p.name) + '</b> – ' + esc(p.why) + (p.under && p.under !== m.centre ? ' (' + esc(p.under) + '\'s team)' : ''); }) +
       '<h3 style="margin:14px 0 4px">Joined</h3>' + li(joined, function (p) { return '<b>' + esc(p.name) + '</b>' + (p.under ? ' – under ' + esc(p.under) : ''); }) +
       '<h3 style="margin:14px 0 4px">Applied since yesterday</h3>' + li(applied, function (p) { return '<b>' + esc(p.full) + '</b>' + (p.where ? ', ' + esc(p.where) : '') + (p.referredBy ? ' – sent by ' + esc(p.referredBy) : ''); }) +
+      (monday ? weekly(reps, esc) : '') +
       '<p style="margin-top:18px"><a href="https://maystone.uk/login/">Open the team map</a></p></div>';
-    var subject = 'Team this morning: ' + red.length + ' need a push' + (applied.length ? ', ' + applied.length + ' applied' : '');
+    var subject = (monday ? 'Last week\'s winners + ' : '') + 'Team this morning: ' + red.length + ' need a push' + (applied.length ? ', ' + applied.length + ' applied' : '');
     try { GmailApp.sendEmail(addr, subject, 'Open in an email app that shows HTML.', { htmlBody: html, from: FROM_ALIAS, name: FROM_NAME }); }
     catch (e) { GmailApp.sendEmail(addr, subject, 'Open in an email app that shows HTML.', { htmlBody: html, name: FROM_NAME }); }
   };

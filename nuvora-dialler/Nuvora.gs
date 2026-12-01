@@ -60,7 +60,6 @@ var SETTINGS = [
   ['Days ahead to book', 14, 'How far ahead reps can book.'],
   ['Late slots until (UK)', '23:30', 'Exceptions only: reps can tick "later time" to book after the normal last slot, up to this start time (UK).'],
   ['Intro email from name', '{rep} at Maystone Sales Group', '"Owner not in – email": the sender name the clinic sees. {rep} = the rep\'s first name.'],
-  ['Intro email send-as address', '', 'Blank = sends from the script owner (harvey@maystone.uk). Or a "Send mail as" alias already set up in that Gmail.'],
   ['Intro email reply-to', '', 'Where replies go. Blank = the sending address.'],
   ['Postal address (emails)', 'Maystone Sales Group, 14 New Timber Gardens, Shoreham-by-Sea, BN43 5GQ, United Kingdom', 'US law (CAN-SPAM): every sales email shows a real postal address.'],
   ['Invite emails', '', 'Fred & Taiwo\'s emails, comma-separated: each booking goes in their Google Calendar with the rep\'s brief.'],
@@ -397,7 +396,7 @@ function outcome_(w, req) {
     try {
       var opt = { name: mail.fromName, htmlBody: mail.html };
       if (mail.replyTo) opt.replyTo = mail.replyTo;
-      if (mail.fromAlias) { opt.from = mail.fromAlias; GmailApp.sendEmail(to, mail.subject, mail.text, opt); } else MailApp.sendEmail(to, mail.subject, mail.text, opt);
+      MailApp.sendEmail(to, mail.subject, mail.text, opt);   // MailApp only: no new Google permissions needed (sends from harvey@maystone.uk)
     } catch (x) { return { ok: false, error: 'The email didn\'t send: ' + String(x.message || x).slice(0, 120) }; }
     set['Ask for'] = String(em.name).slice(0, 80); set['Owner email'] = to; set['Email type'] = em.kind === 'clinic' ? 'Clinic email' : 'Owner\'s own';
     set['Intro email sent'] = new Date(); set['Intro emails'] = (Number(lead['Intro emails']) || 0) + 1;
@@ -858,8 +857,7 @@ function intro_(w, lead, em) {
   var html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">' + lines.map(function (l) { return l ? '<div>' + esc(l) + '</div>' : '<br>'; }).join('') +
     '<p style="margin-top:24px;font-size:12px;color:#666">You\'re getting this because ' + esc(clinic) + '\'s contact details are listed publicly. Don\'t want emails from us? <a href="' + esc(link) + '">Unsubscribe</a>.<br>Sent by Maystone Sales Group on behalf of Nuvora Scaling. ' + esc(addr) + '</p></div>';
   var fromName = String(s['Intro email from name'] || '{rep} at Maystone Sales Group').replace('{rep}', rep);
-  return { subject: subject, text: text, html: html, fromName: fromName, fromAlias: String(s['Intro email send-as address'] || '').trim(),
-    fromAddr: String(s['Intro email send-as address'] || '').trim() || Session.getEffectiveUser().getEmail(), replyTo: String(s['Intro email reply-to'] || '').trim() };
+  return { subject: subject, text: text, html: html, fromName: fromName, fromAddr: 'harvey@maystone.uk', replyTo: String(s['Intro email reply-to'] || '').trim() };
 }
 function emailPreview_(w, req) {
   var t = rows_(ss_().getSheetByName('Leads')), lead = t.rows.filter(function (r) { return String(r['Lead ID']) === String(req.id); })[0];

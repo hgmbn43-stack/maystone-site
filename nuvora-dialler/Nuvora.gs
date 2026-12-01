@@ -59,7 +59,7 @@ var SETTINGS = [
   ['Last slot (UK)', '21:30', 'Last slot START time, UK (21:30 so the call ends by 22:00).'],
   ['Days ahead to book', 14, 'How far ahead reps can book.'],
   ['Late slots until (UK)', '23:30', 'Exceptions only: reps can tick "later time" to book after the normal last slot, up to this start time (UK).'],
-  ['Intro email from name', '{rep} at Nuvora Scaling', '"Owner not in – email": the sender name the clinic sees. {rep} = the rep\'s first name.'],
+  ['Intro email from name', '{rep} at Maystone Sales Group', '"Owner not in – email": the sender name the clinic sees. {rep} = the rep\'s first name.'],
   ['Intro email send-as address', '', 'Blank = sends from the script owner (harvey@maystone.uk). Or a "Send mail as" alias already set up in that Gmail.'],
   ['Intro email reply-to', '', 'Where replies go. Blank = the sending address.'],
   ['Postal address (emails)', 'Maystone Sales Group, 14 New Timber Gardens, Shoreham-by-Sea, BN43 5GQ, United Kingdom', 'US law (CAN-SPAM): every sales email shows a real postal address.'],
@@ -848,16 +848,16 @@ function intro_(w, lead, em) {
   var subject = 'Following up on my call to ' + clinic;
   var lines = ['Hi ' + hi + ',', '',
     'I called ' + clinic + ' today and missed you, so I thought I\'d drop you a quick note instead.', '',
-    'I\'m ' + rep + ' and I work with Nuvora Scaling. We help aesthetic clinics fill their diaries: our team calls every new enquiry within 5 minutes and books patients in with a deposit, so they turn up.', '',
-    'Would you be open to a quick call with Fred, our co-founder, to see if it\'s a fit for ' + clinic + '? Just reply with a time that suits you and I\'ll set it up.', '',
-    'Thanks,', rep, 'Nuvora Scaling' + (num ? ' · ' + num : '')];
+    'I\'m ' + rep + ' from Maystone Sales Group. We work with Nuvora Scaling, who help aesthetic clinics fill their diaries: their team calls every new enquiry within 5 minutes and books patients in with a deposit, so they turn up. It\'s performance-based: 15 booked appointments in 30 days, or you don\'t pay their monthly fee.', '',
+    'Would you be open to a quick call with Fred, Nuvora\'s co-founder, to see if it\'s a fit for ' + clinic + '? Just reply with a time that suits you and I\'ll set it up.', '',
+    'Thanks,', rep, 'Maystone Sales Group, for Nuvora Scaling' + (num ? ' · ' + num : '')];
   var foot = ['', '—', 'You\'re getting this because ' + clinic + '\'s contact details are listed publicly. Don\'t want emails from us? Unsubscribe here: ' + link,
     'Sent by Maystone Sales Group on behalf of Nuvora Scaling. ' + addr];
   var text = lines.concat(foot).join('\n');
   var esc = function (x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
   var html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">' + lines.map(function (l) { return l ? '<div>' + esc(l) + '</div>' : '<br>'; }).join('') +
     '<p style="margin-top:24px;font-size:12px;color:#666">You\'re getting this because ' + esc(clinic) + '\'s contact details are listed publicly. Don\'t want emails from us? <a href="' + esc(link) + '">Unsubscribe</a>.<br>Sent by Maystone Sales Group on behalf of Nuvora Scaling. ' + esc(addr) + '</p></div>';
-  var fromName = String(s['Intro email from name'] || '{rep} at Nuvora Scaling').replace('{rep}', rep);
+  var fromName = String(s['Intro email from name'] || '{rep} at Maystone Sales Group').replace('{rep}', rep);
   return { subject: subject, text: text, html: html, fromName: fromName, fromAlias: String(s['Intro email send-as address'] || '').trim(),
     fromAddr: String(s['Intro email send-as address'] || '').trim() || Session.getEffectiveUser().getEmail(), replyTo: String(s['Intro email reply-to'] || '').trim() };
 }

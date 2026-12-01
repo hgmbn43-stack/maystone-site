@@ -97,11 +97,11 @@
   function mailText(l, name, repName, num) {
     var who = String(name || '').trim().split(/\s+/).filter(String), hi = !who.length ? 'there' : /^(dr|mr|mrs|ms|miss)\.?$/i.test(who[0]) && who.length > 1 ? who[0].replace(/\.$/, '') + ' ' + who[who.length - 1] : who[0];
     var rep = first(repName) || 'The Nuvora team', clinic = l.clinic || 'your clinic';
-    return { from: rep + ' at Nuvora Scaling <harvey@maystone.uk>', subject: 'Following up on my call to ' + clinic, text: ['Hi ' + hi + ',', '',
+    return { from: rep + ' at Maystone Sales Group <harvey@maystone.uk>', subject: 'Following up on my call to ' + clinic, text: ['Hi ' + hi + ',', '',
       'I called ' + clinic + ' today and missed you, so I thought I\'d drop you a quick note instead.', '',
-      'I\'m ' + rep + ' and I work with Nuvora Scaling. We help aesthetic clinics fill their diaries: our team calls every new enquiry within 5 minutes and books patients in with a deposit, so they turn up.', '',
-      'Would you be open to a quick call with Fred, our co-founder, to see if it\'s a fit for ' + clinic + '? Just reply with a time that suits you and I\'ll set it up.', '',
-      'Thanks,', rep, 'Nuvora Scaling' + (num ? ' · ' + num : ''), '', '—',
+      'I\'m ' + rep + ' from Maystone Sales Group. We work with Nuvora Scaling, who help aesthetic clinics fill their diaries: their team calls every new enquiry within 5 minutes and books patients in with a deposit, so they turn up. It\'s performance-based: 15 booked appointments in 30 days, or you don\'t pay their monthly fee.', '',
+      'Would you be open to a quick call with Fred, Nuvora\'s co-founder, to see if it\'s a fit for ' + clinic + '? Just reply with a time that suits you and I\'ll set it up.', '',
+      'Thanks,', rep, 'Maystone Sales Group, for Nuvora Scaling' + (num ? ' · ' + num : ''), '', '—',
       'You\'re getting this because ' + clinic + '\'s contact details are listed publicly. Don\'t want emails from us? Unsubscribe here: [unsubscribe link]',
       'Sent by Maystone Sales Group on behalf of Nuvora Scaling. Maystone Sales Group, 14 New Timber Gardens, Shoreham-by-Sea, BN43 5GQ, United Kingdom'].join('\n') };
   }
@@ -395,7 +395,7 @@
           '<label>The owner\'s name</label><input data-dm="owner" placeholder="e.g. Dr Sarah Jones" value="' + esc(dr.dm && dr.dm.owner || l.owner || '') + '">' +
           '<label>Best time to catch the owner</label><input data-dm="best" placeholder="e.g. after 2pm their time, Tuesdays" value="' + esc(dr.dm && dr.dm.best || '') + '">' +
           '<label>Direct number (if you got one)</label><input data-dm="direct" inputmode="tel" placeholder="Optional" value="' + esc(dr.dm && dr.dm.direct || '') + '"></div></div>' +
-        '<div class="nv-book" data-nvembox hidden><h4>Email the owner</h4>' + (l.noEmail ? '<p class="nv-hint">⛔ This clinic asked not to be emailed. Pick another outcome.</p>' : '<p class="nv-hint">You\'ll see the email before it goes. It\'s Nuvora\'s template: you can\'t edit the wording.</p>' +
+        '<div class="nv-book" data-nvembox hidden><h4>Email the owner</h4>' + (l.noEmail ? '<p class="nv-hint">⛔ This clinic asked not to be emailed. Pick another outcome.</p>' : '<p class="nv-hint">You\'ll see the email before it goes. It\'s a set template: you can\'t edit the wording.</p>' +
           '<div class="nv-brief"><label>Owner\'s name</label><input data-emf="name" placeholder="e.g. Dr Sarah Jones" value="' + esc(dr.em && dr.em.name || l.owner || '') + '">' +
           '<label>Best email</label><input data-emf="to" type="email" inputmode="email" placeholder="owner@clinic.com" value="' + esc(dr.em && dr.em.to || l.email || '') + '">' +
           '<div class="nv-emk"><button type="button" class="nv-chip' + (dr.em && dr.em.kind === 'clinic' ? '' : ' on') + '" data-emk="owner">Owner\'s own email</button><button type="button" class="nv-chip' + (dr.em && dr.em.kind === 'clinic' ? ' on' : '') + '" data-emk="clinic">Clinic\'s general email</button></div></div>' +

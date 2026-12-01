@@ -59,13 +59,20 @@ var SETTINGS = [
   ['Last slot (UK)', '21:30', 'Last slot START time, UK (21:30 so the call ends by 22:00).'],
   ['Days ahead to book', 14, 'How far ahead reps can book.'],
   ['Late slots until (UK)', '23:30', 'Exceptions only: reps can tick "later time" to book after the normal last slot, up to this start time (UK).'],
+  ['Intro email from name', '{rep} at Nuvora Scaling', '"Owner not in – email": the sender name the clinic sees. {rep} = the rep\'s first name.'],
+  ['Intro email send-as address', '', 'Blank = sends from the script owner (harvey@maystone.uk). Or a "Send mail as" alias already set up in that Gmail.'],
+  ['Intro email reply-to', '', 'Where replies go. Blank = the sending address.'],
+  ['Postal address (emails)', 'Maystone Sales Group, 14 New Timber Gardens, Shoreham-by-Sea, BN43 5GQ, United Kingdom', 'US law (CAN-SPAM): every sales email shows a real postal address.'],
   ['Invite emails', '', 'Fred & Taiwo\'s emails, comma-separated: each booking goes in their Google Calendar with the rep\'s brief.'],
   ['Invite the clinic', 'No', 'Yes = the clinic owner also gets a calendar invite + a reminder email the day before (only if we have their email). It comes from harvey@maystone.uk.'],
   ['Call length mins', 15, 'Length of the calendar event for the second call.']
 ];
 var FRED_RESULTS = ['Booked', 'Held', 'No-show', 'Cancelled', 'Rescheduled', 'Closed'];
 var FREE_RESULTS = ['Cancelled', 'Rescheduled'];   // these give the slot back
-var STATUSES = ['New', 'No answer', 'Voicemail', 'Call back', 'Booked', 'Not interested', 'Wrong number', 'Do not call'];
+var STATUSES = ['New', 'No answer', 'Voicemail', 'Call back', 'Owner not in – email', 'Call back – decision-maker', 'Booked', 'Not interested', 'Wrong number', 'Do not call'];
+/** 1 Dec: outcomes that put the lead in the call-back calendar. Only 'Booked' counts as a booking. */
+var CB_STATUSES = ['Call back', 'Owner not in – email', 'Call back – decision-maker'];
+var LEAD_HEAD_V4 = ['Ask for', 'Spoke to (front desk)', 'Best time for owner', 'Direct number', 'Owner email', 'Email type', 'Intro email sent', 'Intro emails', 'Do not email'];
 var CLOSED = ['Booked', 'Not interested', 'Wrong number', 'Do not call', 'Duplicate'];
 
 /* US state -> time zone (main zone for states that span two). */
@@ -178,7 +185,11 @@ function blocked_(lead, s, now, w) {
 }
 
 /* ---------------- web app ---------------- */
-function doGet() { return ContentService.createTextOutput('Maystone Nuvora dialler is running.'); }
+function doGet(e) {
+  var p = e && e.parameter || {};
+  if (p.unsub) return HtmlService.createHtmlOutput(unsub_(String(p.unsub), String(p.k || ''))).setTitle('Unsubscribe');
+  return ContentService.createTextOutput('Maystone Nuvora dialler is running.');
+}
 function doPost(e) {
   if (e && e.parameter && e.parameter.CallSid) return twiml_(e.parameter);   // Twilio asking what to do with a browser call
   var req = {}; try { req = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false, error: 'Bad request.' }); }
@@ -196,6 +207,7 @@ function doPost(e) {
     if (a === 'nvToken') return out_(token_(w, d, s));
     if (a === 'nvEnd') return out_(withLock_(function () { return end_(w, s, req); }));
     if (a === 'nvOutcome') return out_(withLock_(function () { return outcome_(w, req); }));
+    if (a === 'nvEmailPreview') return out_(emailPreview_(w, req));
     if (a === 'nvBookings') return out_(bookings_(w, false));
     if (a === 'nvSlots') return out_(slots_(w, s, req));
     if (a === 'nvMissed') return out_(missed_(w, false));
@@ -242,7 +254,9 @@ function leads_(w) {
     return { id: String(r['Lead ID']), clinic: r.Clinic, owner: r.Owner, phone: String(r.Phone), email: r.Email, website: r.Website, city: r.City, state: r.State,
       tz: tz, local: tz ? Utilities.formatDate(now, tz, 'h:mm a') : '', notes: r['Nuvora notes'], status: r.Status || 'New', tries: Number(r.Tries) || 0,
       last: r['Last called'] instanceof Date ? r['Last called'].getTime() : 0, cb: r['Call back at'] instanceof Date ? r['Call back at'].getTime() : String(r['Call back at'] || ''),
-      booked: String(r['Booked for'] || ''), repNotes: r['Rep notes'], block: blocked_(r, s, now, w) };
+      booked: String(r['Booked for'] || ''), repNotes: r['Rep notes'], block: blocked_(r, s, now, w),
+      ask: String(r['Ask for'] || ''), gate: String(r['Spoke to (front desk)'] || ''), bestTime: String(r['Best time for owner'] || ''), direct: String(r['Direct number'] || ''),
+      ownerEmail: String(r['Owner email'] || ''), emailed: r['Intro email sent'] instanceof Date ? r['Intro email sent'].getTime() : 0, noEmail: /^y/i.test(String(r['Do not email'] || '')) };
   }) };
 }
 /** "Get leads": up to the batch size of unassigned leads, oldest upload first. */
@@ -355,13 +369,39 @@ function outcome_(w, req) {
   if (!lead || (String(lead['Assigned to']).toLowerCase() !== w.email && !w.staff)) return { ok: false, error: 'Lead not found.' };
   var set = { Status: st };
   if (req.notes != null) set['Rep notes'] = String(req.notes).slice(0, 1000);
-  if (st === 'Call back') {
+  if (CB_STATUSES.indexOf(st) !== -1) {
     var cb = req.at ? new Date(Number(req.at)) : null;
+    if (st !== 'Call back' && (!cb || isNaN(cb.getTime()))) return { ok: false, error: 'Pick a time to call back.' };
     if (cb && !isNaN(cb.getTime())) {
-      var mineCb = t.rows.filter(function (r) { return String(r['Lead ID']) !== String(lead['Lead ID']) && String(r['Assigned to']).toLowerCase() === w.email && r.Status === 'Call back' && r['Call back at'] instanceof Date && r['Call back at'].getTime() === cb.getTime(); })[0];
+      var mineCb = t.rows.filter(function (r) { return String(r['Lead ID']) !== String(lead['Lead ID']) && String(r['Assigned to']).toLowerCase() === w.email && CB_STATUSES.indexOf(String(r.Status)) !== -1 && r['Call back at'] instanceof Date && r['Call back at'].getTime() === cb.getTime(); })[0];
       if (mineCb) return { ok: false, taken: true, error: 'You\'ve already got a call-back then (' + mineCb.Clinic + '). Pick another time.' };
       set['Call back at'] = cb;
     } else set['Call back at'] = String(req.when || '').slice(0, 60);
+  }
+  if (st === 'Call back – decision-maker') {
+    var dm = req.dm || {};
+    if (!String(dm.owner || '').trim() || !String(dm.spoke || '').trim()) return { ok: false, error: 'Fill in who you spoke to and the owner\'s name.' };
+    sh = tab_(ss_(), 'Leads', LEAD_HEAD.concat(LEAD_HEAD_V4)); t = rows_(sh); lead = t.rows.filter(function (r) { return String(r['Lead ID']) === String(req.id); })[0];
+    set['Ask for'] = String(dm.owner).slice(0, 80); set['Spoke to (front desk)'] = String(dm.spoke).slice(0, 120);
+    set['Best time for owner'] = String(dm.best || '').slice(0, 120); set['Direct number'] = String(dm.direct || '').slice(0, 40);
+  }
+  if (st === 'Owner not in – email') {
+    var em = req.em || {}, to = String(em.to || '').trim().toLowerCase();
+    if (!String(em.name || '').trim()) return { ok: false, error: 'Type the owner\'s name.' };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, error: 'That email doesn\'t look right.' };
+    sh = tab_(ss_(), 'Leads', LEAD_HEAD.concat(LEAD_HEAD_V4)); t = rows_(sh); lead = t.rows.filter(function (r) { return String(r['Lead ID']) === String(req.id); })[0];
+    if (/^y/i.test(String(lead['Do not email'] || ''))) return { ok: false, error: 'This clinic asked not to be emailed. Call only.' };
+    var last = lead['Intro email sent'] instanceof Date ? lead['Intro email sent'].getTime() : 0;
+    if (last && Date.now() - last < 7 * 864e5) return { ok: false, error: 'They were emailed on ' + Utilities.formatDate(lead['Intro email sent'], UK, 'EEE d MMM') + '. One intro email a week max.' };
+    var mail = intro_(w, lead, em);
+    try {
+      var opt = { name: mail.fromName, htmlBody: mail.html };
+      if (mail.replyTo) opt.replyTo = mail.replyTo;
+      if (mail.fromAlias) { opt.from = mail.fromAlias; GmailApp.sendEmail(to, mail.subject, mail.text, opt); } else MailApp.sendEmail(to, mail.subject, mail.text, opt);
+    } catch (x) { return { ok: false, error: 'The email didn\'t send: ' + String(x.message || x).slice(0, 120) }; }
+    set['Ask for'] = String(em.name).slice(0, 80); set['Owner email'] = to; set['Email type'] = em.kind === 'clinic' ? 'Clinic email' : 'Owner\'s own';
+    set['Intro email sent'] = new Date(); set['Intro emails'] = (Number(lead['Intro emails']) || 0) + 1;
+    set['Rep notes'] = (String(req.notes || lead['Rep notes'] || '') + '\n[' + Utilities.formatDate(new Date(), UK, 'd MMM HH:mm') + '] Intro email sent to ' + to + ' by ' + w.name).trim().slice(-1000);
   }
   if (st === 'Booked') {
     var at = req.at ? new Date(Number(req.at)) : null, cfg = slotCfg_(settings_()), host = String(req.host || cfg.hosts[0]);
@@ -455,7 +495,7 @@ function cbSlots_(w, s, req) {
   rows_(ss_().getSheetByName('Dialers')).rows.forEach(function (d) { if (d.Email) names[String(d.Email).toLowerCase()] = String(d.Name); });
   t.rows.forEach(function (r) {
     var mine = String(r['Assigned to']).toLowerCase() === w.email;
-    if (r.Status === 'Call back' && r['Call back at'] instanceof Date) (map[r['Call back at'].getTime()] = map[r['Call back at'].getTime()] || []).push({ kind: 'Call back', mine: mine, by: mine ? 'You' : (names[String(r['Assigned to']).toLowerCase()] || String(r['Assigned to']).split('@')[0]), clinic: mine ? r.Clinic : '' });
+    if (CB_STATUSES.indexOf(String(r.Status)) !== -1 && r['Call back at'] instanceof Date) (map[r['Call back at'].getTime()] = map[r['Call back at'].getTime()] || []).push({ kind: 'Call back', ask: mine ? String(r['Ask for'] || '') : '', mine: mine, by: mine ? 'You' : (names[String(r['Assigned to']).toLowerCase()] || String(r['Assigned to']).split('@')[0]), clinic: mine ? r.Clinic : '' });
     if (mine && r['Call with Fred (UK)'] instanceof Date && FREE_RESULTS.indexOf(String(r['Fred call result'])) === -1) (map[r['Call with Fred (UK)'].getTime()] = map[r['Call with Fred (UK)'].getTime()] || []).push({ kind: 'Second call', mine: true, by: 'You', clinic: r.Clinic });
   });
   var lead = req.id ? t.rows.filter(function (r) { return String(r['Lead ID']) === String(req.id); })[0] : null, tz = lead ? tzOf_(lead) : '';
@@ -790,4 +830,48 @@ function tidyLeads() {
   });
   dup.forEach(function (row) { setCells_(sh, t.head, row, { Status: 'Duplicate' }); });
   return n + ' leads tidied, ' + dup.length + ' duplicate numbers marked Duplicate (never dealt).';
+}
+
+
+/* ---------------- 1 Dec: "Owner not in – email" (intro email from a fixed template) ---------------- */
+function unsubKey_(id) {
+  var P = PropertiesService.getScriptProperties(), sec = P.getProperty('UNSUB_SECRET');
+  if (!sec) { sec = Utilities.getUuid() + Utilities.getUuid(); P.setProperty('UNSUB_SECRET', sec); }
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(String(id), sec)).slice(0, 22);
+}
+/** The one template. No prices, no results, no medicine names. Same text in the preview and the sent email. */
+function intro_(w, lead, em) {
+  var s = settings_(), d = dialer_(w), rep = String(w.name || '').split(' ')[0] || 'The Nuvora team', clinic = String(lead.Clinic || 'your clinic');
+  var who = String(em.name || '').trim().split(/\s+/).filter(String), hi = !who.length ? 'there' : /^(dr|mr|mrs|ms|miss)\.?$/i.test(who[0]) && who.length > 1 ? who[0].replace(/\.$/, '') + ' ' + who[who.length - 1] : who[0];
+  var num = d && d['US number'] ? String(d['US number']) : '', addr = String(s['Postal address (emails)'] || ''), id = String(lead['Lead ID']);
+  var link = SELF_URL + '?unsub=' + encodeURIComponent(id) + '&k=' + unsubKey_(id);
+  var subject = 'Following up on my call to ' + clinic;
+  var lines = ['Hi ' + hi + ',', '',
+    'I called ' + clinic + ' today and missed you, so I thought I\'d drop you a quick note instead.', '',
+    'I\'m ' + rep + ' and I work with Nuvora Scaling. We help aesthetic clinics fill their diaries: our team calls every new enquiry within 5 minutes and books patients in with a deposit, so they turn up.', '',
+    'Would you be open to a quick call with Fred, our co-founder, to see if it\'s a fit for ' + clinic + '? Just reply with a time that suits you and I\'ll set it up.', '',
+    'Thanks,', rep, 'Nuvora Scaling' + (num ? ' · ' + num : '')];
+  var foot = ['', '—', 'You\'re getting this because ' + clinic + '\'s contact details are listed publicly. Don\'t want emails from us? Unsubscribe here: ' + link,
+    'Sent by Maystone Sales Group on behalf of Nuvora Scaling. ' + addr];
+  var text = lines.concat(foot).join('\n');
+  var esc = function (x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  var html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">' + lines.map(function (l) { return l ? '<div>' + esc(l) + '</div>' : '<br>'; }).join('') +
+    '<p style="margin-top:24px;font-size:12px;color:#666">You\'re getting this because ' + esc(clinic) + '\'s contact details are listed publicly. Don\'t want emails from us? <a href="' + esc(link) + '">Unsubscribe</a>.<br>Sent by Maystone Sales Group on behalf of Nuvora Scaling. ' + esc(addr) + '</p></div>';
+  var fromName = String(s['Intro email from name'] || '{rep} at Nuvora Scaling').replace('{rep}', rep);
+  return { subject: subject, text: text, html: html, fromName: fromName, fromAlias: String(s['Intro email send-as address'] || '').trim(),
+    fromAddr: String(s['Intro email send-as address'] || '').trim() || Session.getEffectiveUser().getEmail(), replyTo: String(s['Intro email reply-to'] || '').trim() };
+}
+function emailPreview_(w, req) {
+  var t = rows_(ss_().getSheetByName('Leads')), lead = t.rows.filter(function (r) { return String(r['Lead ID']) === String(req.id); })[0];
+  if (!lead || (String(lead['Assigned to']).toLowerCase() !== w.email && !w.staff)) return { ok: false, error: 'Lead not found.' };
+  if (/^y/i.test(String(lead['Do not email'] || ''))) return { ok: false, error: 'This clinic asked not to be emailed. Call only.' };
+  var m = intro_(w, lead, { name: req.name });
+  return { ok: true, to: String(req.to || ''), from: m.fromName + ' <' + m.fromAddr + '>', replyTo: m.replyTo, subject: m.subject, text: m.text };
+}
+function unsub_(id, k) {
+  var page = function (msg) { return '<div style="font-family:Arial,sans-serif;max-width:480px;margin:60px auto;font-size:17px;line-height:1.5">' + msg + '</div>'; };
+  if (!id || k !== unsubKey_(id)) return page('That link didn\'t work. Reply to the email with "unsubscribe" and we\'ll take you off.');
+  var sh = tab_(ss_(), 'Leads', LEAD_HEAD.concat(LEAD_HEAD_V4)), t = rows_(sh), lead = t.rows.filter(function (r) { return String(r['Lead ID']) === id; })[0];
+  if (lead) setCells_(sh, t.head, lead._row, { 'Do not email': 'Yes (unsubscribed ' + Utilities.formatDate(new Date(), UK, 'd MMM yyyy') + ')' });
+  return page('Done. You won\'t get any more emails from us.');
 }

@@ -49,6 +49,33 @@ async function run(b, admin, fn, time) {
     check(n >= 4, 'callable clinics listed (' + n + ')');
     await p.screenshot({ path: '/tmp/nv_list.png' });
     check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Nuvora screen fits the phone (no sideways scroll)');
+    if (/login-test/.test(p.url())) {   // 1 Dec: new outcomes (test copy first)
+      await p.locator('.nv-row').first().click(); await p.waitForTimeout(400);
+      await p.locator('[data-nv="dial"]').click(); await p.waitForTimeout(3500); await p.locator('[data-nv="hang"]').click(); await p.waitForTimeout(400);
+      check(await p.locator('[data-nvs="Owner not in – email"]').count() === 1 && await p.locator('[data-nvs="Call back – decision-maker"]').count() === 1, 'both new outcomes on the Call now screen');
+      await p.locator('[data-nvs="Owner not in – email"]').click(); await p.waitForTimeout(900);
+      await p.locator('[data-emf="name"]').fill('Dr Test Example'); await p.locator('[data-emf="to"]').fill('test@example.com');
+      await p.locator('[data-nv="save"]').click(); await p.waitForTimeout(300);
+      check(/Preview the email/.test(await p.locator('.nv-msg').innerText()), 'email outcome needs a preview before it sends');
+      await p.locator('[data-nv="empreview"]').click(); await p.waitForTimeout(500);
+      const pv = await p.locator('.nv-mail').innerText();
+      check(/Unsubscribe/.test(pv) && /BN43 5GQ/.test(pv) && /Following up on my call/.test(pv) && !/\$\d/.test(pv), 'email preview has honest subject, postal address, unsubscribe, no prices');
+      check(await p.locator('[data-nvwhenbox]').isVisible() && /Call back /.test(await p.locator('[data-nvwhenbox] .nv-picked').innerText()), 'call-back pre-filled 2 working days ahead');
+      await p.locator('[data-nv="emsend"]').click(); await p.waitForTimeout(3500);
+      await p.locator('[data-nv="close"]').click().catch(() => {}); await p.waitForTimeout(400);
+      check(/emailed · ask for Dr Test Example/.test(await p.locator('.nv-list').innerText()), 'emailed lead shows ask-for in the list');
+      await p.locator('.nv-row').nth(1).click(); await p.waitForTimeout(400);
+      await p.locator('[data-nv="dial"]').click(); await p.waitForTimeout(3500); await p.locator('[data-nv="hang"]').click(); await p.waitForTimeout(400);
+      await p.locator('[data-nvs="Call back – decision-maker"]').click(); await p.waitForTimeout(900);
+      await p.locator('[data-nv="save"]').click(); await p.waitForTimeout(300);
+      check(/time|spoke/i.test(await p.locator('.nv-msg').innerText()), 'decision-maker outcome needs a time and who they spoke to');
+      await p.locator('[data-dm="spoke"]').fill('Ashley, front desk'); await p.locator('[data-dm="owner"]').fill('Jen Test');
+      await p.waitForSelector('[data-cbslot]'); await p.locator('[data-cbslot]').nth(3).click();
+      await p.locator('[data-nv="save"]').click(); await p.waitForTimeout(3500);
+      await p.locator('[data-nv="close"]').click().catch(() => {}); await p.waitForTimeout(400);
+      check(/ask for Jen Test/.test(await p.locator('.nv-list').innerText()), 'decision-maker call-back shows ask-for in the list');
+      check(/0\s*booked/i.test(await p.locator('[data-fun]').innerText()), 'neither new outcome counts as a booking');
+    }
     check(/dials/i.test(await p.locator('[data-fun]').innerText()) && await p.locator('.nv-tier').count() >= 1, 'today strip + tier badges show');
     await p.locator('.nv-row').first().click(); await p.waitForTimeout(300);
     await p.locator('[data-nv="dial"]').click(); await p.waitForTimeout(600);

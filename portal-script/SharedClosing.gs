@@ -26,13 +26,13 @@ function cz2Closers_() {
              admin: u.Role === 'Admin', shared: u.Role === 'Admin' || u.Role === 'Manager' };
   });
 }
-/** Who owns a lead: Closer column, else the booker if they are a closer, else '' (up for grabs). */
+/** Who owns a lead: Closer column, else the booker if they are Anil or Kyle, else '' (up for grabs). */
 function cz2Owner_(closer, bookedBy, cl) {
   var c = String(closer || '').trim().split(/\s+/)[0].toLowerCase();
   if (c) return c;
   var b = String(bookedBy || '').trim().toLowerCase();
   if (!b) return '';
-  for (var i = 0; i < cl.length; i++) if (b === cl[i].name || (cl[i].tab && b === cl[i].tab)) return cl[i].key;
+  for (var i = 0; i < cl.length; i++) if (!cl[i].shared && (b === cl[i].name || (cl[i].tab && b === cl[i].tab))) return cl[i].key;   // Harvey's and Fin's own bookings are up for grabs (1 Dec)
   return '';
 }
 function cz2Me_(me, cl) {
@@ -125,4 +125,21 @@ function cz2SelfTest() {
   var cl = cz2Closers_(), all = closerList_({ Name: 'Test', Email: 'test@example.com' }).rows, by = {};
   all.forEach(function (o) { var k = cz2Owner_(o.closer, o.bookedBy, cl) || '(up for grabs)'; by[k] = (by[k] || 0) + 1; });
   Logger.log(JSON.stringify({ closers: cl.map(function (c) { return c.first + (c.admin ? ' (admin)' : c.shared ? ' (shared)' : ''); }), leads: all.length, byOwner: by }));
+}
+
+/** One-off (1 Dec 2026, Harvey's say-so): puts Harvey's and Fin's open leads up for grabs by clearing their Closer cell.
+ * Only open closer leads (not paid / not interested). Each cleared cell is written to the portal Log so it can be put back. */
+function cz2FreeUp() {
+  var cl = cz2Closers_(), rows = closerList_({ Name: 'Test', Email: 'test@example.com' }).rows, n = 0, ids = [];
+  rows.forEach(function (o) {
+    var c = String(o.closer || '').trim().split(/\s+/)[0].toLowerCase();
+    if (c !== 'harvey' && c !== 'fin') return;
+    var x = cz2Row_(o.tab, o.id); if (!x) return;
+    var col = x.head.indexOf('Closer'); if (col === -1) return;
+    x.sh.getRange(x.row, col + 1).setValue('');
+    ids.push(o.tab + '!' + o.id + '=' + o.closer); n++;
+  });
+  log_(ADMIN_EMAIL, 'closer free-up', n + ' cleared: ' + ids.join(', ').slice(0, 45000));
+  Logger.log(n + ' leads put up for grabs');
+  cz2SelfTest();
 }

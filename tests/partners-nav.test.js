@@ -14,9 +14,9 @@ const OV = { ok: true, totals: { active: 4, reps: 4, partners: 2, sales: 2, sale
   users: [U('Harvey Example', 'Admin', ''), U('Kyle Example', 'Rep', 'HGM Leads'), U('Anil Example', 'Coach', 'HGM Leads'), U('Gabriel Example', 'Rep', 'HGM Leads', { status: 'Paused' }), U('Nia Example', 'Rep', 'Nuvora Scaling'), U('Partner Example', 'Partner – Nuvora', 'Nuvora Scaling')],
   partners: [{ name: 'HGM Leads', what: 'Websites for tradespeople', commission: 260, status: 'Active', started: '1 Nov 2026', contact: '', reps: 3 }, { name: 'Nuvora Scaling', what: 'Booked calls for US clinics', commission: 0, status: 'Active', started: '30 Nov 2026', contact: '', reps: 1 }],
   sales: [{ id: 's1', date: '1 Dec', rep: 'kyle.example@example.com', partner: 'HGM Leads', customer: 'Example Plumbing', amount: 500, commission: 260, status: 'Cleared', source: 'Sheet', notes: '' }, { id: 's2', date: '2 Dec', rep: 'anil.example@example.com', partner: 'HGM Leads', customer: 'Example Roofing', amount: 500, commission: 260, status: 'Pending', source: 'Sheet', notes: '' }] };
-const calls = []; let lastUser = null;
+const calls = []; let lastUser = null; const markCalls = [];
 function backend(q, role) {
-  calls.push(q.action); const mgr = role !== 'admin'; if (q.action === 'adminSaveUser') { lastUser = q.user; return OV; }
+  calls.push(q.action); const mgr = role !== 'admin'; if (q.action === 'adminSaveUser') { lastUser = q.user; return OV; } if (q.action === 'adminMarkLeft') { markCalls.push(q); return q.dry ? { ok: true, dry: true, name: 'Kyle Example', trades: 12, nuvoraLeads: 3, closer: 2, nuvoraOff: true } : Object.assign({}, OV, { left: { ok: true, name: 'Kyle Example', trades: 12, nuvoraLeads: 3, closer: 2, nuvoraOff: true } }); }
   if (role === 'nvrep' || role === 'hgmrep') { const nv = role === 'nvrep';
     if (q.action === 'me') return { ok: true, admin: false, manager: false, hasPassword: true, offers: [nv ? 'Nuvora Scaling' : 'HGM Leads'], offersSet: true, user: { name: 'Rep Example', email: 'r@example.com', role: 'Rep' }, mine: { previews: 0, sales: 0, pending: 0, cleared: 0, paidOut: 0 }, training: [], events: [], leaderboard: [{ rank: 1, name: 'Kyle Example', role: 'Rep', previews: 4, sales: 1 }], dash: { week: [{ d: 'Mon', n: 0 }], feed: [], previewsToday: 0, callsToday: 0 } };
     if (q.action === 'nvMe') return nv ? { ok: true, on: true, staff: false, name: 'Rep', partner: 'Nuvora Scaling', live: true, telnyx: true, ukCutoff: 22, earliest: 9, latest: 17 } : { ok: true, on: false };
@@ -91,6 +91,11 @@ async function run(b, role, device, fn) {
     await p.locator('[data-pntop=team]').click(); await p.waitForTimeout(200);
     check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Logins|Team map|Group calls' && await vis() === 'team', 'Team has Logins, Team map, Group calls');
     { const sec = await p.locator('#a-users .u-sec').allInnerTexts(); check(sec.length === 2 && /Active team \(6\)/.test(sec[0]) && /Left \(0\)/.test(sec[1]), 'Logins: two sections, Active team and Left'); check(await p.locator('#a-users .u-total').count() === 1, 'Logins: a total row for the active team'); }
+    await p.locator('[data-markleft="kyle.example@example.com"]').click(); await p.waitForSelector('#a-users .u-confirm');
+    check(/12 trades leads, 3 Nuvora leads and 2 closer leads go back to the pool, switched off Nuvora/.test(await p.locator('#a-users .u-confirm').innerText()) && markCalls.length === 1 && markCalls[0].dry === true, 'Mark as left: first tap only shows what will happen');
+    await p.locator('[data-markleft-go]').click(); await p.waitForTimeout(500);
+    check(markCalls.length === 2 && !markCalls[1].dry && markCalls[1].email === 'kyle.example@example.com', 'Mark as left: second tap does it, for the right person');
+    check(await p.locator('[data-markleft="harvey.example@example.com"]').count() === 0, 'Mark as left: never offered on the admin login');
     await p.locator('[data-pnsub=events]').click(); await p.waitForTimeout(200); check(await vis() === 'events', 'Team › Group calls opens');
     await p.locator('[data-pnsub=teammap]').click(); await p.waitForTimeout(200); check(await vis() === 'teammap', 'Team › Team map opens (whole tree)'); await shot('7-team');
     await p.locator('[data-pntop=academy]').click(); await p.waitForTimeout(200); check(await vis() === 'academy', 'Academy opens');

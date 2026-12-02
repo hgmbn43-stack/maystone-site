@@ -91,9 +91,9 @@
       '<p class="note pn-money" style="margin-top:16px"><button type="button" class="btn out sm" data-pnedit="1">Add or edit partner details</button></p>';
   }
   function reps() {
-    var p = S.partner, list = users().filter(function (u) { return onOffer(u, p); }), nv = kindOf(p) === KINDS.nuvora;
+    var p = S.partner, list = users().filter(function (u) { return u.status !== 'Left' && onOffer(u, p); }), nv = kindOf(p) === KINDS.nuvora;
     if (nv) { $('pn-p-reps').innerHTML = '<p class="note">Loading who\'s on Nuvora…</p>'; return nvCall('nvAdmin').then(function (r) { if (S.sub !== 'p-reps' || S.partner !== p) return;
-      var on = r.ok ? (r.dialers || []).filter(function (d) { return d.on; }) : [];
+      var on = r.ok ? (r.dialers || []).filter(function (d) { return d.on && !users().some(function (u) { return u.status === 'Left' && (d.email ? String(u.email).toLowerCase() === String(d.email).toLowerCase() : String(u.name).split(' ')[0].toLowerCase() === String(d.name || '').split(' ')[0].toLowerCase()); }); }) : [];
       $('pn-p-reps').innerHTML = r.ok ? '<div class="scroll"><table><thead><tr><th>Rep</th><th>Own US number</th></tr></thead><tbody>' + (on.map(function (d) { return '<tr><td><b>' + esc(d.name) + '</b></td><td>' + (d.number ? 'Yes' : 'Not yet') + '</td></tr>'; }).join('') || '<tr><td colspan="2" class="empty">Nobody is switched on.</td></tr>') + '</tbody></table></div><p class="note" style="margin-top:10px">Switch reps on or off under <b>Dialler &amp; bookings</b>.</p>' : '<p class="note">Couldn\'t load the Nuvora list.</p>'; }); }
     $('pn-p-reps').innerHTML = '<div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Status</th><th class="num">Calls today</th><th class="num">Calls this week</th><th class="num">Previews</th><th class="num">Sales</th></tr></thead><tbody>' +
       (list.map(function (u) { return '<tr><td><b>' + esc(u.name) + '</b></td><td>' + esc(u.role) + '</td><td><span class="st ' + esc(u.status) + '">' + esc(u.status) + '</span></td><td class="num"><b>' + (u.callsToday || 0) + '</b></td><td class="num">' + (u.callsWeek || 0) + '</td><td class="num">' + (u.previews || 0) + '</td><td class="num">' + (u.sales || 0) + '</td></tr>'; }).join('') || '<tr><td colspan="7" class="empty">No reps on this offer yet.</td></tr>') +
@@ -119,8 +119,9 @@
     S.nvAt = Date.now();
     Promise.all([nvCall('nvAdmin'), nvCall('nvLive'), nvCall('nvAllBookings'), isHarvey() ? nvCall('nvpStatement', { asPartner: true }) : Promise.resolve({ ok: false })]).then(function (r) {
       var bk = r[2].ok ? (r[2].bookings || []).filter(function (b) { return !/^TEST/.test(b.id) && b.result !== 'Cancelled' && b.result !== 'Rescheduled'; }) : [];
-      if (r[0].ok) { S.nvOn = {}; (r[0].dialers || []).forEach(function (d) { if (d.on && d.email) S.nvOn[String(d.email).toLowerCase()] = true; }); }
-      S.nv = { on: r[0].ok ? (r[0].dialers || []).filter(function (d) { return d.on; }).length : '–', dials: r[1].ok ? (r[1].reps || []).reduce(function (n, x) { return n + (x.dials || 0); }, 0) : '–', booked: bk.length,
+      if (r[0].ok) { S.nvOn = {}; var leftE = {}; users().forEach(function (u) { if (u.status === 'Left') leftE[String(u.email).toLowerCase()] = 1; }); (r[0].dialers || []).forEach(function (d) { if (d.on && d.email && !leftE[String(d.email).toLowerCase()]) S.nvOn[String(d.email).toLowerCase()] = true; }); }
+      var leftOf = function (dd) { return users().some(function (u) { return u.status === 'Left' && (dd.email ? String(u.email).toLowerCase() === String(dd.email).toLowerCase() : String(u.name).split(' ')[0].toLowerCase() === String(dd.name || '').split(' ')[0].toLowerCase()); }); };
+      S.nv = { on: r[0].ok ? (r[0].dialers || []).filter(function (dd) { return dd.on && !leftOf(dd); }).length : '–', dials: r[1].ok ? (r[1].reps || []).reduce(function (n, x) { return n + (x.dials || 0); }, 0) : '–', booked: bk.length,
         held: bk.filter(function (b) { return b.result === 'Held' || b.result === 'Closed'; }).length, closed: bk.filter(function (b) { return b.result === 'Closed'; }).length,
         owed: r[3].ok ? (r[3].weeks || []).reduce(function (n, w) { return n + (w.fee || 0); }, 0) + (r[3].months || []).reduce(function (n, m) { return n + (m.cut || 0); }, 0) : null };
       if (S.partner && kindOf(S.partner) === KINDS.nuvora) head();

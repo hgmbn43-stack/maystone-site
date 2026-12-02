@@ -798,9 +798,9 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 </main>
 <footer class="wrap">© 2026 Maystone Sales Group · <a href="../#privacy">Privacy</a></footer>
 
-<script src="academy-extra.js"></script><script src="academy.js"></script>
+<script src="academy-extra.js"></script><script src="academy.js?v=2dec2330"></script>
 <script>window.NV_API = 'https://script.google.com/macros/s/AKfycbxH9utj2bLpS5FyX1Ji8nh_JA1py97--XyiJyHhnM7W7RpikakkfJui-9y-tIt7Hz69Sg/exec'; window.NV_ALLOW_DEMO = /[?&]demo\b/.test(location.search);</script>
-<script src="nuvora.js?v=2dec2135"></script><script src="partner.js?v=2dec2135"></script><script src="partners-nav.js?v=2dec2135"></script>
+<script src="nuvora.js?v=2dec2330"></script><script src="partner.js?v=2dec2330"></script><script src="partners-nav.js?v=2dec2330"></script>
 <script src="push.js"></script>
 <script>
 (function () {
@@ -1939,7 +1939,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
                  commission: $('u-commission').value, status: $('u-status').value, phone: $('u-phone').value, notes: $('u-notes').value };
     if (!user.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email.trim())) { say($('admin-msg'), 'Add a name and a valid email.', false); return; }
     var btn = $('u-save'); busy(btn, true, 'Saving…');
-    api('adminSaveUser', { user: user, invite: $('u-invite').checked }).then(function (r) { busy(btn, false); adminSay(r); if (r.ok && offs.some(isNv) !== wasNv && window.NV_API) nvSwitch(user, offs.some(isNv)); if (r.ok) { resetUserForm(); $('d-user').open = false; } });
+    api('adminSaveUser', { user: user, invite: $('u-invite').checked }).then(function (r) { busy(btn, false); adminSay(r); if (r.ok && window.NV_API && (user.status === 'Left' ? wasNv : offs.some(isNv) !== wasNv)) nvSwitch(user, user.status !== 'Left' && offs.some(isNv)); /* 2 Dec: setting someone to Left also switches them off Nuvora */ if (r.ok) { resetUserForm(); $('d-user').open = false; } });
   });
   $('a-partners').addEventListener('click', function (e) {
     var b = e.target.closest('[data-partner]'); if (!b) return;

@@ -151,6 +151,10 @@ async function openLead(p) {
   await session(b, false, async (p) => {                 // normal rep: no Closer tab
     await p.goto('http://localhost:' + PORT + '/login/'); await p.waitForTimeout(2500);
     check(await p.locator('.ms-nav[data-go=closer]').count() === 0, 'Normal reps don\'t get a Closer tab');
+    check(await p.locator('#push-box').isHidden(), 'notification box stays out of the way until asked');
+    await p.locator('#pw-open').click(); await p.waitForTimeout(500);
+    await p.locator('[data-pushopen]').click(); await p.waitForTimeout(400);
+    check(/notifications/i.test(await p.locator('#push-box').innerText()), 'Settings opens the phone notifications box');
   });
   await b.close(); srv.close();
   console.log(fails.length ? '\n' + fails.length + ' check(s) failed' : '\nAll checks passed');

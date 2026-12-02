@@ -7,6 +7,10 @@
 <title>Team login – Maystone Sales Group</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#142D4C">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Maystone">
 <style>
 @font-face{font-family:"Montserrat";src:url("../fonts/montserrat-latin-800-normal.woff2") format("woff2");font-weight:800;font-display:swap}
 @font-face{font-family:"Montserrat";src:url("../fonts/montserrat-latin-600-normal.woff2") format("woff2");font-weight:600;font-display:swap}
@@ -498,7 +502,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 @media(prefers-reduced-motion:reduce){.ms-card,.ms-task,.ms-bar i{transition:none}.ms-card{transform:none}}
 .or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .pwb{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff;border:1px solid #F5C9B3;border-left:4px solid var(--accent);border-radius:18px;padding:18px 20px;margin-bottom:20px}
-.pwb b{font:700 17px var(--head)}.pwb p{margin:4px 0 0;font-size:14px;color:var(--soft)}
+.pwb b{font:700 17px var(--head)}.push-acts{display:flex;gap:8px;flex-wrap:wrap}.push-msg{flex-basis:100%;margin:0;font-size:14px;color:var(--soft)}#push-box p{margin:4px 0 0}.pwb p{margin:4px 0 0;font-size:14px;color:var(--soft)}
 .pwb form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pwb input{width:220px}
 .pwb .x{border:0;background:none;color:var(--muted);font:500 14px var(--body);cursor:pointer;min-height:44px;padding:0 8px}
 /* ---------- Closer page (second calls) ---------- */
@@ -602,6 +606,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
 <main class="wrap">
   <div id="pw-banner" class="pwb" hidden></div>
+  <div id="push-box" class="pwb" hidden></div>
   <!-- Login -->
   <section id="v-login" class="login" hidden>
     <div class="panel">
@@ -784,6 +789,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 <script src="academy-extra.js"></script><script src="academy.js"></script>
 <script>window.NV_API = 'https://script.google.com/macros/s/AKfycbxH9utj2bLpS5FyX1Ji8nh_JA1py97--XyiJyHhnM7W7RpikakkfJui-9y-tIt7Hz69Sg/exec';</script>
 <script src="nuvora.js"></script>
+<script src="push.js"></script>
 <script>
 (function () {
   var API = 'https://script.google.com/macros/s/AKfycbyTMyA_Ut2nhNpUGAPh0Yt-DcIBOSwLOyFFeKCAOWDEAsJX8HpJdHxuADivs71IWXY/exec';
@@ -882,7 +888,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     if (silent) say($('login-msg'), 'Your login has ended. Enter your email to get a new link.', false);
   }
   $('logout').addEventListener('click', function () { logout(false); });
-  $('pw-open').addEventListener('click', function () { if (!state.me) return; var ra = $('rep-app'); if (ra && ra.offsetParent !== null && ra.innerHTML) { repTab = 'settings'; repView = null; renderRep(state.repM || state.me, ra, false); window.scrollTo(0, 0); } else { pwBanner(state.me, true); window.scrollTo(0, 0); } });
+  $('pw-open').addEventListener('click', function () { if (!state.me) return; var ra = $('rep-app'); if (ra && ra.offsetParent !== null && ra.innerHTML) { repTab = 'settings'; repView = null; renderRep(state.repM || state.me, ra, false); window.scrollTo(0, 0); } else { pwBanner(state.me, true); if (window.MSPush) MSPush.open(); window.scrollTo(0, 0); } });
   window.msTheme = function (t) { try { localStorage.setItem('maystone.theme', t); } catch (e) {} if (t === 'auto') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', t); };
   $('thm').addEventListener('click', function () { var cur = document.documentElement.getAttribute('data-theme'); window.msTheme(cur === 'dark' ? 'light' : 'dark'); var s = document.querySelector('[data-themepick]'); if (s && state.repM) renderRep(state.repM, $('rep-app'), false); });
 
@@ -1036,6 +1042,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
           '<div class="dx-two st-grid">' +
           '<div class="ms-panel"><h3>Appearance</h3><p class="ms-p">Dark is easier on the eyes for long calling sessions.</p><div class="st-seg" data-themepick>' + [['dark', '☾', 'Dark'], ['light', '☀', 'Light'], ['auto', '◐', 'Match my device']].map(function (o) { return '<button data-theme-set="' + o[0] + '" class="' + (th === o[0] ? 'on' : '') + '"><span>' + o[1] + '</span>' + o[2] + '</button>'; }).join('') + '</div></div>' +
           '<div class="ms-panel"><h3>Daily preview target</h3><p class="ms-p">The ring on your Home page fills up as you book previews.</p><form class="st-row" data-goalform><input type="number" min="1" max="999" name="g" value="' + goal + '" aria-label="Previews per day"><span>previews a day</span><button class="ms-btn acc" type="submit">Save</button></form><p class="st-ok" hidden>Saved.</p></div>' +
+          '<div class="ms-panel"><h3>Phone notifications</h3><p class="ms-p">Get a ping when a customer opens their preview, and for missed call-backs. On iPhone, add Maystone to your Home Screen first.</p><button class="ms-btn acc" type="button" data-pushopen>Notification settings</button></div>' +
           '<div class="ms-panel"><h3>Password</h3><p class="ms-p">' + (m.hasPassword ? 'You have a password. Set a new one here.' : 'Set a password so you can log in without waiting for an email link.') + '</p><form class="st-row" data-pwform><input type="password" name="p" minlength="8" autocomplete="new-password" placeholder="New password (8+ characters)"><button class="ms-btn acc" type="submit">' + (m.hasPassword ? 'Change' : 'Set') + ' password</button></form><p class="st-ok" hidden></p></div>' +
           '<div class="ms-panel"><h3>Your account</h3><div class="st-acc">' + [['Name', m.user.name], ['Email', m.user.email], ['Level', m.user.role], ['Selling for', m.user.partner || 'Maystone'], ['Member since', m.joined || '–']].map(function (r) { return '<div><small>' + r[0] + '</small><b>' + esc(r[1] || '–') + '</b></div>'; }).join('') + '</div><p class="ms-p">Need something changed? Email <a href="mailto:harvey@maystone.uk">harvey@maystone.uk</a>.</p><button class="ms-btn ghost" data-logout>Log out</button></div>' +
           '</div>';
@@ -1077,6 +1084,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     if (repTab === 'settings') {
       el.querySelectorAll('[data-theme-set]').forEach(function (b) { b.onclick = function () { window.msTheme(b.dataset.themeSet); renderRep(m, el, preview); }; });
       var gf = el.querySelector('[data-goalform]'); if (gf) gf.onsubmit = function (e) { e.preventDefault(); var g = parseInt(gf.g.value, 10); if (!(g > 0 && g < 1000)) return; try { localStorage.setItem('maystone.pgoal', g); } catch (x) {} var ok = gf.nextElementSibling; ok.hidden = false; setTimeout(function () { ok.hidden = true; }, 2500); };
+      var po = el.querySelector('[data-pushopen]'); if (po) po.onclick = function () { if (window.MSPush) MSPush.open(); };
       var pf = el.querySelector('[data-pwform]'); if (pf) pf.onsubmit = function (e) { e.preventDefault(); var ok = pf.nextElementSibling, b = pf.querySelector('button'); if (pf.p.value.length < 8) { ok.textContent = 'Use at least 8 characters.'; ok.hidden = false; return; } b.disabled = true; api('setPassword', { password: pf.p.value }).then(function (r) { b.disabled = false; ok.textContent = r.ok ? 'Password saved. Log in with your email and this password next time.' : (r.error || 'Could not save.'); ok.hidden = false; if (r.ok) { m.hasPassword = true; pf.reset(); } }); };
       var lo = el.querySelector('[data-logout]'); if (lo) lo.onclick = function () { $('logout').click(); };
     }
@@ -2036,7 +2044,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       state.me = m;
       if (booted) return;   // a fresher copy just replaces the saved one
       booted = true;
-      pwBanner(m);
+      pwBanner(m); if (window.MSPush) MSPush.start(api);
       $('who-name').textContent = m.user.name || m.user.email; $('who-role').textContent = m.user.role;
       document.body.classList.toggle('mgr', !!m.manager);
       if (m.admin) { show('v-admin'); apiFast('adminOverview', {}, function (o) { if (o.ok) renderAdmin(o); else say($('admin-msg'), o.error, false); }); setTimeout(function () { loadPreviews(true); if (!CZ.data) loadCloser(true); }, 300); var wantCloser = location.hash === '#closer'; try { wantCloser = wantCloser || localStorage.getItem('maystone.atab') === 'closer'; } catch (e3) {} if (wantCloser) { var cbt = document.querySelector('#tabs [data-tab="closer"]'); if (cbt) cbt.click(); } }

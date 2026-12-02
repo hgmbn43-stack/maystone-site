@@ -51,6 +51,7 @@
       window.OneSignalDeferred.push(function (OneSignal) {
         return OneSignal.init({ appId: APP, serviceWorkerPath: 'push/onesignal/OneSignalSDKWorker.js', serviceWorkerParam: { scope: '/push/onesignal/' }, autoResubscribe: true })
           .then(function () { OS = OneSignal; return api('pushId', {}); })
+          .then(function (r) { return r && r.ok ? r : new Promise(function (go) { setTimeout(function () { go(api('pushId', {})); }, 4000); }); })
           .then(function (r) { if (!r || !r.ok || !r.id) throw new Error((r && r.error) || 'no id'); return OS.login(r.id); })
           .then(function () { S.ready = true; try { OS.User.PushSubscription.addEventListener('change', draw); } catch (e) {} draw(); })
           .catch(function (e) { S.err = String(e && e.message || e); draw(); });

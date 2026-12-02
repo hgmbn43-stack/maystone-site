@@ -680,7 +680,12 @@ function inbound_(q, xml) {
   return xml('<Say voice="Polly.Joanna">Hi, thanks for calling Nuvora Scaling. Sorry we missed you. We will call you straight back.</Say><Hangup/>');
 }
 function missedTab_() { return ss_().getSheetByName('Missed calls') || tab_(ss_(), 'Missed calls', ['When', 'From', 'To (our number)', 'Clinic (if known)', 'Lead ID', 'Done', 'Rep email']); }
-function logMissed_(from, to, lead, rep) { var sh = missedTab_(); tab_(ss_(), 'Missed calls', ['When', 'From', 'To (our number)', 'Clinic (if known)', 'Lead ID', 'Done', 'Rep email']); var t = rows_(sh); var row = t.head.map(function (h) { return { 'When': new Date(), 'From': from, 'To (our number)': to, 'Clinic (if known)': lead ? lead.Clinic : '', 'Lead ID': lead ? lead['Lead ID'] : '', 'Done': false, 'Rep email': rep }[h]; }); sh.appendRow(row); }
+function logMissed_(from, to, lead, rep) { var sh = missedTab_(); tab_(ss_(), 'Missed calls', ['When', 'From', 'To (our number)', 'Clinic (if known)', 'Lead ID', 'Done', 'Rep email']); var t = rows_(sh); var row = t.head.map(function (h) { return { 'When': new Date(), 'From': from, 'To (our number)': to, 'Clinic (if known)': lead ? lead.Clinic : '', 'Lead ID': lead ? lead['Lead ID'] : '', 'Done': false, 'Rep email': rep }[h]; }); sh.appendRow(row);
+  try {   // 2 Dec: phone notification. The portal script's 1-minute pump sends rows from its 'Push queue' tab (any hour: US clinics ring back in the evening).
+    var q = rep ? SpreadsheetApp.openById('1esPtKO9587jdQgfgpwWhYJo1_Ua92UI3IZjPAnmt2yQ').getSheetByName('Push queue') : null;
+    if (q) q.appendRow([new Date(), rep, '\uD83D\uDCDE Missed call-back', String(lead ? lead.Clinic : from).slice(0, 60) + ' rang you back. Tap to call them.', 'https://maystone.uk/login/#leads', true, '']);
+  } catch (e) {}
+}
 function missed_(w, all) {
   var t = rows_(missedTab_());
   return { ok: true, missed: t.rows.filter(function (r) { return r.Done !== true && (all || String(r['Rep email']).toLowerCase() === w.email); }).map(function (r) {

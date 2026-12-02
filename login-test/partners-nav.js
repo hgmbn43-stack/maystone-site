@@ -81,6 +81,7 @@
       $('pn-p-tree').innerHTML = '<p class="note" style="margin-bottom:10px">Team tree for <b>' + esc(S.partner.name) + '</b>: only people on this offer (' + on.length + '). The whole team is under Team › Team map.</p><iframe src="/team-map/?embed=1&only=1&t=' + Date.now() + '" title="Team tree" style="width:100%;height:calc(100vh - 230px);min-height:520px;border:1px solid #E1E5EC;border-radius:16px;background:#fff"></iframe>'; }
   }
   function cards() {
+    if (!S.nvOn && !S.nvAsked && window.NV_API) { S.nvAsked = true; loadNv(); }   // so the Nuvora card can count who's switched on
     var us = users();
     $('pn-p-home').innerHTML = '<div class="pn-cards">' + partners().map(function (p, i) {
       var n = us.filter(function (u) { return u.status === 'Active' && onOffer(u, p); }).length;
@@ -121,6 +122,7 @@
         held: bk.filter(function (b) { return b.result === 'Held' || b.result === 'Closed'; }).length, closed: bk.filter(function (b) { return b.result === 'Closed'; }).length,
         owed: r[3].ok ? (r[3].weeks || []).reduce(function (n, w) { return n + (w.fee || 0); }, 0) + (r[3].months || []).reduce(function (n, m) { return n + (m.cut || 0); }, 0) : null };
       if (S.partner && kindOf(S.partner) === KINDS.nuvora) head();
+      if (S.top === 'partners' && !S.partner) cards();
     });
   }
   function onClick(e) {

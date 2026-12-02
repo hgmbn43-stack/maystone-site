@@ -138,13 +138,14 @@ function setCells_(sh, head, row, obj) { Object.keys(obj).forEach(function (k) {
 /* ---------------- who is calling ---------------- */
 function who_(session) {
   if (!session) return null;
-  var key = 'who2:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(session))).slice(0, 40);
+  var key = 'who3:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(session))).slice(0, 40);
   var c = CacheService.getScriptCache(), hit = c.get(key); if (hit) return JSON.parse(hit);
   var res = UrlFetchApp.fetch(PORTAL_API, { method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true, followRedirects: true,
     payload: JSON.stringify({ action: 'me', session: session }) });
   var m = null; try { m = JSON.parse(res.getContentText()); } catch (e) {}
   if (!m || !m.ok || !m.user || !m.user.email) return null;
-  var w = { email: String(m.user.email).toLowerCase(), name: String(m.user.name || ''), staff: !!m.admin || STAFF_EMAILS.indexOf(String(m.user.email).toLowerCase()) !== -1, limited: !!m.limited };
+  var w = { email: String(m.user.email).toLowerCase(), name: String(m.user.name || ''), staff: !!m.admin || STAFF_EMAILS.indexOf(String(m.user.email).toLowerCase()) !== -1, limited: !!m.limited, partner: String(m.user.role || '') === PARTNER_ROLE };
+  if (w.partner) w.staff = false;
   c.put(key, JSON.stringify(w), 900); return w;
 }
 /** The rep's row on the Dialers tab. Fills in their email the first time, matched on first name. */
@@ -197,6 +198,8 @@ function doPost(e) {
   try {
     var w = who_(req.session); if (!w) return out_({ ok: false, auth: false, error: 'Please log in again.' });
     var a = String(req.action || '');
+    if (req.asPartner === true && !w.partner && !w.limited && STAFF_EMAILS.indexOf(w.email) !== -1) w = { email: w.email, name: w.name, staff: false, partner: true, test: true };   // Harvey previewing the partner view: nothing is written
+    if (w.partner) return out_(partner_(w, a, req));   // partner login: its own short list of actions, nothing else (see partner_)
     if (w.limited && NV_LIMITED_OK.indexOf(a) === -1) return out_({ ok: false, error: 'Your login can look at this but not change it. Ask Harvey.' });   // limited manager: deny by default
     if (a === 'nvMe') { try { reminders_(); } catch (x) {} return out_(me_(w)); }
     if (a === 'nvBoard') return out_(board_());
@@ -892,4 +895,192 @@ function myDay_(w) {
     if (c.Result === 'Booked') o.booked++;
   });
   return o;
+}
+
+
+/* ---------------- 2 Dec: partner login (Nuvora's own view of the Nuvora side) ----------------
+   A portal login with the role "Partner – Nuvora" (Tawio / Fred) gets ONLY the nvp* actions below. partner_() is the
+   single way in: anything not on NV_PARTNER_OK is refused, so nothing new is open to a partner until it's added on purpose.
+   What never leaves here for a partner: rep emails, rep phone numbers, rep surnames, what Maystone pays reps, Twilio keys,
+   numbers, settings, the Live switch, who is on/off Nuvora, and anything from the trades side (that lives in the portal script).
+   Every change a partner makes is written to the "Partner log" tab (when / who / what / before / after).
+   Harvey can preview it: send asPartner: true (STAFF_EMAILS only). In that mode nothing is ever written (dry run). */
+var PARTNER_ROLE = 'Partner – Nuvora';
+var NV_PARTNER_OK = ['nvMe', 'nvpHome', 'nvpBookings', 'nvpMark', 'nvpLeads', 'nvpLead', 'nvpUpload', 'nvpStatement'];
+var PARTNER_RESULTS = ['Booked', 'Held', 'No-show', 'Closed'];   // not Cancelled / Rescheduled: those give the slot back (Harvey to decide)
+var PARTNER_COLS = ['Cash collected £', 'Marked by', 'Marked at'];
+var PARTNER_LOG = ['When', 'Who', 'Action', 'Lead ID', 'Clinic', 'Before', 'After', 'Details'];
+var UPLOAD_COLS = ['Clinic', 'Owner', 'Phone', 'Email', 'Website', 'City', 'State', 'Timezone', 'Nuvora notes'];
+function pFirst_(s) { return String(s || '').replace(/@.*$/, '').trim().split(/\s+/)[0] || '–'; }
+function pTest_(id) { return /^TEST/.test(String(id)); }
+function pLog_(w, action, lead, before, after, details) {
+  if (w.test) return;
+  try { var sh = tab_(ss_(), 'Partner log', PARTNER_LOG); sh.appendRow([new Date(), w.email, action, lead ? String(lead['Lead ID']) : '', lead ? String(lead.Clinic) : '', before || '', after || '', details || '']); } catch (x) { console.error(x); }
+}
+function pNum_(v, dflt) { var n = Number(v); return isFinite(n) && String(v) !== '' ? n : dflt; }
+function pTerms_(s) {
+  var basis = String(s['Per-call fee counts'] || 'Booked'); if (basis !== 'Held') basis = 'Booked';
+  return { perCall: pNum_(s['Partner pays per call £'], 50), pct: pNum_(s['Partner pays % of first-month cash'], 17.5), basis: basis, share: pNum_(s['Partner share of costs'], 0.5) };
+}
+function pMonday_(d) { var m = new Date(d); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; }
+
+function partner_(w, a, req) {
+  if (NV_PARTNER_OK.indexOf(a) === -1) { pLog_(w, 'refused', null, '', '', a); return { ok: false, partner: true, error: 'This login covers the Nuvora bookings, stats, leads and statements only.' }; }
+  var s = settings_();
+  if (a === 'nvMe') return { ok: true, on: true, partnerLogin: true, staff: false, name: pFirst_(w.name), partner: s['Partner name'], preview: !!w.test };
+  if (a === 'nvpHome') return pHome_();
+  if (a === 'nvpBookings') return pBookings_();
+  if (a === 'nvpMark') return withLock_(function () { return pMark_(w, req); });
+  if (a === 'nvpLeads') return pLeads_();
+  if (a === 'nvpLead') return pLead_(req);
+  if (a === 'nvpUpload') return withLock_(function () { return pUpload_(w, req); });
+  if (a === 'nvpStatement') return pStatement_(s);
+  return { ok: false, error: 'Unknown action.' };
+}
+
+/** Live today + this week / last week per rep (first names only). */
+function pHome_() {
+  var now = new Date(), today = Utilities.formatDate(now, UK, 'yyyy-MM-dd'), mon = pMonday_(now), last = new Date(mon.getTime() - 7 * 86400000);
+  var calls = rows_(ss_().getSheetByName('Calls')).rows.filter(function (c) { return c.Started instanceof Date && c.Practice !== true && !pTest_(c['Lead ID']); });
+  var leads = rows_(ss_().getSheetByName('Leads')).rows.filter(function (r) { return !pTest_(r['Lead ID']); });
+  var blank = function (n) { return { name: n, dials: 0, talked: 0, mins: 0, booked: 0, held: 0, closed: 0, onCall: false, last: 0 }; };
+  var span = function (from, to, live) {
+    var reps = {}, get = function (n) { n = pFirst_(n); return reps[n] = reps[n] || blank(n); };
+    calls.forEach(function (c) {
+      if (c.Started < from || c.Started >= to) return;
+      var r = get(c.Rep || c['Rep email']); r.dials++; r.mins += (Number(c.Seconds) || 0) / 60;
+      if (c.Answered instanceof Date || Number(c.Seconds) > 0) r.talked++;
+      if (live) { var st = c.Started.getTime(); if (st > r.last) { r.last = st; r.onCall = !c.Ended && now.getTime() - st < 20 * 60000; } }
+    });
+    leads.forEach(function (l) {
+      if (l['Booked on'] instanceof Date && l['Booked on'] >= from && l['Booked on'] < to && l['Booked by']) get(l['Booked by']).booked++;
+      var at = l['Call with Fred (UK)'], res = String(l['Fred call result'] || '');
+      if (at instanceof Date && at >= from && at < to && l['Booked by']) { if (res === 'Held' || res === 'Closed') get(l['Booked by']).held++; if (res === 'Closed') get(l['Booked by']).closed++; }
+    });
+    return Object.keys(reps).map(function (k) { var r = reps[k]; r.mins = Math.round(r.mins); return r; }).sort(function (x, y) { return y.dials - x.dials || y.booked - x.booked; });
+  };
+  var day0 = new Date(now); day0.setHours(0, 0, 0, 0);
+  var left = leads.filter(function (l) { return String(l.Status) === 'New'; }).length;
+  return { ok: true, today: span(day0, new Date(day0.getTime() + 86400000), true), week: span(mon, new Date(mon.getTime() + 7 * 86400000)), lastWeek: span(last, mon),
+    weekOf: Utilities.formatDate(mon, UK, 'd MMM'), lastWeekOf: Utilities.formatDate(last, UK, 'd MMM'), date: today, leadsLeft: left, leadsTotal: leads.length };
+}
+
+/** Every booked call, for the bookings list and the calendar. Rep = first name only; no rep email or number. */
+function pBookings_() {
+  var t = rows_(ss_().getSheetByName('Leads')), now = Date.now();
+  var list = t.rows.filter(function (r) { return r['Call with Fred (UK)'] instanceof Date && !pTest_(r['Lead ID']); }).map(function (r) {
+    var tz = tzOf_(r), at = r['Call with Fred (UK)'];
+    return { id: String(r['Lead ID']), clinic: r.Clinic, owner: r.Owner, city: r.City, state: r.State, phone: String(r.Phone || ''), email: String(r['Owner email'] || r.Email || ''), website: String(r.Website || ''),
+      by: pFirst_(r['Booked by']), on: r['Booked on'] instanceof Date ? r['Booked on'].getTime() : 0, at: at.getTime(), uk: Utilities.formatDate(at, UK, 'EEE d MMM, HH:mm'),
+      day: Utilities.formatDate(at, UK, 'yyyy-MM-dd'), time: Utilities.formatDate(at, UK, 'HH:mm'), theirs: tz ? Utilities.formatDate(at, tz, 'EEE h:mm a') : '',
+      result: r['Fred call result'] || 'Booked', host: r['Call with'] || '', brief: brief_(r), notes: String(r['Rep notes'] || ''), after: r['Second call notes'] || '', next: r['Next step'] || '',
+      cash: r['Cash collected £'] === '' || r['Cash collected £'] == null ? '' : Number(r['Cash collected £']) || 0,
+      markedBy: String(r['Marked by'] || ''), markedAt: r['Marked at'] instanceof Date ? Utilities.formatDate(r['Marked at'], UK, 'd MMM HH:mm') : '' }; })
+    .sort(function (a, b) { return (a.at < now) - (b.at < now) || (a.at >= now ? a.at - b.at : b.at - a.at); });
+  return { ok: true, bookings: list, results: PARTNER_RESULTS, now: now };
+}
+
+/** Mark what happened on a booked call: Held / No-show / Closed (+ first-month cash) or back to Booked. Logged every time. */
+function pMark_(w, req) {
+  var res = String(req.result || ''); if (PARTNER_RESULTS.indexOf(res) === -1) return { ok: false, error: 'Pick Held, No-show or Closed.' };
+  var ss = ss_(), sh = w.test ? ss.getSheetByName('Leads') : tab_(ss, 'Leads', PARTNER_COLS), t = rows_(sh);
+  var lead = t.rows.filter(function (x) { return String(x['Lead ID']) === String(req.id); })[0];
+  if (!lead || !(lead['Call with Fred (UK)'] instanceof Date) || pTest_(lead['Lead ID'])) return { ok: false, error: 'That booking wasn\'t found.' };
+  var was = String(lead['Fred call result'] || 'Booked');
+  if (was === 'Cancelled' || was === 'Rescheduled') return { ok: false, error: 'That call was ' + was.toLowerCase() + '. Ask Harvey to reopen it.' };
+  if (res !== 'Booked' && lead['Call with Fred (UK)'].getTime() > Date.now()) return { ok: false, error: 'That call hasn\'t happened yet.' };
+  var cash = '';
+  if (res === 'Closed') {
+    cash = Number(String(req.cash == null ? '' : req.cash).replace(/[£,\s]/g, ''));
+    if (!isFinite(cash) || cash <= 0 || cash > 100000) return { ok: false, error: 'Add the first-month cash collected (in £).' };
+    cash = Math.round(cash * 100) / 100;
+  }
+  var set = { 'Fred call result': res, 'Cash collected £': cash, 'Marked by': w.email, 'Marked at': new Date() };
+  if (req.after != null) set['Second call notes'] = String(req.after).slice(0, 2000);
+  if (req.next != null) set['Next step'] = String(req.next).slice(0, 300);
+  var before = was + (lead['Cash collected £'] !== '' && lead['Cash collected £'] != null ? ' £' + lead['Cash collected £'] : ''), after = res + (cash !== '' ? ' £' + cash : '');
+  if (w.test) return { ok: true, dry: true, would: before + ' → ' + after };
+  setCells_(sh, t.head, lead._row, set);
+  pLog_(w, 'marked', lead, before, after, (req.after != null ? 'notes: ' + String(req.after).slice(0, 300) : '') + (req.next != null ? ' | next: ' + String(req.next).slice(0, 150) : ''));
+  return { ok: true, message: 'Saved: ' + after + '.' };
+}
+
+/** Leads that have been worked, for reading call notes. Rep = first name. */
+function pLeads_() {
+  var t = rows_(ss_().getSheetByName('Leads')), dialers = {}; rows_(ss_().getSheetByName('Dialers')).rows.forEach(function (d) { if (d.Email) dialers[String(d.Email).toLowerCase()] = pFirst_(d.Name); });
+  var list = t.rows.filter(function (r) { return !pTest_(r['Lead ID']) && (Number(r.Tries) > 0 || String(r['Rep notes'] || '').trim() || (r.Status && String(r.Status) !== 'New')); }).map(function (r) {
+    return { id: String(r['Lead ID']), clinic: r.Clinic, city: r.City, state: r.State, status: String(r.Status || ''), tries: Number(r.Tries) || 0,
+      last: r['Last called'] instanceof Date ? r['Last called'].getTime() : 0, rep: dialers[String(r['Assigned to'] || '').toLowerCase()] || '', hasNotes: !!String(r['Rep notes'] || '').trim() }; })
+    .sort(function (a, b) { return b.last - a.last; });
+  return { ok: true, leads: list };
+}
+function pLead_(req) {
+  var t = rows_(ss_().getSheetByName('Leads')), r = t.rows.filter(function (x) { return String(x['Lead ID']) === String(req.id); })[0];
+  if (!r || pTest_(r['Lead ID'])) return { ok: false, error: 'Lead not found.' };
+  var calls = rows_(ss_().getSheetByName('Calls')).rows.filter(function (c) { return String(c['Lead ID']) === String(r['Lead ID']) && c.Practice !== true && c.Started instanceof Date; })
+    .map(function (c) { return { when: Utilities.formatDate(c.Started, UK, 'EEE d MMM, HH:mm'), at: c.Started.getTime(), rep: pFirst_(c.Rep || c['Rep email']), secs: Number(c.Seconds) || 0, result: String(c.Result || '') }; })
+    .sort(function (a, b) { return b.at - a.at; });
+  return { ok: true, lead: { id: String(r['Lead ID']), clinic: r.Clinic, owner: r.Owner, phone: String(r.Phone || ''), email: String(r['Owner email'] || r.Email || ''), website: String(r.Website || ''), city: r.City, state: r.State,
+    status: String(r.Status || ''), tries: Number(r.Tries) || 0, nuvoraNotes: String(r['Nuvora notes'] || ''), notes: String(r['Rep notes'] || ''), askFor: String(r['Ask for'] || ''), spokeTo: String(r['Spoke to (front desk)'] || ''),
+    bestTime: String(r['Best time for owner'] || ''), callBack: r['Call back at'] instanceof Date ? Utilities.formatDate(r['Call back at'], UK, 'EEE d MMM, HH:mm') : '', brief: brief_(r),
+    booked: r['Call with Fred (UK)'] instanceof Date ? Utilities.formatDate(r['Call with Fred (UK)'], UK, 'EEE d MMM, HH:mm') : '', result: String(r['Fred call result'] || '') }, calls: calls,
+    recordings: false };   // calls aren't recorded, so there is nothing to listen to (Harvey to decide: US recording needs consent in some states)
+}
+
+/** Weekly lead list. req.head = column names, req.rows = rows of cells. commit false = just count. Only US numbers, no repeats. */
+function pUpload_(w, req) {
+  var head = (req.head || []).map(function (h) { return String(h || '').trim(); }), rows = req.rows || [];
+  if (!head.length || !rows.length) return { ok: false, error: 'That file looks empty.' };
+  if (rows.length > 2000) return { ok: false, error: 'Up to 2,000 leads at a time. Split the file.' };
+  var norm = function (h) { return h.toLowerCase().replace(/[^a-z]/g, ''); }, alias = { clinicname: 'Clinic', business: 'Clinic', businessname: 'Clinic', name: 'Clinic', practice: 'Clinic', ownername: 'Owner', contact: 'Owner',
+    phonenumber: 'Phone', tel: 'Phone', telephone: 'Phone', mobile: 'Phone', url: 'Website', site: 'Website', town: 'City', notes: 'Nuvora notes', note: 'Nuvora notes', tz: 'Timezone', timezone: 'Timezone', emailaddress: 'Email' };
+  var map = {}; head.forEach(function (h, i) { var n = norm(h), hit = UPLOAD_COLS.filter(function (c) { return norm(c) === n; })[0] || alias[n]; if (hit && map[hit] == null) map[hit] = i; });
+  if (map.Clinic == null || map.Phone == null) return { ok: false, error: 'The file needs a "Clinic" column and a "Phone" column. Found: ' + head.slice(0, 12).join(', ') };
+  var ss = ss_(), sh = ss.getSheetByName('Leads'), t = rows_(sh), have = {}, maxN = 0;
+  t.rows.forEach(function (r) { var p = e164_(r.Phone); if (p) have[p] = true; });
+  rows_(ss.getSheetByName('Leads on hold') || sh).rows.forEach(function (r) { var p = e164_(r.Phone); if (p) have[p] = true; });
+  var good = [], dupes = 0, bad = [], seen = {};
+  rows.forEach(function (r, i) {
+    var o = {}; UPLOAD_COLS.forEach(function (c) { o[c] = map[c] == null ? '' : String(r[map[c]] == null ? '' : r[map[c]]).trim().slice(0, c === 'Nuvora notes' ? 1500 : 200); });
+    if (!o.Clinic && !o.Phone) return;
+    var p = e164_(o.Phone);
+    if (!o.Clinic || !p) { if (bad.length < 20) bad.push({ row: i + 2, clinic: o.Clinic, phone: o.Phone, why: !o.Clinic ? 'no clinic name' : 'not a US number' }); else bad.push(null); return; }
+    if (have[p] || seen[p]) { dupes++; return; }
+    seen[p] = true; o.Phone = p; good.push(o);
+  });
+  var badN = bad.length, sum = { ok: true, add: good.length, dupes: dupes, bad: badN, badRows: bad.filter(function (x) { return x; }), columns: Object.keys(map), ignored: head.filter(function (h, i) { return Object.keys(map).every(function (k) { return map[k] !== i; }) && h; }).slice(0, 20) };
+  if (req.commit !== true) return sum;
+  if (w.test) { sum.dry = true; sum.message = 'Preview only: nothing was added.'; return sum; }
+  if (!good.length) return { ok: false, error: 'Nothing new to add in that file.' };
+  var week = Utilities.formatDate(new Date(), UK, 'yyyy-MM-dd'), tag = 'W' + Utilities.formatDate(new Date(), UK, 'yyMMdd') + '-';
+  t.rows.forEach(function (r) { var m = String(r['Lead ID']).indexOf(tag) === 0 ? Number(String(r['Lead ID']).slice(tag.length)) : 0; if (m > maxN) maxN = m; });
+  var out = good.map(function (o, i) { o['Lead ID'] = tag + ('000' + (maxN + i + 1)).slice(-4); o.Week = week; o.Status = 'New'; return t.head.map(function (h) { return o[h] === undefined ? '' : o[h]; }); });
+  var start = sh.getLastRow() + 1;
+  sh.getRange(start, t.head.indexOf('Phone') + 1, out.length, 1).setNumberFormat('@');
+  sh.getRange(start, 1, out.length, t.head.length).setValues(out);
+  pLog_(w, 'uploaded leads', null, '', out.length + ' added', 'IDs ' + tag + ('000' + (maxN + 1)).slice(-4) + ' to ' + tag + ('000' + (maxN + out.length)).slice(-4) + '; ' + dupes + ' repeats skipped; ' + badN + ' rejected');
+  sum.message = out.length + ' leads added. ' + dupes + ' already on the list, ' + badN + ' left out.'; sum.done = true; return sum;
+}
+
+/** What Nuvora owes Maystone: per-call fees by week, % of first-month cash and half the calling costs by month. Totals only, never per-rep pay. */
+function pStatement_(s) {
+  var T = pTerms_(s), leads = rows_(ss_().getSheetByName('Leads')).rows.filter(function (r) { return !pTest_(r['Lead ID']) && r['Call with Fred (UK)'] instanceof Date; });
+  var weeks = {}, months = {}, wk = function (d) { var m = pMonday_(d), k = Utilities.formatDate(m, UK, 'yyyy-MM-dd'); return weeks[k] = weeks[k] || { week: k, label: Utilities.formatDate(m, UK, 'd MMM'), booked: 0, held: 0, noShow: 0, closed: 0, calls: 0, fee: 0, items: [] }; };
+  var mo = function (d) { var k = Utilities.formatDate(d, UK, 'yyyy-MM'); return months[k] = months[k] || { month: k, label: Utilities.formatDate(d, UK, 'MMMM yyyy'), closes: 0, cash: 0, cut: 0, mins: 0, callCost: 0, numbers: 0, costTotal: 0, costShare: 0, items: [] }; };
+  leads.forEach(function (r) {
+    var res = String(r['Fred call result'] || 'Booked'), at = r['Call with Fred (UK)'], on = r['Booked on'] instanceof Date ? r['Booked on'] : at, gone = res === 'Cancelled' || res === 'Rescheduled';
+    var held = res === 'Held' || res === 'Closed';
+    if (!gone) wk(on).booked++;
+    if (held) wk(at).held++; if (res === 'No-show') wk(at).noShow++; if (res === 'Closed') wk(at).closed++;
+    var counts = T.basis === 'Held' ? held : !gone, w = wk(T.basis === 'Held' ? at : on);
+    if (counts) { w.calls++; w.items.push({ id: String(r['Lead ID']), clinic: r.Clinic, uk: Utilities.formatDate(at, UK, 'EEE d MMM, HH:mm'), result: res, by: pFirst_(r['Booked by']) }); }
+    if (res === 'Closed') { var cash = Number(r['Cash collected £']) || 0, m = mo(r['Marked at'] instanceof Date ? r['Marked at'] : at); m.closes++; m.cash += cash; m.items.push({ id: String(r['Lead ID']), clinic: r.Clinic, cash: cash }); }
+  });
+  var nums = rows_(ss_().getSheetByName('Dialers')).rows.filter(function (d) { return String(d['US number']).trim(); }).length;
+  rows_(ss_().getSheetByName('Calls')).rows.forEach(function (c) { if (c.Practice === true || !(c.Started instanceof Date)) return; var m = mo(c.Started); m.mins += Number(c['Billable mins']) || 0; m.callCost += Number(c['Est cost $']) || 0; });
+  var r2 = function (n) { return Math.round(n * 100) / 100; };
+  var wl = Object.keys(weeks).sort().reverse().map(function (k) { var w = weeks[k]; w.fee = w.calls * T.perCall; return w; });
+  var ml = Object.keys(months).sort().reverse().map(function (k) { var m = months[k]; m.cash = r2(m.cash); m.cut = r2(m.cash * T.pct / 100); m.numbers = r2(nums * (Number(s['Number cost per month $']) || 0)); m.callCost = r2(m.callCost); m.mins = Math.round(m.mins);
+    m.costTotal = r2(m.callCost + m.numbers); m.costShare = r2(m.costTotal * T.share); return m; });
+  return { ok: true, terms: T, weeks: wl, months: ml, note: 'Calling costs are estimates in US dollars from call minutes; the real Twilio bill is attached to the monthly statement.' };
 }

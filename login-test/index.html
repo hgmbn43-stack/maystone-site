@@ -586,7 +586,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 <link rel="stylesheet" href="../login/academy.css">
 </head>
 <body>
-<div style="background:#5B3FA8;color:#fff;text-align:center;padding:6px 10px;font:600 13px system-ui,sans-serif;position:relative;z-index:99">TEST COPY of the portal (Nuvora dialler, connected to the real dialler; add ?demo for practice data). Real logins, real UK data: try the Nuvora switch in Leads, the Board and the Academy. Trades leads here are real, so don't log test calls on them.</div>
+<div id="test-banner" style="background:#5B3FA8;color:#fff;text-align:center;padding:6px 10px;font:600 13px system-ui,sans-serif;position:relative;z-index:99">TEST COPY of the portal (Nuvora dialler, connected to the real dialler; add ?demo for practice data). Real logins, real UK data: try the Nuvora switch in Leads, the Board and the Academy. Trades leads here are real, so don't log test calls on them.</div>
 <script>(function(){var t='dark';try{t=localStorage.getItem('maystone.theme')||'dark'}catch(e){}if(t==='auto')t=window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)})();</script>
 <header class="top"><div class="wrap">
   <a class="brand" href="../" aria-label="Maystone Sales Group website">
@@ -623,6 +623,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
   <!-- Rep dashboard -->
   <section id="v-rep" hidden><div id="rep-app"></div></section>
+  <section id="v-partner" class="wrap" hidden><div id="partner-app"></div></section>
 
   <!-- Admin dashboard -->
   <section id="v-admin" hidden>
@@ -779,7 +780,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
 <script src="academy-extra.js"></script><script src="academy.js"></script>
 <script>window.NV_API = 'https://script.google.com/macros/s/AKfycbxH9utj2bLpS5FyX1Ji8nh_JA1py97--XyiJyHhnM7W7RpikakkfJui-9y-tIt7Hz69Sg/exec'; window.NV_ALLOW_DEMO = /[?&]demo\b/.test(location.search);</script>
-<script src="nuvora.js"></script>
+<script src="nuvora.js"></script><script src="partner.js"></script>
 <script>
 (function () {
   var API = 'https://script.google.com/macros/s/AKfycbyTMyA_Ut2nhNpUGAPh0Yt-DcIBOSwLOyFFeKCAOWDEAsJX8HpJdHxuADivs71IWXY/exec';
@@ -790,7 +791,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   var money = function (n) { n = Number(n || 0); return '£' + n.toLocaleString('en-GB', { maximumFractionDigits: 0 }); };
   function store(v) { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) {} }
   function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
-  function show(id) { ['v-login', 'v-loading', 'v-rep', 'v-admin'].forEach(function (v) { $(v).hidden = v !== id; }); document.body.classList.toggle('in', id === 'v-rep'); if (id === 'v-login' || id === 'v-loading') $('pw-banner').hidden = true; $('back').hidden = id !== 'v-login'; $('who').hidden = id === 'v-login' || id === 'v-loading'; }
+  function show(id) { ['v-login', 'v-loading', 'v-rep', 'v-admin', 'v-partner'].forEach(function (v) { $(v).hidden = v !== id; }); document.body.classList.toggle('in', id === 'v-rep'); if (id === 'v-login' || id === 'v-loading') $('pw-banner').hidden = true; $('back').hidden = id !== 'v-login'; $('who').hidden = id === 'v-login' || id === 'v-loading'; }
   function say(el, text, ok) { el.hidden = !text; el.textContent = text || ''; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
 
   function msConfetti() {
@@ -1873,6 +1874,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       pwBanner(m);
       $('who-name').textContent = m.user.name || m.user.email; $('who-role').textContent = m.user.role;
       document.body.classList.toggle('mgr', !!m.manager);
+      if (window.MSPartner && (m.user.role === MSPartner.ROLE || (m.admin && !m.manager && /[?&]partner\b/.test(location.search)))) { show('v-partner'); if ($('test-banner') && m.user.role === MSPartner.ROLE) $('test-banner').hidden = true; MSPartner.render($('partner-app'), { preview: m.user.role !== MSPartner.ROLE }); return; }   // partner login: Nuvora side only (2 Dec)
       if (m.admin) { show('v-admin'); apiFast('adminOverview', {}, function (o) { if (o.ok) renderAdmin(o); else say($('admin-msg'), o.error, false); }); setTimeout(function () { loadPreviews(true); if (!CZ.data) loadCloser(true); }, 300); var wantCloser = location.hash === '#closer'; try { wantCloser = wantCloser || localStorage.getItem('maystone.atab') === 'closer'; } catch (e3) {} if (wantCloser) { var cbt = document.querySelector('#tabs [data-tab="closer"]'); if (cbt) cbt.click(); } }
       else { repHTML(m); show('v-rep'); setTimeout(function () { if (!LD.data) api('leads', { tab: LD.tab }).then(function (r) { if (r.ok && !LD.data) { LD.data = r; LD.tab = r.tab; if (!LD.own) LD.own = r.tab; } }); }, 300); }
     });

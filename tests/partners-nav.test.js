@@ -72,7 +72,7 @@ async function run(b, role, device, fn) {
     const rt = await p.locator('#pn-p-reps').innerText();
     check(/Kyle Example/.test(rt) && /Gabriel Example/.test(rt) && !/Nia Example|Partner Example|Harvey Example/.test(rt), 'HGM › Reps lists only HGM reps'); await shot('4-hgm-reps');
     await p.locator('[data-pnback]').click(); await p.locator('.pn-card', { hasText: 'Nuvora Scaling' }).click(); await p.waitForSelector('.pn-head');
-    check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Dialler & bookings|Reps|Training|Team tree' && await vis() === 'nuvora', 'Nuvora has Dialler & bookings, Reps, Training, Team tree and opens on the dialler admin');
+    check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Dialler & bookings|Reps|Training|What reps see|Team tree' && await vis() === 'nuvora', 'Nuvora has Dialler & bookings, Reps, Training, What reps see, Team tree and opens on the dialler admin');
     await p.waitForFunction(() => /Reps switched on/.test(document.querySelector('.pn-head').innerText), null, { timeout: 8000 });
     const nh = await p.locator('.pn-head').innerText();
     check(/Reps switched on\s*2/i.test(nh) && /Dials today\s*42/i.test(nh) && /Calls booked\s*3/i.test(nh) && /Held\s*2/i.test(nh) && /Closed\s*1/i.test(nh) && /£360/.test(nh), 'Nuvora numbers at the top: reps on, dials, booked, held, closed, owed'); await shot('5-nuvora');
@@ -80,6 +80,10 @@ async function run(b, role, device, fn) {
     { const tt = await p.locator('#a-training').innerText(); check(/Clinic call deck/.test(tt) && !/Example deck/.test(tt), 'Nuvora › Training shows only Nuvora training'); }
     await p.locator('[data-pnsub="p-reps"]').click(); await p.waitForFunction(() => /Kyle Example/.test(document.querySelector('#pn-p-reps').innerText));
     check(!/Dylan Example/.test(await p.locator('#pn-p-reps').innerText()), 'Nuvora › Reps lists only reps switched on');
+    await p.locator('[data-pnsub="myview"]').click(); await p.waitForTimeout(1200);
+    check(await vis() === 'myview' && await p.locator('#a-myview .ms-pick').count() === 0 && await p.locator('#a-myview [data-offer]').count() === 0, 'Nuvora › What reps see opens the rep view with no offer switch');
+    await p.locator('#a-myview [data-go=leads]').first().click(); await p.waitForTimeout(1200);
+    check(await p.locator('#a-myview #nv-root').count() === 1 && await p.locator('#a-myview #ms-leads').count() === 0, 'Nuvora › What reps see shows the Nuvora dialler, not trades leads');
     await p.locator('[data-pnback]').click(); await p.locator('.pn-card', { hasText: 'Garrard' }).click(); await p.waitForTimeout(300);
     check(await vis() === 'p-soon' && /Coming soon/.test(await p.locator('#pn-p-soon').innerText()) && await p.locator('#pn-sub').isHidden(), 'Garrard Construction is an empty "coming soon" page'); await shot('6-garrard');
     await p.locator('[data-pntop=team]').click(); await p.waitForTimeout(200);

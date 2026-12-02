@@ -33,6 +33,8 @@ async function run(b, admin, fn, time) {
   check(!errs.length, (admin ? 'admin' : 'rep') + ' page has no script errors' + (errs[0] ? ': ' + errs[0] : ''));
   await ctx.close();
 }
+// 2 Dec: offers are picked at the start. Switch offer -> Nuvora -> Leads.
+async function toNuvora(p) { if (await p.locator('.ms-pick').count() === 0) { await p.locator('[data-repick]').first().click(); await p.waitForTimeout(300); } await p.locator('.ms-pick [data-offer="nuvora"]').click(); await p.waitForTimeout(500); await p.locator('[data-go="leads"]').first().click(); }
 (async () => {
   const b = await chromium.launch();
   const U = 'http://localhost:' + PORT + '/login-test/?demo';
@@ -42,11 +44,11 @@ async function run(b, admin, fn, time) {
     check(await p.locator('.ms-pick [data-offer]').count() === 2 && await p.locator('[data-go]').count() === 0, 'a rep on two offers picks an offer first (2 Dec)');
     await p.locator('.ms-pick [data-offer="trades"]').click(); await p.waitForTimeout(600);
     check(await p.locator('[data-go="nuvora"]').count() === 0, 'no separate Nuvora menu item any more');
-    check(await p.locator('.nv-home [data-offer="nuvora"]').count() === 1, 'home page has the offer picker');
+    check(await p.locator('#ms-main [data-repick]').count() === 1 && /hgm leads/i.test(await p.locator('.ms-offer-strip').first().innerText()), 'home says which offer you\'re in, with a Switch offer button');
     await p.locator('[data-go="leads"]').first().click(); await p.waitForTimeout(800);
-    check(await p.locator('[data-offer]').count() === 2, 'Leads has the Trades | Nuvora switch');
+    check(await p.locator('[data-offer]').count() === 0 && await p.locator('[data-repick]').count() === 1, 'Leads has no in-page switch any more, just Switch offer');
     check(await p.locator('#ms-leads').count() === 1, 'trades call list shows by default');
-    await p.locator('[data-offer="nuvora"]').first().click(); await p.waitForTimeout(900);
+    await toNuvora(p); await p.waitForTimeout(900);
     check(/Nuvora Scaling/.test(await p.locator('.nv-hero').innerText()), 'Nuvora screen says who you\'re calling for');
     const n = await p.locator('.nv-row').count();
     check(n >= 4, 'callable clinics listed (' + n + ')');
@@ -141,7 +143,7 @@ async function run(b, admin, fn, time) {
   await run(b, false, async p => {
     await p.goto(U); await p.waitForTimeout(2500); if (await p.locator('.ms-pick [data-offer="trades"]').count()) { await p.locator('.ms-pick [data-offer="trades"]').click(); await p.waitForTimeout(500); }
     await p.locator('[data-go="leads"]').first().click(); await p.waitForTimeout(500);
-    await p.locator('[data-offer="nuvora"]').first().click(); await p.waitForTimeout(900);
+    await toNuvora(p); await p.waitForTimeout(900);
     check(/Calls closed/.test(await p.locator('.nv-hero').innerText()), 'after 22:00 UK the dialler says calls are closed');
     check(await p.locator('[data-nvt="now"] em').innerText() === '0', 'and no lead is callable');
   }, '2026-12-01T22:30:00Z');

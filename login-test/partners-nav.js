@@ -12,7 +12,7 @@
   /* What sits inside each kind of partner. key = an existing pane (data-pane) or one of the new p-* panes below. */
   var KINDS = {
     hgm: { match: /hgm/i, offer: 'Trades websites', subs: [['closer', 'Closer'], ['previews', 'Previews'], ['sales', 'Sales'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },
-    nuvora: { match: /nuvora/i, offer: 'Nuvora', subs: [['nuvora', 'Dialler & bookings'], ['p-reps', 'Reps'], ['training', 'Training'], ['p-tree', 'Team tree']] },
+    nuvora: { match: /nuvora/i, offer: 'Nuvora', subs: [['nuvora', 'Dialler & bookings'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },
     soon: { match: /$^/, offer: '', subs: [['p-soon', 'Coming soon']] }
   };
   var SOON = [{ name: 'Garrard Construction', what: 'Construction', status: 'Coming soon', soon: true }];   // placeholder cards: nothing is built inside them
@@ -69,7 +69,8 @@
     else if (top === 'team') sub = sub || 'team';
     else if (!S.partner) sub = 'p-home';
     else sub = sub || kindOf(S.partner).subs[0][0];
-    S.sub = sub; press(sub); bars(); fill();
+    S.sub = sub; if (sub === 'myview' && B().previewOffer) B().previewOffer(S.partner && kindOf(S.partner) === KINDS.nuvora ? 'nuvora' : 'trades');   // show the rep view for THIS partner's offer
+    press(sub); bars(); fill();
     if (sub === 'training') { if (B().rerender) B().rerender(); var nt = $('pn-train-note'); if (!nt) { nt = document.createElement('p'); nt.id = 'pn-train-note'; nt.className = 'note'; nt.style.margin = '0 0 12px'; var tp = document.querySelector('[data-pane="training"]'); if (tp) tp.insertBefore(nt, tp.firstChild); } if (nt) { nt.hidden = !(S.partner && kindOf(S.partner) === KINDS.nuvora); nt.innerHTML = 'Reps on Nuvora also get the <b>Nuvora track in the Academy</b> (5 modules, unlocked in order). Add decks, docs or videos for this offer below.'; } }
   }
   function fill() {

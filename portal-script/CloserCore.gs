@@ -112,7 +112,8 @@ function czRows_(ss, nowMs) {
         paid: /^paid/i.test(String(get(r, 'Paid') || '').trim()),
         agreed: /^y/i.test(String(get(r, 'CB agreed') || '')), tries: Number(get(r, 'CB tries')) || 0,
         lastTried: czMs_(get(r, 'CB last tried'), nowMs), lastResult: String(get(r, 'CB last result') || ''),
-        status: String(get(r, 'CB status') || '').trim()
+        status: String(get(r, 'CB status') || '').trim(),
+        wa: Number(get(r, 'WA sent')) || 0, waLast: czMs_(get(r, 'WA last'), nowMs)   // 2 Dec: WhatsApp follow-ups (portal Closer tab)
       };
       var sentRaw = get(r, 'Sent to client'), sm = String(sentRaw).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
       o.sentAt = sentRaw instanceof Date ? sentRaw.getTime() : sm ? czLondon_(sm[3] + '-' + ('0' + sm[2]).slice(-2) + '-' + ('0' + sm[1]).slice(-2), '12:00') : 0;

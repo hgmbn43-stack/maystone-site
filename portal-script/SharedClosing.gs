@@ -87,7 +87,7 @@ function cz2_(me, a, req, lock) {
   if (a === 'cz2List') return cz2List_(me);
   if (a === 'cz2Lead') return closerLead_(me, req.email);
   if (a === 'cz2Lock') return closerLock_(me, req.tab, req.id);
-  if (a !== 'cz2Log' && a !== 'cz2Take' && a !== 'cz2Give') return { ok: false, error: 'Unknown action.' };
+  if (a !== 'cz2Log' && a !== 'cz2Take' && a !== 'cz2Give' && a !== 'cz2Wa') return { ok: false, error: 'Unknown action.' };
   lock.waitLock(20000);
   var cl = cz2Closers_(), mine = cz2Me_(me, cl), x = cz2Row_(req.tab, req.id);
   if (!x) return { ok: false, error: 'That lead has moved. Refresh and try again.' };
@@ -111,6 +111,19 @@ function cz2_(me, a, req, lock) {
   // cz2Log: only on your own leads, unowned ones, or anything if you're Harvey
   if (owner && owner !== mine.key && !mine.admin) return { ok: false, error: 'This one is ' + (names[owner] || x.closer) + '\'s now. Refresh your list.' };
   if (!owner && !mine.shared) return { ok: false, error: 'Tap Take it first, so nobody else rings them.' };
+  if (a === 'cz2Wa') {   // 2 Dec: closer sent WhatsApp message n to someone who hasn't opened their preview. Counts as a contact try.
+    var n = Number(req.n); if (!(n >= 1 && n <= 5)) return { ok: false, error: 'Bad message number.' };
+    var rw = czLog_(SpreadsheetApp.openById(CALL_LISTS_ID), req.tab, req.id, 'text', { note: 'WhatsApp ' + n + ' sent' }, myName);
+    if (!rw.ok) return rw;
+    var y2 = cz2Row_(req.tab, req.id);
+    if (y2) {
+      ['WA sent', 'WA last'].forEach(function (h) { if (y2.head.indexOf(h) === -1) { y2.sh.getRange(1, y2.head.length + 1).setValue(h).setFontWeight('bold'); y2.head.push(h); } });
+      y2.sh.getRange(y2.row, y2.head.indexOf('WA sent') + 1).setValue(n); y2.sh.getRange(y2.row, y2.head.indexOf('WA last') + 1).setValue(new Date());
+    }
+    try { CacheService.getScriptCache().remove('lk:' + req.tab + '|' + req.id); } catch (e) {}
+    log_(me.Email, 'closer whatsapp', String(req.id) + ' · message ' + n);
+    return cz2List_(me);
+  }
   var r = czLog_(SpreadsheetApp.openById(CALL_LISTS_ID), req.tab, req.id, req.act, req.opts || {}, myName);
   if (!r.ok) return r;
   if (req.act === 'cb') { var y = cz2Row_(req.tab, req.id); if (y) cz2SetCloser_(y, myName); }   // agreed a time = it's yours

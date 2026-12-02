@@ -1404,7 +1404,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       '<div class="cz-wa-btns"><a class="btn wa" data-wa target="_blank" rel="noopener" href="https://wa.me/' + num + '?text=' + encodeURIComponent(czWaText(o, n)) + '">WhatsApp message ' + (n + 1) + '</a><button type="button" class="btn out" data-wasent title="Tap once you\'ve pressed send in WhatsApp">✓ Sent</button></div></div>';
     return h + '<p class="cz-err" hidden></p></div>';
   }
-  function czAgoTxt(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + ' days ago'; }
+  function czAgoTxt(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : (Math.round(m / 1440) === 1 ? '1 day ago' : Math.round(m / 1440) + ' days ago'); }
   function czEl() { return document.getElementById('r-closer') || $('a-closer'); }
   function czKey(o) { return o.tab + '|' + o.id; }
   function czCopy(text, label) {

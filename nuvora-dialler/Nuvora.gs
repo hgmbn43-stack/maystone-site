@@ -248,7 +248,7 @@ function leads_(w) {
   var t = rows_(ss_().getSheetByName('Leads')), s = settings_(), now = new Date();
   var mine = t.rows.filter(function (r) { return String(r['Assigned to']).toLowerCase() === w.email && String(r['Lead ID']).trim(); });
   var free = t.rows.filter(function (r) { return String(r['Lead ID']).trim() && !String(r['Assigned to']).trim() && CLOSED.indexOf(String(r.Status)) === -1; }).length;
-  return { ok: true, free: free, leads: mine.map(function (r) {
+  return { ok: true, free: free, today: myDay_(w), leads: mine.map(function (r) {
     var tz = tzOf_(r);
     return { id: String(r['Lead ID']), clinic: r.Clinic, owner: r.Owner, phone: String(r.Phone), email: r.Email, website: r.Website, city: r.City, state: r.State,
       tz: tz, local: tz ? Utilities.formatDate(now, tz, 'h:mm a') : '', notes: r['Nuvora notes'], status: r.Status || 'New', tries: Number(r.Tries) || 0,
@@ -872,4 +872,16 @@ function unsub_(id, k) {
   var sh = tab_(ss_(), 'Leads', LEAD_HEAD.concat(LEAD_HEAD_V4)), t = rows_(sh), lead = t.rows.filter(function (r) { return String(r['Lead ID']) === id; })[0];
   if (lead) setCells_(sh, t.head, lead._row, { 'Do not email': 'Yes (unsubscribed ' + Utilities.formatDate(new Date(), UK, 'd MMM yyyy') + ')' });
   return page('Done. You won\'t get any more emails from us.');
+}
+
+/** 2 Dec: the rep's real numbers for today (UK day) from the Calls tab, so the "today" strip is right on every phone/laptop. */
+function myDay_(w) {
+  var today = Utilities.formatDate(new Date(), UK, 'yyyy-MM-dd'), o = { day: today, dials: 0, talked: 0, booked: 0, secs: 0 };
+  rows_(ss_().getSheetByName('Calls')).rows.forEach(function (c) {
+    if (String(c['Rep email']).toLowerCase() !== w.email || c.Practice === true || /^TEST/.test(String(c['Lead ID'])) || !(c.Started instanceof Date) || Utilities.formatDate(c.Started, UK, 'yyyy-MM-dd') !== today) return;
+    var secs = Number(c.Seconds) || 0; o.dials++; o.secs += secs;
+    if (secs >= 20 && c.Result !== 'No answer' && c.Result !== 'Voicemail') o.talked++;
+    if (c.Result === 'Booked') o.booked++;
+  });
+  return o;
 }

@@ -261,7 +261,7 @@
   function load() {
     call('nvMissed').then(function (r) { if (r && r.ok) { var was = JSON.stringify(NV.missed || []); NV.missed = r.missed; if (was !== JSON.stringify(r.missed) && !NV.open) draw(); } });
     call('nvBookings').then(function (r) { if (r.ok) { NV.mine = r.bookings; if (NV.tab === 'booked') draw(); } });
-    return call('nvLeads').then(function (r) { if (!r.ok) { say(r.error); return; } NV.leads = r.leads; NV.free = r.free; draw(); });
+    return call('nvLeads').then(function (r) { if (!r.ok) { say(r.error); return; } NV.leads = r.leads; NV.free = r.free; funSync(r.today); draw(); });
   }
   function say(t) { var e = NV.root && NV.root.querySelector('.nv-msg'); if (e) { e.textContent = t || ''; e.hidden = !t; } }
   function hero() {
@@ -315,6 +315,12 @@
       '<div class="nv-fun-x">' + ((f.run || 0) >= 3 ? '<span class="hot">🔥 ' + f.run + ' calls in a row</span>' : '<span>Today, on this phone</span>') +
       (f.best.dials ? '<span>🏆 Your best day: ' + f.best.dials + (f.best.dials === 1 ? ' dial' : ' dials') + (f.best.booked ? ' · ' + f.best.booked + ' booked' : '') + '</span>' : '') +
       (team.length ? '<span>📅 Booked this week: ' + team.join(' · ') + '</span>' : '') + '</div></div>';
+  }
+  /** 2 Dec: take the dialler's own log as the truth (calls made on another phone or laptop count too). */
+  function funSync(t) {
+    if (!t || t.day !== funDay()) return; var f = fun();
+    ['dials', 'talked', 'booked', 'secs'].forEach(function (k) { if ((t[k] || 0) > (f[k] || 0)) f[k] = t[k]; if (FUN_WORD[k] && f[k] > (f.best[k] || 0)) f.best[k] = f[k]; });
+    funSave(f);
   }
   function funPaint(k) {
     var e = NV.root && NV.root.querySelector('[data-fun]'); if (!e) return;

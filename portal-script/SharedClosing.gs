@@ -81,13 +81,33 @@ function cz2SetCloser_(x, name) {
   x.closer = name;
 }
 
+/** Adds a column to the end of a rep tab if it isn't there yet. */
+function cz2Col_(x, h) { if (x.head.indexOf(h) === -1) { x.sh.getRange(1, x.head.length + 1).setValue(h).setFontWeight('bold'); x.head.push(h); } }
+/** Harvey only: which WhatsApp message gets previews opened, and each closer's numbers. Read-only. */
+function cz2Stats_(me) {
+  var cl = cz2Closers_(), mine = cz2Me_(me, cl);
+  if (!mine.admin) return { ok: false, error: 'Only Harvey can see this.' };
+  var rows = czRows_(SpreadsheetApp.openById(CALL_LISTS_ID), Date.now()), names = {}, msgs = [], by = {}, replied = 0;
+  cl.forEach(function (c) { names[c.key] = c.first; });
+  for (var i = 1; i <= 5; i++) msgs.push({ n: i, sent: 0, opened: 0 });
+  rows.forEach(function (o) {
+    for (var k = 1; k <= Math.min(o.wa, 5); k++) msgs[k - 1].sent++;
+    if (o.wa >= 1 && o.wa <= 5 && o.views) msgs[o.wa - 1].opened++;   // "never opened" messages stop once they open, so the last one sent is the one that did it
+    if (o.replied) replied++;
+    var key = cz2Owner_(o.closer, o.bookedBy, cl), b = by[key] = by[key] || { name: key ? (names[key] || key) : 'Up for grabs', leads: 0, contacted: 0, opened: 0, paid: 0, wa: 0 };
+    b.leads++; if (o.tries || o.lastTried) b.contacted++; if (o.views) b.opened++; if (o.paid) b.paid++; b.wa += (o.wa || 0) + (o.waSeen || 0) + (o.waPay || 0);
+  });
+  return { ok: true, msgs: msgs, replied: replied, closers: Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.leads - a.leads; }) };
+}
+
 function cz2_(me, a, req, lock) {
   if (!isCloser_(me)) return { ok: false, error: 'Closers only.' };
   if (a === 'cz2Who') return { ok: true, closer: true };
   if (a === 'cz2List') return cz2List_(me);
   if (a === 'cz2Lead') return closerLead_(me, req.email);
   if (a === 'cz2Lock') return closerLock_(me, req.tab, req.id);
-  if (a !== 'cz2Log' && a !== 'cz2Take' && a !== 'cz2Give' && a !== 'cz2Wa') return { ok: false, error: 'Unknown action.' };
+  if (a === 'cz2Stats') return cz2Stats_(me);
+  if (a !== 'cz2Log' && a !== 'cz2Take' && a !== 'cz2Give' && a !== 'cz2Wa' && a !== 'cz2Reply') return { ok: false, error: 'Unknown action.' };
   lock.waitLock(20000);
   var cl = cz2Closers_(), mine = cz2Me_(me, cl), x = cz2Row_(req.tab, req.id);
   if (!x) return { ok: false, error: 'That lead has moved. Refresh and try again.' };
@@ -111,17 +131,29 @@ function cz2_(me, a, req, lock) {
   // cz2Log: only on your own leads, unowned ones, or anything if you're Harvey
   if (owner && owner !== mine.key && !mine.admin) return { ok: false, error: 'This one is ' + (names[owner] || x.closer) + '\'s now. Refresh your list.' };
   if (!owner && !mine.shared) return { ok: false, error: 'Tap Take it first, so nobody else rings them.' };
-  if (a === 'cz2Wa') {   // 2 Dec: closer sent WhatsApp message n to someone who hasn't opened their preview. Counts as a contact try.
-    var n = Number(req.n); if (!(n >= 1 && n <= 5)) return { ok: false, error: 'Bad message number.' };
-    var rw = czLog_(SpreadsheetApp.openById(CALL_LISTS_ID), req.tab, req.id, 'text', { note: 'WhatsApp ' + n + ' sent' }, myName);
-    if (!rw.ok) return rw;
+  if (a === 'cz2Reply') {   // the customer answered a WhatsApp: top of Next call until a closer logs a call
+    cz2Col_(x, 'WA replied'); x.sh.getRange(x.row, x.head.indexOf('WA replied') + 1).setValue(new Date());
+    log_(me.Email, 'closer whatsapp', String(req.id) + ' · they replied');
+    return cz2List_(me);
+  }
+  if (a === 'cz2Wa') {   // closer sent WhatsApp message n from one of the three sets. Counts as a contact try (unless it follows a call just logged).
+    var wcol = { 'new': 'WA sent', seen: 'WA seen', pay: 'WA pay' }[String(req.set || 'new')], n = Number(req.n);
+    if (!wcol || !(n >= 1 && n <= 5)) return { ok: false, error: 'Bad message.' };
+    var lt = x.head.indexOf('CB last tried'), ltv = lt === -1 ? null : x.sh.getRange(x.row, lt + 1).getValue();
+    if (ltv instanceof Date && Date.now() - ltv.getTime() < 15 * 60000) {   // sent straight after a call that was just logged: same try, don't count it twice
+      var lr = x.head.indexOf('CB last result');
+      if (lr !== -1) { var c0 = x.sh.getRange(x.row, lr + 1), v0 = String(c0.getValue() || ''); if (!/WhatsApp/.test(v0)) c0.setValue(v0 + ' + WhatsApp'); }
+    } else {
+      var rw = czLog_(SpreadsheetApp.openById(CALL_LISTS_ID), req.tab, req.id, 'text', { note: 'WhatsApp ' + n + ' sent' }, myName);
+      if (!rw.ok) return rw;
+    }
     var y2 = cz2Row_(req.tab, req.id);
     if (y2) {
-      ['WA sent', 'WA last'].forEach(function (h) { if (y2.head.indexOf(h) === -1) { y2.sh.getRange(1, y2.head.length + 1).setValue(h).setFontWeight('bold'); y2.head.push(h); } });
-      y2.sh.getRange(y2.row, y2.head.indexOf('WA sent') + 1).setValue(n); y2.sh.getRange(y2.row, y2.head.indexOf('WA last') + 1).setValue(new Date());
+      cz2Col_(y2, wcol); cz2Col_(y2, 'WA last');
+      y2.sh.getRange(y2.row, y2.head.indexOf(wcol) + 1).setValue(n); y2.sh.getRange(y2.row, y2.head.indexOf('WA last') + 1).setValue(new Date());
     }
     try { CacheService.getScriptCache().remove('lk:' + req.tab + '|' + req.id); } catch (e) {}
-    log_(me.Email, 'closer whatsapp', String(req.id) + ' · message ' + n);
+    log_(me.Email, 'closer whatsapp', String(req.id) + ' · ' + wcol + ' ' + n);
     return cz2List_(me);
   }
   var r = czLog_(SpreadsheetApp.openById(CALL_LISTS_ID), req.tab, req.id, req.act, req.opts || {}, myName);

@@ -113,7 +113,7 @@ function czRows_(ss, nowMs) {
         agreed: /^y/i.test(String(get(r, 'CB agreed') || '')), tries: Number(get(r, 'CB tries')) || 0,
         lastTried: czMs_(get(r, 'CB last tried'), nowMs), lastResult: String(get(r, 'CB last result') || ''),
         status: String(get(r, 'CB status') || '').trim(),
-        wa: Number(get(r, 'WA sent')) || 0, waLast: czMs_(get(r, 'WA last'), nowMs)   // 2 Dec: WhatsApp follow-ups (portal Closer tab)
+        wa: Number(get(r, 'WA sent')) || 0, waSeen: Number(get(r, 'WA seen')) || 0, waPay: Number(get(r, 'WA pay')) || 0, waLast: czMs_(get(r, 'WA last'), nowMs), replied: czMs_(get(r, 'WA replied'), nowMs)   // 2 Dec: WhatsApp follow-ups (portal Closer tab)
       };
       var sentRaw = get(r, 'Sent to client'), sm = String(sentRaw).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
       o.sentAt = sentRaw instanceof Date ? sentRaw.getTime() : sm ? czLondon_(sm[3] + '-' + ('0' + sm[2]).slice(-2) + '-' + ('0' + sm[1]).slice(-2), '12:00') : 0;
@@ -142,6 +142,8 @@ function czRows_(ss, nowMs) {
       else if (!at && o.nextTry && o.nextTry > nowMs) o.section = 'tried';
       else if (!at && !o.views && o.sentAt && nowMs - o.sentAt > CZ_COLD_DAYS * 86400000) o.section = 'cold';
       else o.section = 'today';
+      o.repliedOpen = !!o.replied && o.replied > (o.lastTried || 0);   // answered a WhatsApp and nobody has rung since
+      if (o.repliedOpen && o.section !== 'done' && o.section !== 'notsent' && !(o.at && o.at > nowMs)) { o.section = 'today'; o.time = ''; }
       czWhy_(o, nowMs);
       o.links = { preview: o.preview ? o.preview + (o.preview.indexOf('?') === -1 ? '?me' : '&me') : '', client: o.preview,
         monthly: CZ_PAY.monthly + '?client_reference_id=' + encodeURIComponent(id), oneoff: CZ_PAY.oneoff + '?client_reference_id=' + encodeURIComponent(id) };
@@ -184,6 +186,7 @@ function czWhy_(o, nowMs) {
   if (s === 'chase') { o.due = true; o.prio = 3; o.why = 'Said yes ' + czAgo_(o.lastTried, nowMs) + ', not paid yet'; return; }
   if (s === 'cold') { o.due = true; o.prio = 6; o.why = 'Preview sent ' + Math.round((nowMs - o.sentAt) / 86400000) + ' days ago, never opened'; return; }
   if (s === 'today') {
+    if (o.repliedOpen) { o.due = true; o.prio = 0.5; o.why = 'Replied on WhatsApp ' + ago(o.replied) + ' – ring now'; return; }
     if (o.time) { o.due = o.at <= nowMs + 15 * 60000; o.prio = 1; o.why = 'Asked for a call at ' + o.time; return; }
     o.due = true;
     if (o.tries && o.openedSinceTry) { o.prio = 2; o.why = 'Opened the preview again ' + ago(o.lastViewed) + ' – ring now'; return; }

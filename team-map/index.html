@@ -151,6 +151,9 @@ body.embed header h1{display:none}
   </form>
 </div>
 <script>
+/* 2 Dec: one offer's tree. The portal's partner page puts the people on that offer in sessionStorage and opens this page with ?only=1 (no names in the address). */
+let TREE_ONLY=null;try{if(/[?&]only=1\b/.test(location.search)){const t=JSON.parse(sessionStorage.getItem('maystone.treeOnly')||'null');if(t&&t.names&&t.emails)TREE_ONLY=t;}}catch(e){}
+
 addEventListener('error',e=>{const p=document.getElementById('panel');if(p)p.insertAdjacentHTML('afterbegin','<p class="hint" style="color:#E0483D">Something went wrong: '+String(e.message).replace(/[<>&]/g,'')+'</p>');});
 addEventListener('unhandledrejection',e=>{const p=document.getElementById('panel');if(p)p.insertAdjacentHTML('afterbegin','<p class="hint" style="color:#E0483D">Something went wrong: '+String(e.reason&&e.reason.message||e.reason).replace(/[<>&]/g,'')+'</p>');});
 {
@@ -410,7 +413,7 @@ let asName=new URLSearchParams(location.search).get('as')||'';
 const EMBED=/[?&]embed=1/.test(location.search)||window.self!==window.top;
 
 function show(d){
-  data=d;people=d.people;byName={};people.forEach(p=>byName[p.name]=p);(d.waiting||[]).forEach(w=>{if(!byName[w.name])byName[w.name]=w;});
+  data=d;people=d.people;if(TREE_ONLY){const kp=p=>p.colour==='boss'||(p.edit&&TREE_ONLY.emails.indexOf(String(p.edit.email||'').toLowerCase())!==-1)||TREE_ONLY.names.indexOf(String(p.full||p.name||'').toLowerCase())!==-1,kept={};people.forEach(p=>{if(kp(p))kept[p.name]=1;});const up=n=>{let g=0;while(n&&!kept[n]&&g++<60){const q=people.find(x=>x.name===n);n=q?q.under:'';}return n||'';};people=people.filter(p=>kept[p.name]).map(p=>Object.assign({},p,{under:up(p.under)}));d.people=people;d.waiting=[];}byName={};people.forEach(p=>byName[p.name]=p);(d.waiting||[]).forEach(w=>{if(!byName[w.name])byName[w.name]=w;});
   if(selected&&!byName[selected])selected=null;
   today=new Date(String(d.updated).slice(0,10)+'T12:00:00');
   const sig=people.map(p=>p.name+p.under).join('|');

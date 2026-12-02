@@ -21,7 +21,7 @@
   var isHarvey = function () { return !document.body.classList.contains('mgr'); };
   function partners() { var o = (B().admin && B().admin()) || {}, list = (o.partners || []).slice(); SOON.forEach(function (x) { if (!list.some(function (p) { return p.name.toLowerCase() === x.name.toLowerCase(); })) list.push(x); }); return list; }
   function users() { var o = (B().admin && B().admin()) || {}; return (o.users || []).filter(function (u) { return u.role !== 'Admin' && !/^Partner/.test(u.role); }); }
-  function onOffer(u, p) { return u.offers ? u.offers.indexOf(p.name) !== -1 : (u.partner || '') === p.name; }   // u.offers arrives with the offers list; until then "Sells for"
+  function onOffer(u, p) { var nv = /nuvora/i.test(p.name), o = u.offers || [u.partner]; if (nv && !u.offersSet && S.nvOn) return !!S.nvOn[String(u.email).toLowerCase()]; return o.indexOf(p.name) !== -1; }   // until a rep's list is saved once, Nuvora = the dialler's own switch
   function nvCall(action, extra) { return fetch(window.NV_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: action, session: B().session ? B().session() : '' }, extra || {})) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false }; }); }
 
   var CSS = '#tabs{display:none!important}.pn-top{display:flex;gap:8px;overflow-x:auto;margin:6px 0 14px;padding-bottom:4px}.pn-top button,.pn-sub button{flex:0 0 auto;min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid var(--line-2);background:var(--bg);color:var(--ink);font:600 15px/1 var(--body);cursor:pointer}.pn-top button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}' +
@@ -76,7 +76,9 @@
     if (S.sub === 'p-reps') reps();
     if (S.sub === 'p-soon') $('pn-p-soon').innerHTML = '<p class="pn-empty"><b>' + esc(S.partner.name) + '</b><br>Coming soon. Nothing is set up here yet.</p>';
     if (S.sub === 'p-train') $('pn-p-train').innerHTML = '<div class="panel"><h2>Nuvora training</h2><p class="note" style="margin-top:8px">Reps on Nuvora get the Nuvora track in their Academy: 5 modules (the offer, the call, objections, pain points and the numbers, follow-ups), unlocked in order. Progress per rep is under <b>Academy</b>.</p></div>';
-    if (S.sub === 'p-tree') $('pn-p-tree').innerHTML = '<p class="note" style="margin-bottom:10px">Team tree for <b>' + esc(S.partner.name) + '</b>. For now this is the whole team: it narrows to this offer once each rep has their offers list.</p><iframe src="/team-map/?embed=1&offer=' + encodeURIComponent(S.partner.name) + '" title="Team tree" style="width:100%;height:calc(100vh - 230px);min-height:520px;border:1px solid #E1E5EC;border-radius:16px;background:#fff"></iframe>';
+    if (S.sub === 'p-tree') { var on = users().filter(function (u) { return u.status !== 'Left' && onOffer(u, S.partner); });
+      try { sessionStorage.setItem('maystone.treeOnly', JSON.stringify({ emails: on.map(function (u) { return String(u.email).toLowerCase(); }), names: on.map(function (u) { return String(u.name).toLowerCase(); }) })); } catch (e) {}
+      $('pn-p-tree').innerHTML = '<p class="note" style="margin-bottom:10px">Team tree for <b>' + esc(S.partner.name) + '</b>: only people on this offer (' + on.length + '). The whole team is under Team › Team map.</p><iframe src="/team-map/?embed=1&only=1&t=' + Date.now() + '" title="Team tree" style="width:100%;height:calc(100vh - 230px);min-height:520px;border:1px solid #E1E5EC;border-radius:16px;background:#fff"></iframe>'; }
   }
   function cards() {
     var us = users();
@@ -114,6 +116,7 @@
     S.nvAt = Date.now();
     Promise.all([nvCall('nvAdmin'), nvCall('nvLive'), nvCall('nvAllBookings'), isHarvey() ? nvCall('nvpStatement', { asPartner: true }) : Promise.resolve({ ok: false })]).then(function (r) {
       var bk = r[2].ok ? (r[2].bookings || []).filter(function (b) { return !/^TEST/.test(b.id) && b.result !== 'Cancelled' && b.result !== 'Rescheduled'; }) : [];
+      if (r[0].ok) { S.nvOn = {}; (r[0].dialers || []).forEach(function (d) { if (d.on && d.email) S.nvOn[String(d.email).toLowerCase()] = true; }); }
       S.nv = { on: r[0].ok ? (r[0].dialers || []).filter(function (d) { return d.on; }).length : '–', dials: r[1].ok ? (r[1].reps || []).reduce(function (n, x) { return n + (x.dials || 0); }, 0) : '–', booked: bk.length,
         held: bk.filter(function (b) { return b.result === 'Held' || b.result === 'Closed'; }).length, closed: bk.filter(function (b) { return b.result === 'Closed'; }).length,
         owed: r[3].ok ? (r[3].weeks || []).reduce(function (n, w) { return n + (w.fee || 0); }, 0) + (r[3].months || []).reduce(function (n, m) { return n + (m.cut || 0); }, 0) : null };

@@ -60,7 +60,7 @@ async function session(b, admin, fn, closer) {
   await ctx.close();
 }
 async function openLead(p) {
-  await p.goto('http://localhost:' + PORT + '/login/'); await p.waitForTimeout(2000);
+  await p.goto('http://localhost:' + PORT + '/' + (process.env.COPY || 'login') + '/'); await p.waitForTimeout(2000);
   await p.evaluate(() => { const b = [...document.querySelectorAll('button,a')].find(x => /^\s*(My )?leads\s*$/i.test(x.textContent)); if (b) b.click(); });
   await p.waitForTimeout(1200); await p.locator('text=Test Plumbing').first().click({ timeout: 8000 }); await p.waitForTimeout(500);
 }
@@ -95,11 +95,11 @@ async function openLead(p) {
     check(!!s && /not interested/i.test(s.fields.Outcome) && s.fields['No reason'] === 'Gets calls like this all the time', 'Not interested saves with the reason');
   });
   await session(b, true, async (p) => {                  // admin pages load
-    await p.goto('http://localhost:' + PORT + '/login/#closer'); await p.waitForTimeout(3000);
+    await p.goto('http://localhost:' + PORT + '/' + (process.env.COPY || 'login') + '/#closer'); await p.waitForTimeout(3000);
     check(!/Loading your calls/.test(await p.locator('body').innerText()), 'Closer page loads');
   });
   await session(b, true, async (p, calls) => {          // admin: own queue + Team view with Give to
-    await p.goto('http://localhost:' + PORT + '/login/#closer'); await p.waitForTimeout(3000);
+    await p.goto('http://localhost:' + PORT + '/' + (process.env.COPY || 'login') + '/#closer'); await p.waitForTimeout(3000);
     const t = await p.locator('#r-closer, #v-admin:not([hidden]) #a-closer').first().innerText();
     check(/Harvey Own Ltd/.test(t) && !/Kyles Lead Ltd/.test(t), 'Admin Next call shows own lead, not Kyle\'s');
     await p.locator('#a-closer [data-czv=stats]').click(); await p.waitForTimeout(900);
@@ -111,7 +111,7 @@ async function openLead(p) {
     check(!!g && g.to === 'fin' && g.id === 'T0004', 'Give to sends the lead and the closer');
   });
   await session(b, false, async (p, calls) => {          // rep closer (Kyle): Closer tab, own queue, Take it
-    await p.goto('http://localhost:' + PORT + '/login/'); await p.waitForTimeout(2500);
+    await p.goto('http://localhost:' + PORT + '/' + (process.env.COPY || 'login') + '/'); await p.waitForTimeout(2500);
     const nav = p.locator('.ms-nav[data-go=closer]').first();
     check(await nav.count() > 0, 'Closer tab shows for a rep who is a closer');
     await nav.click(); await p.waitForTimeout(1500);
@@ -157,7 +157,7 @@ async function openLead(p) {
     check(!!a2 && a2.id === 'T0002', 'Approve sends the right lead');
   }, true);
   await session(b, false, async (p) => {                 // normal rep: no Closer tab
-    await p.goto('http://localhost:' + PORT + '/login/'); await p.waitForTimeout(2500);
+    await p.goto('http://localhost:' + PORT + '/' + (process.env.COPY || 'login') + '/'); await p.waitForTimeout(2500);
     check(await p.locator('.ms-nav[data-go=closer]').count() === 0, 'Normal reps don\'t get a Closer tab');
     check(await p.locator('#push-box').isHidden(), 'notification box stays out of the way until asked');
     await p.locator('#pw-open').click(); await p.waitForTimeout(500);
@@ -166,7 +166,7 @@ async function openLead(p) {
   });
   LIMITED = true;
   await session(b, true, async (p, calls) => {          // limited manager (Kameron): sees it all, only team logins + approve
-    await p.goto('http://localhost:' + PORT + '/login/#closer'); await p.waitForTimeout(3000);
+    await p.goto('http://localhost:' + PORT + '/' + (process.env.COPY || 'login') + '/#closer'); await p.waitForTimeout(3000);
     check(await p.evaluate(() => document.body.classList.contains('lim')), 'Limited manager: page is in limited mode');
     check(await p.locator('#lim-note').isVisible(), 'Limited manager: sees the note saying what he can do');
     check(await p.locator('[data-act]:visible').count() === 0, 'Limited manager: no closer outcome buttons');
@@ -174,11 +174,11 @@ async function openLead(p) {
     check(await p.locator('[data-approve]:visible').count() > 0, 'Limited manager: can still approve a preview');
     check(!calls.some(c => c.action === 'cz2Lock'), 'Limited manager: opening a lead doesn\'t lock it for the closers');
     check(await p.locator('#sync-btn').isHidden(), 'Limited manager: no Sync button');
-    await p.locator('#tabs button[data-tab=team]').click(); await p.waitForTimeout(400);
+    await p.evaluate(() => document.querySelector('#tabs button[data-tab=team]').click()); await p.waitForTimeout(400);
     check(await p.locator('#d-user summary').isVisible(), 'Limited manager: can create a login');
-    await p.locator('#tabs button[data-tab=training]').click(); await p.waitForTimeout(300);
+    await p.evaluate(() => document.querySelector('#tabs button[data-tab=training]').click()); await p.waitForTimeout(300);
     check(await p.locator('#d-train').isHidden(), 'Limited manager: can\'t add training');
-    await p.locator('#tabs button[data-tab=events]').click(); await p.waitForTimeout(300);
+    await p.evaluate(() => document.querySelector('#tabs button[data-tab=events]').click()); await p.waitForTimeout(300);
     check(await p.locator('#d-event').isHidden(), 'Limited manager: can\'t add group calls');
   });
   LIMITED = false;

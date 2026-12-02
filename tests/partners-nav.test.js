@@ -14,9 +14,17 @@ const OV = { ok: true, totals: { active: 4, reps: 4, partners: 2, sales: 2, sale
   users: [U('Harvey Example', 'Admin', ''), U('Kyle Example', 'Rep', 'HGM Leads'), U('Anil Example', 'Coach', 'HGM Leads'), U('Gabriel Example', 'Rep', 'HGM Leads', { status: 'Paused' }), U('Nia Example', 'Rep', 'Nuvora Scaling'), U('Partner Example', 'Partner – Nuvora', 'Nuvora Scaling')],
   partners: [{ name: 'HGM Leads', what: 'Websites for tradespeople', commission: 260, status: 'Active', started: '1 Nov 2026', contact: '', reps: 3 }, { name: 'Nuvora Scaling', what: 'Booked calls for US clinics', commission: 0, status: 'Active', started: '30 Nov 2026', contact: '', reps: 1 }],
   sales: [{ id: 's1', date: '1 Dec', rep: 'kyle.example@example.com', partner: 'HGM Leads', customer: 'Example Plumbing', amount: 500, commission: 260, status: 'Cleared', source: 'Sheet', notes: '' }, { id: 's2', date: '2 Dec', rep: 'anil.example@example.com', partner: 'HGM Leads', customer: 'Example Roofing', amount: 500, commission: 260, status: 'Pending', source: 'Sheet', notes: '' }] };
-const calls = [];
+const calls = []; let lastUser = null;
 function backend(q, role) {
-  calls.push(q.action); const mgr = role !== 'admin';
+  calls.push(q.action); const mgr = role !== 'admin'; if (q.action === 'adminSaveUser') { lastUser = q.user; return OV; }
+  if (role === 'nvrep' || role === 'hgmrep') { const nv = role === 'nvrep';
+    if (q.action === 'me') return { ok: true, admin: false, manager: false, hasPassword: true, offers: [nv ? 'Nuvora Scaling' : 'HGM Leads'], offersSet: true, user: { name: 'Rep Example', email: 'r@example.com', role: 'Rep' }, mine: { previews: 0, sales: 0, pending: 0, cleared: 0, paidOut: 0 }, training: [], events: [], leaderboard: [{ rank: 1, name: 'Kyle Example', role: 'Rep', previews: 4, sales: 1 }], dash: { week: [{ d: 'Mon', n: 0 }], feed: [], previewsToday: 0, callsToday: 0 } };
+    if (q.action === 'nvMe') return nv ? { ok: true, on: true, staff: false, name: 'Rep', partner: 'Nuvora Scaling', live: true, telnyx: true, ukCutoff: 22, earliest: 9, latest: 17 } : { ok: true, on: false };
+    if (q.action === 'nvBoard') return { ok: true, weight: 1, week: { 'Kyle Example': 2 } };
+    if (q.action === 'nvLeads') return { ok: true, leads: [], free: 5, today: { dials: 0, talked: 0, booked: 0, secs: 0 } };
+    if (/^nv/.test(q.action)) return { ok: true, missed: [], bookings: [], leads: [] };
+    if (q.action === 'leads') return nv ? { ok: false, offer: false, error: 'not on offer' } : { ok: true, tab: 'Rep', leads: [] };
+    return { ok: true, modules: [], videos: [], passMark: 8 }; }
   if (q.action === 'me') return { ok: true, admin: true, manager: mgr, limited: role === 'limited', hasPassword: true, user: { name: 'Test Admin', email: 'a@example.com', role: mgr ? 'Manager' : 'Admin' }, mine: { previews: 0, sales: 0, pending: 0, cleared: 0, paidOut: 0 }, training: [], events: [], leaderboard: [], dash: { week: [{ d: 'Mon', n: 0 }], feed: [], previewsToday: 0, callsToday: 0 } };
   if (q.action === 'adminOverview') return OV;
   if (q.action === 'adminPreviews') return { ok: true, previews: [] };
@@ -87,6 +95,22 @@ async function run(b, role, device, fn) {
     check(await p.evaluate(() => document.body.classList.contains('lim')) && await p.locator('#lim-note').isVisible(), 'Kameron: view-only lock-down still on');
     await p.locator('[data-pnback]').click(); await p.locator('.pn-card', { hasText: 'Nuvora' }).click(); await p.waitForFunction(() => /Reps switched on/.test(document.querySelector('.pn-head').innerText));
     check(!/owes/i.test(await p.locator('.pn-head').innerText()) && !calls.includes('nvpStatement'), 'Kameron/Fin: Nuvora money never asked for'); });
+  await run(b, 'nvrep', 'iPhone 13', async (p) => { await p.goto(URL); await p.waitForTimeout(3000);
+    check(await p.locator('.ms-pick').count() === 0 && await p.locator('[data-go=leads]').count() > 0, 'rep on Nuvora only: straight in, no picker');
+    await p.locator('[data-go=leads]').first().click(); await p.waitForTimeout(1200);
+    check(await p.locator('#nv-root').count() === 1 && await p.locator('#ms-leads').count() === 0 && await p.locator('[data-offer]').count() === 0, 'rep on Nuvora only: Leads is the Nuvora dialler, no trades list, no switch');
+    check(!calls.includes('leads') && !calls.includes('cz2Who') && !calls.includes('getLeads'), 'rep on Nuvora only: the page never asks for trades leads or the closer');
+    await p.locator('[data-go=board]').first().click(); await p.waitForTimeout(600);
+    check(await p.locator('[data-bf=trades]').count() === 0, 'rep on Nuvora only: no HGM Leads leaderboard'); });
+  await run(b, 'hgmrep', 'iPhone 13', async (p) => { await p.goto(URL); await p.waitForTimeout(3000);
+    check(await p.locator('.ms-pick').count() === 0, 'rep on HGM Leads only: straight in, no picker');
+    await p.locator('[data-go=leads]').first().click(); await p.waitForTimeout(1200);
+    check(await p.locator('#nv-root').count() === 0 && await p.locator('[data-offer]').count() === 0 && calls.includes('leads'), 'rep on HGM Leads only: trades leads, nothing from Nuvora'); });
+  await run(b, 'admin', 'Desktop Chrome', async (p) => { await p.setViewportSize({ width: 1280, height: 900 }); await p.goto(URL); await p.waitForSelector('#pn-top button'); await p.locator('[data-pntop=team]').click(); await p.waitForTimeout(500);
+    await p.locator('[data-edit="nia.example@example.com"]').click(); await p.waitForTimeout(300);
+    check((await p.locator('#u-offers input:checked').evaluateAll(x => x.map(i => i.value))).join() === 'Nuvora Scaling' && await p.locator('#u-offers input').count() === 2, 'login form: tick boxes for each partner, showing the rep\'s offers');
+    await p.locator('#u-offers input[value="HGM Leads"]').check(); const before = calls.length; await p.locator('#u-save').click(); await p.waitForTimeout(600);
+    check(calls.slice(before).includes('adminSaveUser') && lastUser && lastUser.offers.join() === 'HGM Leads,Nuvora Scaling', 'login form: saving sends the list of offers'); });
   await b.close(); srv.close();
   console.log(fails.length ? '\n' + fails.length + ' check(s) failed' : '\nAll checks passed'); process.exit(fails.length ? 1 : 0);
 })();

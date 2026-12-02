@@ -138,13 +138,14 @@ function setCells_(sh, head, row, obj) { Object.keys(obj).forEach(function (k) {
 /* ---------------- who is calling ---------------- */
 function who_(session) {
   if (!session) return null;
-  var key = 'who3:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(session))).slice(0, 40);
+  var key = 'who4:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(session))).slice(0, 40);
   var c = CacheService.getScriptCache(), hit = c.get(key); if (hit) return JSON.parse(hit);
   var res = UrlFetchApp.fetch(PORTAL_API, { method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true, followRedirects: true,
     payload: JSON.stringify({ action: 'me', session: session }) });
   var m = null; try { m = JSON.parse(res.getContentText()); } catch (e) {}
   if (!m || !m.ok || !m.user || !m.user.email) return null;
-  var w = { email: String(m.user.email).toLowerCase(), name: String(m.user.name || ''), staff: !!m.admin || STAFF_EMAILS.indexOf(String(m.user.email).toLowerCase()) !== -1, limited: !!m.limited, partner: String(m.user.role || '') === PARTNER_ROLE };
+  var w = { email: String(m.user.email).toLowerCase(), name: String(m.user.name || ''), staff: !!m.admin || STAFF_EMAILS.indexOf(String(m.user.email).toLowerCase()) !== -1, limited: !!m.limited, partner: String(m.user.role || '') === PARTNER_ROLE,
+    offersOff: !!m.offersSet && (m.offers || []).indexOf(String(settings_()['Partner name'] || 'Nuvora Scaling')) === -1 };   // 2 Dec: the rep's Offers list in the portal says they're not on this offer
   if (w.partner) w.staff = false;
   c.put(key, JSON.stringify(w), 900); return w;
 }
@@ -204,7 +205,7 @@ function doPost(e) {
     if (a === 'nvMe') { try { reminders_(); } catch (x) {} return out_(me_(w)); }
     if (a === 'nvBoard') return out_(board_());
     var d = dialer_(w), s = settings_();
-    var on = w.staff || (d && d['On trial'] === true);
+    var on = w.staff || (d && d['On trial'] === true && !w.offersOff);
     if (!on) return out_({ ok: false, error: 'You\'re not on the Nuvora trial.' });
     if (a === 'nvLeads') return out_(leads_(w));
     if (a === 'nvGet') return out_(withLock_(function () { return deal_(w, s); }));
@@ -240,7 +241,7 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 function withLock_(fn) { var l = LockService.getScriptLock(); if (!l.tryLock(20000)) return { ok: false, error: 'Busy, try again.' }; try { return fn(); } finally { l.releaseLock(); } }
 
 function me_(w) {
-  var s = settings_(), d = dialer_(w), on = w.staff || (d && d['On trial'] === true);
+  var s = settings_(), d = dialer_(w), on = w.staff || (d && d['On trial'] === true && !w.offersOff);
   if (!on) return { ok: true, on: false };
   var key = !!PropertiesService.getScriptProperties().getProperty('TW_APP');
   var now = new Date();

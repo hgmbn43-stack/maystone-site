@@ -39,6 +39,8 @@ async function run(b, admin, fn, time) {
   // Tuesday 1 Dec 2026, 18:00 UK = 13:00 New York, 10:00 Los Angeles
   await run(b, false, async p => {
     await p.goto(U); await p.waitForTimeout(2500);
+    check(await p.locator('.ms-pick [data-offer]').count() === 2 && await p.locator('[data-go]').count() === 0, 'a rep on two offers picks an offer first (2 Dec)');
+    await p.locator('.ms-pick [data-offer="trades"]').click(); await p.waitForTimeout(600);
     check(await p.locator('[data-go="nuvora"]').count() === 0, 'no separate Nuvora menu item any more');
     check(await p.locator('.nv-home [data-offer="nuvora"]').count() === 1, 'home page has the offer picker');
     await p.locator('[data-go="leads"]').first().click(); await p.waitForTimeout(800);
@@ -137,14 +139,14 @@ async function run(b, admin, fn, time) {
     check(/Perfect score|Passed/.test(await p.locator('.ac-res').innerText()), 'skills test marks and passes');
   }, '2026-12-01T18:00:00Z');
   await run(b, false, async p => {
-    await p.goto(U); await p.waitForTimeout(2500);
+    await p.goto(U); await p.waitForTimeout(2500); if (await p.locator('.ms-pick [data-offer="trades"]').count()) { await p.locator('.ms-pick [data-offer="trades"]').click(); await p.waitForTimeout(500); }
     await p.locator('[data-go="leads"]').first().click(); await p.waitForTimeout(500);
     await p.locator('[data-offer="nuvora"]').first().click(); await p.waitForTimeout(900);
     check(/Calls closed/.test(await p.locator('.nv-hero').innerText()), 'after 22:00 UK the dialler says calls are closed');
     check(await p.locator('[data-nvt="now"] em').innerText() === '0', 'and no lead is callable');
   }, '2026-12-01T22:30:00Z');
   await run(b, true, async p => {
-    await p.goto(U); await p.waitForTimeout(2500);
+    await p.goto(U); await p.waitForTimeout(2500); if (await p.locator('.ms-pick [data-offer="trades"]').count()) { await p.locator('.ms-pick [data-offer="trades"]').click(); await p.waitForTimeout(500); }
     await p.evaluate(() => { window.MSBridge.admin = () => ({ users: [{ name: 'Anil Test', email: 'a@x', role: 'Rep', status: 'Active' }, { name: 'Gabriel Test', email: 'g@x', role: 'Rep', status: 'Active' }, { name: 'Kyle Test', email: 'k@x', role: 'Rep', status: 'Active' }, { name: 'Dylan Test', email: 'd@x', role: 'Rep', status: 'Active' }] }); });
     await p.locator('[data-tab="nuvora"]').click(); await p.waitForTimeout(1500);
     const t = await p.locator('#a-nuvora').innerText();

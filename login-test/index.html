@@ -2034,8 +2034,9 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   (function () {
     var base = null, h = function (t) { var x = 0; for (var i = 0; i < t.length; i += 7) x = (x * 31 + t.charCodeAt(i)) | 0; return t.length + ':' + x; };
     var check = function () {
-      fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) {
-        if (!t) return; var v = h(t);
+      var get = function (u) { return fetch(u + '?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }); };   // 2 Dec: the page AND its scripts (a nuvora.js-only change used to go unnoticed)
+      Promise.all([get(location.pathname), get('nuvora.js'), get('partner.js'), get('partners-nav.js'), get('academy-extra.js')]).then(function (all) {
+        var t = all[0]; if (!t) return; var v = all.map(h).join('|');
         if (base === null) { base = v; return; }
         if (v !== base && !document.querySelector('.ms-drawer')) location.reload();
       }).catch(function () {});

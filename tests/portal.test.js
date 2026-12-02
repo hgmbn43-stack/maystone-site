@@ -17,7 +17,7 @@ const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (
 const lead = () => ({ _row: 2, 'Lead ID': 'T0001', Business: 'Test Plumbing', Trade: 'Plumber', Town: 'Hove', Phone: '07700 900000', Priority: 'A', 'Google reviews': 5, 'Google rating': 5 });
 
 const czRow = (id, biz, extra) => Object.assign({ tab: 'Kyle', id, business: biz, trade: 'Plumber', town: 'Hove', phone: '07700 900001', section: 'today', due: true, why: 'Preview sent, not opened yet', bookedBy: 'kyle', links: { client: LINK, preview: LINK, monthly: 'https://buy.stripe.com/x', oneoff: 'https://buy.stripe.com/y' }, views: 0, tries: 0 }, extra || {});
-let WA_SENT = 0, REPLIED = false, NA = false;
+let WA_SENT = 0, REPLIED = false, NA = false; let LIMITED = false;
 const czData = (admin) => ({ ok: true, canApprove: true, now: Date.now(), me: admin ? 'Harvey' : 'kyle', counts: { today: 1 }, labels: {}, admin, shared: admin, meKey: admin ? 'harvey' : 'kyle',
   closers: [{ key: 'harvey', name: 'Harvey' }, { key: 'fin', name: 'fin' }, { key: 'anil', name: 'Anil' }, { key: 'kyle', name: 'kyle' }],
   rows: [czRow('T0002', admin ? 'Harvey Own Ltd' : 'Kyle Own Ltd', Object.assign({ owner: admin ? 'harvey' : 'kyle', ownerName: admin ? 'Harvey' : 'kyle', wa: WA_SENT, waLast: WA_SENT ? Date.now() - 60000 : 0 }, REPLIED ? { replied: Date.now(), repliedOpen: true, why: 'Replied on WhatsApp just now – ring now' } : {}, NA ? { section: 'tried', due: false, tries: 1, lastTried: Date.now(), lastResult: 'No answer' } : {})),
@@ -36,7 +36,7 @@ async function session(b, admin, fn, closer) {
     if (u.startsWith('http://localhost:' + PORT)) return r.continue();
     if (!u.includes('script.google.com')) return r.abort();
     const q = JSON.parse(r.request().postData() || '{}'); calls.push(q); let out = { ok: false, error: 'stub' };
-    if (q.action === 'me') out = { ok: true, admin, manager: false, hasPassword: true, user: { name: admin ? 'Harvey Matthews' : 'Test Rep', email: 'test@example.com', role: admin ? 'Admin' : 'Rep' },
+    if (q.action === 'me') out = { ok: true, admin, manager: LIMITED, limited: LIMITED, hasPassword: true, user: { name: admin ? 'Harvey Matthews' : 'Test Rep', email: 'test@example.com', role: admin ? 'Admin' : 'Rep' },
       mine: { previews: 0, sales: 0, pending: 0, cleared: 0, paidOut: 0 }, training: [], events: [], dash: { week: [{ d: 'Mon', n: 0 }], feed: [], previewsToday: 0, callsToday: 0 }, leaderboard: [], rank: 1 };
     if (q.action === 'leads') out = { ok: true, tab: 'Test', tabs: [], head: Object.keys(L), editable: [], leads: [L] };
     if (q.action === 'bookNow') { L = Object.assign({}, L, { Outcome: 'Yes – send preview', 'Called (tick)': 'Answered', 'Preview link': LINK }); out = { ok: true, lead: L }; }
@@ -164,6 +164,24 @@ async function openLead(p) {
     await p.locator('[data-pushopen]').click(); await p.waitForTimeout(400);
     check(/notifications/i.test(await p.locator('#push-box').innerText()), 'Settings opens the phone notifications box');
   });
+  LIMITED = true;
+  await session(b, true, async (p, calls) => {          // limited manager (Kameron): sees it all, only team logins + approve
+    await p.goto('http://localhost:' + PORT + '/login/#closer'); await p.waitForTimeout(3000);
+    check(await p.evaluate(() => document.body.classList.contains('lim')), 'Limited manager: page is in limited mode');
+    check(await p.locator('#lim-note').isVisible(), 'Limited manager: sees the note saying what he can do');
+    check(await p.locator('[data-act]:visible').count() === 0, 'Limited manager: no closer outcome buttons');
+    await p.locator('#a-closer [data-open]').first().click().catch(() => {}); await p.waitForTimeout(500);
+    check(await p.locator('[data-approve]:visible').count() > 0, 'Limited manager: can still approve a preview');
+    check(!calls.some(c => c.action === 'cz2Lock'), 'Limited manager: opening a lead doesn\'t lock it for the closers');
+    check(await p.locator('#sync-btn').isHidden(), 'Limited manager: no Sync button');
+    await p.locator('#tabs button[data-tab=team]').click(); await p.waitForTimeout(400);
+    check(await p.locator('#d-user summary').isVisible(), 'Limited manager: can create a login');
+    await p.locator('#tabs button[data-tab=training]').click(); await p.waitForTimeout(300);
+    check(await p.locator('#d-train').isHidden(), 'Limited manager: can\'t add training');
+    await p.locator('#tabs button[data-tab=events]').click(); await p.waitForTimeout(300);
+    check(await p.locator('#d-event').isHidden(), 'Limited manager: can\'t add group calls');
+  });
+  LIMITED = false;
   await b.close(); srv.close();
   console.log(fails.length ? '\n' + fails.length + ' check(s) failed' : '\nAll checks passed');
   process.exit(fails.length ? 1 : 0);

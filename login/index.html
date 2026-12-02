@@ -321,7 +321,10 @@ body.ms-noscroll{overflow:hidden}
 .st-ok{margin:10px 0 0;font-weight:600;color:var(--good)}
 .st-acc{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.st-acc small{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}.st-acc b{color:var(--ink);overflow-wrap:anywhere}
 #logout{white-space:nowrap}.pwi{display:none;font-size:17px;line-height:1}@media(max-width:520px){.pwt{display:none}.pwi{display:inline}#pw-open{width:40px;padding:0!important}}
-body.mgr #d-partner,body.mgr #d-sale,body.mgr [data-partner]{display:none!important}body.mgr select[data-sale]{pointer-events:none;opacity:.7}body.mgr #u-commission{pointer-events:none;opacity:.6}
+body.mgr #d-partner,body.mgr #d-sale,body.mgr [data-partner]{display:none!important}
+/* limited manager (2 Dec): sees everything, runs team logins, nothing else. The server refuses the rest anyway. */
+body.lim #sync-btn,body.lim #d-train,body.lim #d-event,body.lim #a-events button,body.lim #a-training button,body.lim [data-setpw],body.lim #nv-inv-save,body.lim #nv-key-save,body.lim #nv-setup,body.lim [data-dsave],body.lim #nv-buy,body.lim #nv-tl-add,body.lim [data-act],body.lim [data-take],body.lim [data-give],body.lim [data-wasent],body.lim [data-wareply]{display:none!important}body.lim [data-mark],body.lim #nv-inv,body.lim #nv-inv-clinic,body.lim #nv-sid,body.lim #nv-key,body.lim #nv-tl,body.lim #f-user.editing #u-role,body.lim #f-user.editing #u-partner,body.lim #f-user.editing #u-tab{pointer-events:none;opacity:.6}#lim-note{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#FFF6E0;border:1px solid #F0D48A;color:#5A4300;font-size:14px}
+body.mgr select[data-sale]{pointer-events:none;opacity:.7}body.mgr #u-commission{pointer-events:none;opacity:.6}
 .ms-setl{margin-top:auto}.thm{width:40px;padding:0!important;display:inline-grid;place-items:center}.thm .sun{display:none}
 html[data-theme=dark] .thm .moon{display:none}html[data-theme=dark] .thm .sun{display:inline}
 @media(max-width:820px){.ms-setl{display:none}}
@@ -637,6 +640,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       <div><p class="kick">Admin</p><h1>Everything at a glance</h1></div>
       <div class="row"><span class="note" id="sync-note"></span><button class="btn out sm" id="sync-btn" type="button">Sync from Call Lists</button></div>
     </div>
+    <p id="lim-note" hidden>Your login can see everything. You can create and edit rep logins, switch reps on or off Nuvora and approve previews. Anything else, ask Harvey.</p>
     <div id="admin-msg" class="msg" hidden role="status"></div>
     <div class="tabs" role="tablist" id="tabs">
       <button role="tab" aria-selected="false" data-tab="closer">Closer</button>
@@ -1551,7 +1555,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     if (q.length > 1) h += '<div class="cz-h">Up next <small>' + (q.length - 1) + '</small></div><div class="cz-upnext">' + q.slice(1, 6).map(function (x) { return '<div><b>' + esc(x.business) + '</b><span class="' + czTone(x) + '">' + esc(x.why) + '</span></div>'; }).join('') + (q.length > 6 ? '<div class="note">…and ' + (q.length - 6) + ' more</div>' : '') + '</div>';
     if (laterToday.length) h += '<div class="cz-h">Later today <small>at the time they asked</small></div><div class="cz-upnext">' + laterToday.map(function (x) { return '<div><b>' + esc(x.time + ' · ' + x.business) + '</b></div>'; }).join('') + '</div>';
     if (others.length) h += '<p class="note">' + others.length + ' being called by ' + esc(others[0].lockedBy) + ' right now, so they\'re left off your list.</p>';
-    if (!CZ.lockSent[k] || Date.now() - CZ.lockSent[k] > 300000) { CZ.lockSent[k] = Date.now(); api('cz2Lock', { tab: o.tab, id: o.id }); }
+    if (!CZ.lockSent[k] || Date.now() - CZ.lockSent[k] > 300000) { CZ.lockSent[k] = Date.now(); if (!(state.me && state.me.limited)) api('cz2Lock', { tab: o.tab, id: o.id }); }
     if (open && o.email && !CZ.mail[o.email]) api('cz2Lead', { email: o.email }).then(function (m) { CZ.mail[o.email] = (m && m.emails) || []; if (CZ.open === k && CZ.cbFor !== k && CZ.view === 'next') drawCloser(); });
     return h;
   }
@@ -1857,7 +1861,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   });
 
   function resetUserForm() {
-    state.editing = null; $('f-user').reset(); $('u-title').textContent = 'Create a login'; $('u-save').textContent = 'Create login'; $('u-email').disabled = false; $('u-invite').checked = true; $('u-commission').value = 100;
+    state.editing = null; $('f-user').classList.remove('editing'); $('f-user').reset(); $('u-title').textContent = 'Create a login'; $('u-save').textContent = 'Create login'; $('u-email').disabled = false; $('u-invite').checked = true; $('u-commission').value = 100;
     if (state.admin) renderAdmin(state.admin);
   }
   $('u-cancel').addEventListener('click', function () { resetUserForm(); $('d-user').open = false; });
@@ -1867,7 +1871,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     if (ln) { var b1 = ln; busy(b1, true, 'Sending…'); api('adminSendLink', { email: ln.getAttribute('data-link') }).then(function (r) { busy(b1, false); adminSay(r); }); return; }
     if (!ed) return;
     var u = state.admin.users.filter(function (x) { return x.email === ed.getAttribute('data-edit'); })[0]; if (!u) return;
-    state.editing = u.email;
+    state.editing = u.email; $('f-user').classList.add('editing');
     $('d-user').open = true; $('u-title').textContent = 'Edit ' + u.name; $('u-save').textContent = 'Save changes';
     $('u-name').value = u.name || ''; $('u-email').value = u.email; $('u-email').disabled = true;
     if (u.role === 'Admin') fillSelect($('u-role'), ['Admin'], 'Admin'); else $('u-role').value = u.role;
@@ -2049,7 +2053,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       booted = true;
       pwBanner(m); if (window.MSPush) MSPush.start(api);
       $('who-name').textContent = m.user.name || m.user.email; $('who-role').textContent = m.user.role;
-      document.body.classList.toggle('mgr', !!m.manager);
+      document.body.classList.toggle('mgr', !!m.manager); document.body.classList.toggle('lim', !!m.limited); if ($('lim-note')) $('lim-note').hidden = !m.limited;
       if (m.admin) { show('v-admin'); if (m.manager) api('cz2Who', {}).then(function (r) { if (r && r.ok && r.approve) { state.canApprove = true; if (state.previews) drawPreviews(); } }); apiFast('adminOverview', {}, function (o) { if (o.ok) renderAdmin(o); else say($('admin-msg'), o.error, false); }); setTimeout(function () { loadPreviews(true); if (!CZ.data) loadCloser(true); }, 300); var wantCloser = location.hash === '#closer'; try { wantCloser = wantCloser || localStorage.getItem('maystone.atab') === 'closer'; } catch (e3) {} if (wantCloser) { var cbt = document.querySelector('#tabs [data-tab="closer"]'); if (cbt) cbt.click(); } }
       else { repHTML(m); show('v-rep');
         api('cz2Who', {}).then(function (r) { if (r && r.ok && r.closer && !state.isCloser) { state.isCloser = true; if (location.hash === '#closer') repTab = 'closer'; var ra = $('rep-app'); if (ra && state.repM) renderRep(state.repM, ra, false); } }); setTimeout(function () { if (!LD.data) api('leads', { tab: LD.tab }).then(function (r) { if (r.ok && !LD.data) { LD.data = r; LD.tab = r.tab; if (!LD.own) LD.own = r.tab; } }); }, 300); }

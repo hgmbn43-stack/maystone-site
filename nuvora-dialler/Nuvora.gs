@@ -20,6 +20,8 @@
 
 var PORTAL_API = 'https://script.google.com/macros/s/AKfycbyTMyA_Ut2nhNpUGAPh0Yt-DcIBOSwLOyFFeKCAOWDEAsJX8HpJdHxuADivs71IWXY/exec';
 var STAFF_EMAILS = ['harvey@maystone.uk'];
+// Limited managers (portal me.limited, e.g. Kameron): can look at everything and switch a rep on or off Nuvora. Nothing else: no settings, keys, numbers, test leads or dialling.
+var NV_LIMITED_OK = ['nvMe', 'nvBoard', 'nvLeads', 'nvBookings', 'nvSlots', 'nvMissed', 'nvAdmin', 'nvLive', 'nvAllMissed', 'nvAllBookings', 'nvSetDialer'];
 var UK = 'Europe/London';
 var SELF_URL = 'https://script.google.com/macros/s/AKfycbxH9utj2bLpS5FyX1Ji8nh_JA1py97--XyiJyHhnM7W7RpikakkfJui-9y-tIt7Hz69Sg/exec';   // this script's web app (Twilio asks it what to do with each call)
 var TW = 'https://api.twilio.com/2010-04-01/Accounts/';   // switched from Telnyx 30 Nov 2026 (Telnyx wouldn't verify a UK account for US numbers)
@@ -136,13 +138,13 @@ function setCells_(sh, head, row, obj) { Object.keys(obj).forEach(function (k) {
 /* ---------------- who is calling ---------------- */
 function who_(session) {
   if (!session) return null;
-  var key = 'who:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(session))).slice(0, 40);
+  var key = 'who2:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(session))).slice(0, 40);
   var c = CacheService.getScriptCache(), hit = c.get(key); if (hit) return JSON.parse(hit);
   var res = UrlFetchApp.fetch(PORTAL_API, { method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true, followRedirects: true,
     payload: JSON.stringify({ action: 'me', session: session }) });
   var m = null; try { m = JSON.parse(res.getContentText()); } catch (e) {}
   if (!m || !m.ok || !m.user || !m.user.email) return null;
-  var w = { email: String(m.user.email).toLowerCase(), name: String(m.user.name || ''), staff: !!m.admin || STAFF_EMAILS.indexOf(String(m.user.email).toLowerCase()) !== -1 };
+  var w = { email: String(m.user.email).toLowerCase(), name: String(m.user.name || ''), staff: !!m.admin || STAFF_EMAILS.indexOf(String(m.user.email).toLowerCase()) !== -1, limited: !!m.limited };
   c.put(key, JSON.stringify(w), 900); return w;
 }
 /** The rep's row on the Dialers tab. Fills in their email the first time, matched on first name. */
@@ -195,6 +197,7 @@ function doPost(e) {
   try {
     var w = who_(req.session); if (!w) return out_({ ok: false, auth: false, error: 'Please log in again.' });
     var a = String(req.action || '');
+    if (w.limited && NV_LIMITED_OK.indexOf(a) === -1) return out_({ ok: false, error: 'Your login can look at this but not change it. Ask Harvey.' });   // limited manager: deny by default
     if (a === 'nvMe') { try { reminders_(); } catch (x) {} return out_(me_(w)); }
     if (a === 'nvBoard') return out_(board_());
     var d = dialer_(w), s = settings_();

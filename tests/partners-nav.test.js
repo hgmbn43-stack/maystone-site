@@ -1,0 +1,92 @@
+// Admin view organised around partners (TEST copy). Pretend backend, made-up people. node tests/partners-nav.test.js [screenshot folder]
+const { chromium, devices } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..'), PORT = 8776, SHOTS = process.argv[2] || '', COPY = process.env.COPY || 'login-test';
+const srv = http.createServer((q, s) => {
+  let f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]));
+  if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+  if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); }
+  s.writeHead(200, { 'Content-Type': { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }[path.extname(f)] || 'text/html' }); s.end(fs.readFileSync(f));
+}).listen(PORT);
+const fails = []; const check = (ok, w) => { console.log((ok ? 'PASS ' : 'FAIL ') + w); if (!ok) fails.push(w); };
+const U = (name, role, partner, x) => Object.assign({ name, email: name.toLowerCase().replace(/ /g, '.') + '@example.com', role, partner, status: 'Active', callListTab: name.split(' ')[0], commission: 260, callsToday: 20, callsWeek: 90, previews: 3, sales: 1, earned: 260, owed: 0, lastLogin: 'today', phone: '', notes: '' }, x || {});
+const OV = { ok: true, totals: { active: 4, reps: 4, partners: 2, sales: 2, saleValue: 1000, owed: 260, pending: 260, paidOut: 0 }, activityUpdated: '15:00', callListTabs: ['Kyle', 'Anil'], roles: ['Rep', 'Top Rep', 'Coach', 'Team Lead', 'Manager', 'Admin', 'Partner – Nuvora'], userStatus: ['Active', 'Paused', 'Left'], saleStatus: ['Pending', 'Cleared', 'Paid out', 'Refunded'], events: [], training: [{ role: 'Rep', title: 'Example deck', type: 'Deck', link: 'https://example.com' }],
+  users: [U('Harvey Example', 'Admin', ''), U('Kyle Example', 'Rep', 'HGM Leads'), U('Anil Example', 'Coach', 'HGM Leads'), U('Gabriel Example', 'Rep', 'HGM Leads', { status: 'Paused' }), U('Nia Example', 'Rep', 'Nuvora Scaling'), U('Partner Example', 'Partner – Nuvora', 'Nuvora Scaling')],
+  partners: [{ name: 'HGM Leads', what: 'Websites for tradespeople', commission: 260, status: 'Active', started: '1 Nov 2026', contact: '', reps: 3 }, { name: 'Nuvora Scaling', what: 'Booked calls for US clinics', commission: 0, status: 'Active', started: '30 Nov 2026', contact: '', reps: 1 }],
+  sales: [{ id: 's1', date: '1 Dec', rep: 'kyle.example@example.com', partner: 'HGM Leads', customer: 'Example Plumbing', amount: 500, commission: 260, status: 'Cleared', source: 'Sheet', notes: '' }, { id: 's2', date: '2 Dec', rep: 'anil.example@example.com', partner: 'HGM Leads', customer: 'Example Roofing', amount: 500, commission: 260, status: 'Pending', source: 'Sheet', notes: '' }] };
+const calls = [];
+function backend(q, role) {
+  calls.push(q.action); const mgr = role !== 'admin';
+  if (q.action === 'me') return { ok: true, admin: true, manager: mgr, limited: role === 'limited', hasPassword: true, user: { name: 'Test Admin', email: 'a@example.com', role: mgr ? 'Manager' : 'Admin' }, mine: { previews: 0, sales: 0, pending: 0, cleared: 0, paidOut: 0 }, training: [], events: [], leaderboard: [], dash: { week: [{ d: 'Mon', n: 0 }], feed: [], previewsToday: 0, callsToday: 0 } };
+  if (q.action === 'adminOverview') return OV;
+  if (q.action === 'adminPreviews') return { ok: true, previews: [] };
+  if (q.action === 'cz2Who') return { ok: true, closer: true, approve: true };
+  if (q.action === 'cz2List') return { ok: true, now: Date.now(), me: 'Harvey', counts: {}, labels: {}, rows: [], grabs: [], others: [], closers: [], admin: !mgr, canApprove: true };
+  if (q.action === 'nvMe') return { ok: true, on: true, staff: true, name: 'Test', partner: 'Nuvora Scaling', live: true, telnyx: true };
+  if (q.action === 'nvAdmin') return { ok: true, months: [], dialers: [{ row: 2, name: 'Kyle Example', email: '', on: true, number: '+1 555 0101' }, { row: 3, name: 'Nia Example', email: '', on: true, number: '' }, { row: 4, name: 'Dylan Example', email: '', on: false, number: '' }], need: 0, invites: '', inviteClinic: 'No', settings: {} };
+  if (q.action === 'nvLive') return { ok: true, reps: [{ name: 'Kyle Example', dials: 30, answered: 9, mins: 20, booked: 1 }, { name: 'Nia Example', dials: 12, answered: 3, mins: 6, booked: 0 }] };
+  if (q.action === 'nvAllBookings') return { ok: true, results: ['Booked', 'Held'], bookings: [{ id: 'GA1', clinic: 'Glow (example)', at: Date.now() - 1e7, uk: 'Tue', result: 'Held', by: 'Kyle', brief: {} }, { id: 'GA2', clinic: 'Halo (example)', at: Date.now() + 1e7, uk: 'Thu', result: 'Booked', by: 'Nia', brief: {} }, { id: 'GA3', clinic: 'Pure (example)', at: Date.now() - 2e7, uk: 'Mon', result: 'Closed', by: 'Kyle', brief: {} }] };
+  if (q.action === 'nvpStatement') return q.asPartner && role === 'admin' ? { ok: true, terms: {}, weeks: [{ fee: 150 }], months: [{ cut: 210 }] } : { ok: false };
+  if (/^nv/.test(q.action)) return { ok: true, reps: [], bookings: [], week: {}, missed: [], leads: [] };
+  return { ok: true };
+}
+async function run(b, role, device, fn) {
+  const ctx = await b.newContext(Object.assign({}, devices[device])), errs = []; calls.length = 0;
+  await ctx.addInitScript(() => { try { localStorage.setItem('maystone.session', 'test-session-not-real'); } catch (e) {} });
+  await ctx.route('**/*', async r => { const u = r.request().url(); if (u.startsWith('http://localhost:' + PORT)) return r.continue(); if (!u.includes('script.google.com')) return r.abort();
+    r.fulfill({ contentType: 'application/json', body: JSON.stringify(backend(JSON.parse(r.request().postData() || '{}'), role)) }); });
+  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' ').replace(/http:\/\/localhost:\d+/g, '')));
+  const shot = async (name) => { await p.evaluate(() => document.querySelectorAll('.ms-toast').forEach(t => t.remove())); if (SHOTS) await p.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true }); };
+  const vis = async () => p.evaluate(() => [...document.querySelectorAll('#v-admin [data-pane]')].filter(x => !x.hidden).map(x => x.getAttribute('data-pane')).join());
+  try { await fn(p, shot, vis); } catch (e) { check(false, role + ' flow ran: ' + e.message.split('\n')[0]); }
+  const real = errs.filter(e => !/academy|team-map|nuvora\.js/i.test(e));   // those pages run on thin pretend data here; they have their own tests check(!real.length, role + ' page has no script errors' + (real[0] ? ': ' + real[0] : '')); await ctx.close();
+}
+(async () => {
+  const b = await chromium.launch(), URL = 'http://localhost:' + PORT + '/' + COPY + '/';
+  await run(b, 'admin', 'Desktop Chrome', async (p, shot, vis) => {
+    await p.setViewportSize({ width: 1280, height: 900 }); await p.goto(URL); await p.waitForSelector('#pn-top button', { timeout: 10000 });
+    check((await p.locator('#pn-top button').allInnerTexts()).join('|') === 'Overview|Partners|Team|Academy', 'main tabs are Overview · Partners · Team · Academy');
+    check(await p.locator('#tabs').isHidden(), 'the old row of 12 tabs is gone');
+    check(await vis() === 'overview', 'opens on the whole-business Overview'); await shot('1-overview');
+    await p.locator('[data-pntop=partners]').click(); await p.waitForSelector('.pn-card');
+    const cards = await p.locator('.pn-card h3').allInnerTexts();
+    check(cards.join('|') === 'HGM Leads|Nuvora Scaling|Garrard Construction', 'Partners shows a card each: HGM Leads, Nuvora Scaling, Garrard Construction'); await shot('2-partners');
+    await p.locator('.pn-card', { hasText: 'HGM Leads' }).click(); await p.waitForSelector('.pn-head');
+    check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Closer|Previews|Sales|Reps|Training|What reps see|Team tree', 'HGM Leads has Closer, Previews, Sales, Reps, Training, What reps see, Team tree');
+    check(await vis() === 'closer', 'HGM Leads opens on the Closer');
+    const hd = await p.locator('.pn-head').innerText();
+    check(/Active reps\s*2/i.test(hd) && /Calls today\s*60/i.test(hd) && /Previews booked\s*9/i.test(hd) && /Sales\s*2/i.test(hd) && /Owed to reps\s*£260/i.test(hd), 'HGM numbers at the top: reps, calls, previews, sales, owed');
+    check(/Rep pay\s*£260 per sale/i.test(hd) && /Agreement signed/i.test(hd), 'HGM deal terms shown to Harvey'); await shot('3-hgm-closer');
+    for (const [k, pane] of [['previews', 'previews'], ['sales', 'sales'], ['training', 'training'], ['myview', 'myview'], ['p-reps', 'p-reps'], ['p-tree', 'p-tree']]) { await p.locator('[data-pnsub="' + k + '"]').click(); await p.waitForTimeout(250); check(await vis() === pane, 'HGM › ' + k + ' shows its own page only'); }
+    await p.locator('[data-pnsub="p-reps"]').click(); await p.waitForTimeout(200);
+    const rt = await p.locator('#pn-p-reps').innerText();
+    check(/Kyle Example/.test(rt) && /Gabriel Example/.test(rt) && !/Nia Example|Partner Example|Harvey Example/.test(rt), 'HGM › Reps lists only HGM reps'); await shot('4-hgm-reps');
+    await p.locator('[data-pnback]').click(); await p.locator('.pn-card', { hasText: 'Nuvora Scaling' }).click(); await p.waitForSelector('.pn-head');
+    check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Dialler & bookings|Reps|Training|Team tree' && await vis() === 'nuvora', 'Nuvora has Dialler & bookings, Reps, Training, Team tree and opens on the dialler admin');
+    await p.waitForFunction(() => /Reps switched on/.test(document.querySelector('.pn-head').innerText), null, { timeout: 8000 });
+    const nh = await p.locator('.pn-head').innerText();
+    check(/Reps switched on\s*2/i.test(nh) && /Dials today\s*42/i.test(nh) && /Calls booked\s*3/i.test(nh) && /Held\s*2/i.test(nh) && /Closed\s*1/i.test(nh) && /£360/.test(nh), 'Nuvora numbers at the top: reps on, dials, booked, held, closed, owed'); await shot('5-nuvora');
+    await p.locator('[data-pnsub="p-reps"]').click(); await p.waitForFunction(() => /Kyle Example/.test(document.querySelector('#pn-p-reps').innerText));
+    check(!/Dylan Example/.test(await p.locator('#pn-p-reps').innerText()), 'Nuvora › Reps lists only reps switched on');
+    await p.locator('[data-pnback]').click(); await p.locator('.pn-card', { hasText: 'Garrard' }).click(); await p.waitForTimeout(300);
+    check(await vis() === 'p-soon' && /Coming soon/.test(await p.locator('#pn-p-soon').innerText()) && await p.locator('#pn-sub').isHidden(), 'Garrard Construction is an empty "coming soon" page'); await shot('6-garrard');
+    await p.locator('[data-pntop=team]').click(); await p.waitForTimeout(200);
+    check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Logins|Team map|Group calls' && await vis() === 'team', 'Team has Logins, Team map, Group calls');
+    await p.locator('[data-pnsub=events]').click(); await p.waitForTimeout(200); check(await vis() === 'events', 'Team › Group calls opens');
+    await p.locator('[data-pnsub=teammap]').click(); await p.waitForTimeout(200); check(await vis() === 'teammap', 'Team › Team map opens (whole tree)'); await shot('7-team');
+    await p.locator('[data-pntop=academy]').click(); await p.waitForTimeout(200); check(await vis() === 'academy', 'Academy opens');
+    await p.locator('[data-pntop=partners]').click(); await p.locator('[data-pnedit]').click(); await p.waitForTimeout(200); check(await vis() === 'partners' && await p.locator('#d-partner').isVisible(), 'Harvey can still add or edit partner details');
+  });
+  await run(b, 'admin', 'iPhone 13', async (p, shot) => { await p.goto(URL + '#closer'); await p.waitForSelector('.pn-head', { timeout: 10000 });
+    check(/HGM Leads/.test(await p.locator('.pn-head h2').innerText()) && await p.locator('[data-pnsub=closer].on').count() === 1, 'the /login/#closer shortcut lands inside HGM Leads › Closer');
+    check(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'fits a phone (no sideways scroll)'); await shot('8-phone-closer'); });
+  await run(b, 'limited', 'Desktop Chrome', async (p) => { await p.goto(URL); await p.waitForSelector('#pn-top button'); await p.locator('[data-pntop=partners]').click(); await p.waitForSelector('.pn-card');
+    check(await p.locator('[data-pnedit]').isHidden(), 'Kameron/Fin: no "edit partner details"');
+    await p.locator('.pn-card', { hasText: 'HGM Leads' }).click(); await p.waitForSelector('.pn-head');
+    check(await p.locator('.pn-terms').isHidden() && await p.locator('.pn-money').first().isHidden(), 'Kameron/Fin: deal terms and money owed hidden');
+    check(await p.evaluate(() => document.body.classList.contains('lim')) && await p.locator('#lim-note').isVisible(), 'Kameron: view-only lock-down still on');
+    await p.locator('[data-pnback]').click(); await p.locator('.pn-card', { hasText: 'Nuvora' }).click(); await p.waitForFunction(() => /Reps switched on/.test(document.querySelector('.pn-head').innerText));
+    check(!/owes/i.test(await p.locator('.pn-head').innerText()) && !calls.includes('nvpStatement'), 'Kameron/Fin: Nuvora money never asked for'); });
+  await b.close(); srv.close();
+  console.log(fails.length ? '\n' + fails.length + ' check(s) failed' : '\nAll checks passed'); process.exit(fails.length ? 1 : 0);
+})();

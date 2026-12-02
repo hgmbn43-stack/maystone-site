@@ -4,10 +4,13 @@
 <meta name="robots" content="noindex">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex">
 <title>Team login – Maystone Sales Group</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#142D4C">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Maystone">
 <style>
 @font-face{font-family:"Montserrat";src:url("../fonts/montserrat-latin-800-normal.woff2") format("woff2");font-weight:800;font-display:swap}
 @font-face{font-family:"Montserrat";src:url("../fonts/montserrat-latin-600-normal.woff2") format("woff2");font-weight:600;font-display:swap}
@@ -318,7 +321,10 @@ body.ms-noscroll{overflow:hidden}
 .st-ok{margin:10px 0 0;font-weight:600;color:var(--good)}
 .st-acc{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.st-acc small{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}.st-acc b{color:var(--ink);overflow-wrap:anywhere}
 #logout{white-space:nowrap}.pwi{display:none;font-size:17px;line-height:1}@media(max-width:520px){.pwt{display:none}.pwi{display:inline}#pw-open{width:40px;padding:0!important}}
-body.mgr #d-partner,body.mgr #d-sale,body.mgr [data-partner]{display:none!important}body.mgr select[data-sale]{pointer-events:none;opacity:.7}body.mgr #u-commission{pointer-events:none;opacity:.6}
+body.mgr #d-partner,body.mgr #d-sale,body.mgr [data-partner]{display:none!important}
+/* limited manager (2 Dec): sees everything, runs team logins, nothing else. The server refuses the rest anyway. */
+body.lim #sync-btn,body.lim #d-train,body.lim #d-event,body.lim #a-events button,body.lim #a-training button,body.lim [data-setpw],body.lim #nv-inv-save,body.lim #nv-key-save,body.lim #nv-setup,body.lim [data-dsave],body.lim #nv-buy,body.lim #nv-tl-add,body.lim [data-act],body.lim [data-take],body.lim [data-give],body.lim [data-wasent],body.lim [data-wareply]{display:none!important}body.lim [data-mark],body.lim #nv-inv,body.lim #nv-inv-clinic,body.lim #nv-sid,body.lim #nv-key,body.lim #nv-tl,body.lim #f-user.editing #u-role,body.lim #f-user.editing #u-partner,body.lim #f-user.editing #u-tab{pointer-events:none;opacity:.6}#lim-note{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#FFF6E0;border:1px solid #F0D48A;color:#5A4300;font-size:14px}
+body.mgr select[data-sale]{pointer-events:none;opacity:.7}body.mgr #u-commission{pointer-events:none;opacity:.6}
 .ms-setl{margin-top:auto}.thm{width:40px;padding:0!important;display:inline-grid;place-items:center}.thm .sun{display:none}
 html[data-theme=dark] .thm .moon{display:none}html[data-theme=dark] .thm .sun{display:inline}
 @media(max-width:820px){.ms-setl{display:none}}
@@ -499,7 +505,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 @media(prefers-reduced-motion:reduce){.ms-card,.ms-task,.ms-bar i{transition:none}.ms-card{transform:none}}
 .or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .pwb{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff;border:1px solid #F5C9B3;border-left:4px solid var(--accent);border-radius:18px;padding:18px 20px;margin-bottom:20px}
-.pwb b{font:700 17px var(--head)}.pwb p{margin:4px 0 0;font-size:14px;color:var(--soft)}
+.pwb b{font:700 17px var(--head)}.push-acts{display:flex;gap:8px;flex-wrap:wrap}.push-msg{flex-basis:100%;margin:0;font-size:14px;color:var(--soft)}#push-box p{margin:4px 0 0}.pwb p{margin:4px 0 0;font-size:14px;color:var(--soft)}
 .pwb form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pwb input{width:220px}
 .pwb .x{border:0;background:none;color:var(--muted);font:500 14px var(--body);cursor:pointer;min-height:44px;padding:0 8px}
 /* ---------- Closer page (second calls) ---------- */
@@ -568,6 +574,10 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 .cz-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--chip);border-radius:14px;padding:4px;margin-bottom:12px}
 .cz-seg button{border:0;background:transparent;border-radius:10px;min-height:44px;font:700 15px var(--body);color:var(--soft);cursor:pointer}
 .cz-seg button.on{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.cz-seg button small{display:inline-block;margin-left:4px;font-size:12px;color:var(--accent)}
+.cz-wa{display:grid;gap:8px}.cz-wa-msg{font-size:14px;line-height:1.45;background:var(--stone);border-radius:12px;padding:10px 12px;white-space:pre-wrap;word-break:break-word}
+.cz-wa-dots{display:flex;gap:5px;align-items:center;font-size:13px;color:var(--soft)}.cz-wa-dots i{width:10px;height:10px;border-radius:50%;background:var(--line);display:inline-block}.cz-wa-dots i.on{background:#25D366}
+.cz-wa-btns{display:grid;grid-template-columns:1fr auto;gap:8px}.btn.wa{background:#25D366;color:#fff;border-color:#25D366}.cz-stat{width:100%;border-collapse:collapse;font-size:14px}.cz-stat th,.cz-stat td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}.cz-stat th{font-size:12px;color:var(--soft);font-weight:600}.cz-stat td.n,.cz-stat th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.btn.wa:hover{filter:brightness(.95)}
 .cz-nx-top{display:flex;justify-content:space-between;align-items:baseline;margin:2px 2px 8px;font-size:14px;color:var(--soft)}.cz-nx-top b{font:700 16px var(--head);color:var(--ink)}
 .cz-nx-card{padding:16px;gap:12px;border-width:2px}.cz-nx-card.red{border-color:var(--bad)}.cz-nx-card.hot{border-color:var(--accent)}
 .cz-nx-why{font:700 15px/1.3 var(--body);color:var(--ink);background:var(--stone);border-radius:12px;padding:10px 12px}
@@ -583,11 +593,11 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 .cz-upnext{display:grid;gap:6px}.cz-upnext>div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
 .cz-upnext b{font:700 14px var(--head);color:var(--ink)}.cz-upnext span{font-size:13px;color:var(--soft)}.cz-upnext span.red{color:var(--bad);font-weight:700}.cz-upnext span.hot{color:var(--accent);font-weight:700}
 </style>
-<link rel="stylesheet" href="../login/academy.css">
+<link rel="stylesheet" href="academy.css">
 </head>
 <body>
-<div id="test-banner" style="background:#5B3FA8;color:#fff;text-align:center;padding:6px 10px;font:600 13px system-ui,sans-serif;position:relative;z-index:99">TEST COPY of the portal (Nuvora dialler, connected to the real dialler; add ?demo for practice data). Real logins, real UK data: try the Nuvora switch in Leads, the Board and the Academy. Trades leads here are real, so don't log test calls on them.</div>
 <script>(function(){var t='dark';try{t=localStorage.getItem('maystone.theme')||'dark'}catch(e){}if(t==='auto')t=window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)})();</script>
+<div id="test-banner" style="background:#5B3FA8;color:#fff;text-align:center;padding:6px 10px;font:600 13px system-ui,sans-serif;position:relative;z-index:99">TEST COPY of the portal (Nuvora dialler, connected to the real dialler; add ?demo for practice data). Real logins, real UK data: try the Nuvora switch in Leads, the Board and the Academy. Trades leads here are real, so don't log test calls on them.</div>
 <header class="top"><div class="wrap">
   <a class="brand" href="../" aria-label="Maystone Sales Group website">
     <span class="mark" aria-hidden="true"><span><i></i></span><span><i></i><i></i></span><span><i></i><i></i><i class="a"></i></span></span>
@@ -600,6 +610,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
 <main class="wrap">
   <div id="pw-banner" class="pwb" hidden></div>
+  <div id="push-box" class="pwb" hidden></div>
   <!-- Login -->
   <section id="v-login" class="login" hidden>
     <div class="panel">
@@ -631,10 +642,12 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       <div><p class="kick">Admin</p><h1>Everything at a glance</h1></div>
       <div class="row"><span class="note" id="sync-note"></span><button class="btn out sm" id="sync-btn" type="button">Sync from Call Lists</button></div>
     </div>
+    <p id="lim-note" hidden>Your login can see everything. You can create and edit rep logins, switch reps on or off Nuvora and approve previews. Anything else, ask Harvey.</p>
     <div id="admin-msg" class="msg" hidden role="status"></div>
     <div class="tabs" role="tablist" id="tabs">
       <button role="tab" aria-selected="false" data-tab="closer">Closer</button>
       <button role="tab" aria-selected="true" data-tab="overview">Overview</button>
+      <button role="tab" aria-selected="false" data-tab="teammap">Team map</button>
       <button role="tab" aria-selected="false" data-tab="team">Team</button>
       <button role="tab" aria-selected="false" data-tab="partners">Partners</button>
       <button role="tab" aria-selected="false" data-tab="sales">Sales</button>
@@ -648,6 +661,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
     <div data-pane="closer" hidden><div id="a-closer"></div></div>
     <div data-pane="nuvora" hidden><div id="a-nuvora"></div></div>
+    <div data-pane="teammap" hidden><div id="a-teammap"></div></div>
 
     <div data-pane="overview">
       <div class="tiles" id="a-tiles"></div>
@@ -780,7 +794,8 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
 <script src="academy-extra.js"></script><script src="academy.js"></script>
 <script>window.NV_API = 'https://script.google.com/macros/s/AKfycbxH9utj2bLpS5FyX1Ji8nh_JA1py97--XyiJyHhnM7W7RpikakkfJui-9y-tIt7Hz69Sg/exec'; window.NV_ALLOW_DEMO = /[?&]demo\b/.test(location.search);</script>
-<script src="nuvora.js"></script><script src="partner.js"></script>
+<script src="nuvora.js"></script><script src="partner.js"></script><script src="partners-nav.js"></script>
+<script src="push.js"></script>
 <script>
 (function () {
   var API = 'https://script.google.com/macros/s/AKfycbyTMyA_Ut2nhNpUGAPh0Yt-DcIBOSwLOyFFeKCAOWDEAsJX8HpJdHxuADivs71IWXY/exec';
@@ -821,7 +836,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   window.MSBridge = { api: api, session: function () { return state.session; }, admin: function () { return state.admin; }, toast: msToast, confetti: msConfetti };
 
   /* ---------- speed: show the last answer straight away, then refresh quietly (25 Nov) ---------- */
-  var FAST = {}, FAST_KEEP = ['me', 'adminOverview', 'adminPreviews', 'closerList'], FAST_READS = ['me', 'leads', 'callbacks', 'adminOverview', 'adminPreviews', 'closerList', 'closerLead', 'module', 'slide', 'academy', 'academyModule'];
+  var FAST = {}, FAST_KEEP = ['me', 'adminOverview', 'adminPreviews', 'closerList', 'cz2List'], FAST_READS = ['me', 'leads', 'callbacks', 'adminOverview', 'adminPreviews', 'closerList', 'closerLead', 'cz2List', 'cz2Lead', 'module', 'slide', 'academy', 'academyModule'];
   function fastSid() { return String(state.session || '').slice(-10); }
   function fastKey(action, data) { return action + '|' + JSON.stringify(data || {}); }
   function fastGet(action, data) {
@@ -879,7 +894,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     if (silent) say($('login-msg'), 'Your login has ended. Enter your email to get a new link.', false);
   }
   $('logout').addEventListener('click', function () { logout(false); });
-  $('pw-open').addEventListener('click', function () { if (!state.me) return; var ra = $('rep-app'); if (ra && ra.offsetParent !== null && ra.innerHTML) { repTab = 'settings'; repView = null; renderRep(state.repM || state.me, ra, false); window.scrollTo(0, 0); } else { pwBanner(state.me, true); window.scrollTo(0, 0); } });
+  $('pw-open').addEventListener('click', function () { if (!state.me) return; var ra = $('rep-app'); if (ra && ra.offsetParent !== null && ra.innerHTML) { repTab = 'settings'; repView = null; renderRep(state.repM || state.me, ra, false); window.scrollTo(0, 0); } else { pwBanner(state.me, true); if (window.MSPush) MSPush.open(); window.scrollTo(0, 0); } });
   window.msTheme = function (t) { try { localStorage.setItem('maystone.theme', t); } catch (e) {} if (t === 'auto') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', t); };
   $('thm').addEventListener('click', function () { var cur = document.documentElement.getAttribute('data-theme'); window.msTheme(cur === 'dark' ? 'light' : 'dark'); var s = document.querySelector('[data-themepick]'); if (s && state.repM) renderRep(state.repM, $('rep-app'), false); });
 
@@ -919,8 +934,10 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
              ['calls', 'Calendar', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h2M14 14h2M8 17h2"/>'],
              ['board', 'Leaderboard', '<path d="M4 20h4v-6H4zM10 20h4V9h-4zM16 20h4V4h-4z"/>', 'Board'],
              ['pay', 'Earnings', '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.6-.6-3-1.6M12 6v2M12 16v2"/>', 'Pay'],
+             ['team', 'My team', '<circle cx="12" cy="6" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="M12 9v3M12 12l-5 4M12 12l5 4"/>'],
              ['help', 'Help', '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17h.01"/>']];
   var repTab = 'home', repView = null;
+  var CZNAV = ['closer', 'Closer', '<path d="M20 6L9 17l-5-5"/><circle cx="12" cy="12" r="10"/>'];
   function embed(u) {
     u = String(u || ''); var mm;
     if ((mm = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/))) return 'https://drive.google.com/file/d/' + mm[1] + '/preview';
@@ -1031,6 +1048,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
           '<div class="dx-two st-grid">' +
           '<div class="ms-panel"><h3>Appearance</h3><p class="ms-p">Dark is easier on the eyes for long calling sessions.</p><div class="st-seg" data-themepick>' + [['dark', '☾', 'Dark'], ['light', '☀', 'Light'], ['auto', '◐', 'Match my device']].map(function (o) { return '<button data-theme-set="' + o[0] + '" class="' + (th === o[0] ? 'on' : '') + '"><span>' + o[1] + '</span>' + o[2] + '</button>'; }).join('') + '</div></div>' +
           '<div class="ms-panel"><h3>Daily preview target</h3><p class="ms-p">The ring on your Home page fills up as you book previews.</p><form class="st-row" data-goalform><input type="number" min="1" max="999" name="g" value="' + goal + '" aria-label="Previews per day"><span>previews a day</span><button class="ms-btn acc" type="submit">Save</button></form><p class="st-ok" hidden>Saved.</p></div>' +
+          '<div class="ms-panel"><h3>Phone notifications</h3><p class="ms-p">Get a ping when a customer opens their preview, and for missed call-backs. On iPhone, add Maystone to your Home Screen first.</p><button class="ms-btn acc" type="button" data-pushopen>Notification settings</button></div>' +
           '<div class="ms-panel"><h3>Password</h3><p class="ms-p">' + (m.hasPassword ? 'You have a password. Set a new one here.' : 'Set a password so you can log in without waiting for an email link.') + '</p><form class="st-row" data-pwform><input type="password" name="p" minlength="8" autocomplete="new-password" placeholder="New password (8+ characters)"><button class="ms-btn acc" type="submit">' + (m.hasPassword ? 'Change' : 'Set') + ' password</button></form><p class="st-ok" hidden></p></div>' +
           '<div class="ms-panel"><h3>Your account</h3><div class="st-acc">' + [['Name', m.user.name], ['Email', m.user.email], ['Level', m.user.role], ['Selling for', m.user.partner || 'Maystone'], ['Member since', m.joined || '–']].map(function (r) { return '<div><small>' + r[0] + '</small><b>' + esc(r[1] || '–') + '</b></div>'; }).join('') + '</div><p class="ms-p">Need something changed? Email <a href="mailto:harvey@maystone.uk">harvey@maystone.uk</a>.</p><button class="ms-btn ghost" data-logout>Log out</button></div>' +
           '</div>';
@@ -1039,6 +1057,9 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
         '<div class="ms-phead"><div><p class="ms-kick dark">Leads</p><h2>Your call list.</h2><p class="ms-lead">Every lead on your list. Tap one to call it, log what happened and add notes. Changes save straight to your call list.</p></div><div class="ms-lstats" id="ms-lstats"></div></div><div id="ms-leads"><div class="ms-load"><i></i><i></i><i></i><span>Loading your leads…</span></div></div>'),
       calls:
         '<div class="ms-phead"><div><p class="ms-kick dark">Calendar</p><h2>Group calls and your call-backs.</h2><p class="ms-lead">Team group calls and trainings show here for everyone. When a lead says "call me back", book it straight away. Only you can see your call-backs.</p></div><button class="ms-btn acc" data-cbnew>+ Book a call-back</button></div><div id="ms-cal"><div class="ms-load"><i></i><i></i><i></i><span>Loading your calendar…</span></div></div>',
+      team:
+        '<div class="ms-phead"><div><p class="ms-kick dark">My team</p><h2>Everyone you\'ve brought in.</h2><p class="ms-lead">Your whole team, live: who they brought in, their calls and previews. Green is flying, yellow could do more, red needs a push.</p></div></div>' +
+        (preview ? '<iframe src="/team-map/?embed=1&as=Anil" title="My team (as a rep sees it)" style="width:100%;height:calc(100vh - 220px);min-height:560px;border:1px solid #E1E5EC;border-radius:16px;background:#fff"></iframe>' : '<iframe src="/team-map/?embed=1" title="My team" style="width:100%;height:calc(100vh - 220px);min-height:560px;border:1px solid #E1E5EC;border-radius:16px;background:#fff"></iframe>'),
       board:
         '<div class="ms-phead"><div><p class="ms-kick dark">Leaderboard</p><h2>Who is leading right now.</h2><p class="ms-lead">' + (NVB ? 'Ranked on points this week. ' + esc(MSNuvora.boardNote()) + ' ' : 'Ranked on previews booked this week. ') + 'It resets every Monday, so anyone can be top by Friday. Harvey and Fin are on it too. The week\'s top booker gets a shout-out in the group.</p></div></div>' + boardHTML,
       pay:
@@ -1050,7 +1071,9 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
         '<div class="ms-two"><div class="ms-panel"><h3>Coaching and calls</h3><p class="ms-p">Fin coaches and manages reps. Ask about scripts, objections, a call that went wrong, or how to improve your numbers.</p></div><div class="ms-panel"><h3>Your account and pay</h3><p class="ms-p">Harvey runs Maystone. Ask about your login, payments, your rep agreement or moving up a level.</p><a class="ms-btn ghost" href="mailto:harvey@maystone.uk">harvey@maystone.uk</a></div></div>' +
         '<div class="ms-panel"><h3>Quick answers</h3><details class="ms-q"><summary>How do I get on the leaderboard?</summary><p>Book previews from your call list. The board counts previews booked this week and resets every Monday.</p></details><details class="ms-q"><summary>When do I get paid?</summary><p>£100 for every preview you booked that turns into a sale. One-off sales: once it clears the 14-day refund window. Monthly sales: £50 after the client\'s 1st payment and £50 after their 4th. Paid on the payday in your agreement.</p></details><details class="ms-q"><summary>How do I move up a level?</summary><p>Stay near the top of the board. Top Reps get first pick of new roles; Coaches train new reps and earn a bonus on their sales.</p></details><details class="ms-q"><summary>My login link expired.</summary><p>Go to maystone.uk/login and ask for a new one. Each link works once and lasts 30 minutes.</p></details></div>'
     };
-    var nav = NAV.map(function (x) { return '<button class="ms-nav' + (repTab === x[0] ? ' on' : '') + '" data-go="' + x[0] + '"' + (repTab === x[0] ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + x[2] + '</svg><span data-s="' + (x[3] || x[1]) + '"><b>' + x[1] + '</b></span>' + (x[0] === 'tasks' && next.length ? '<em>' + next.length + '</em>' : '') + '</button>'; }).join('');
+    if (repTab === 'closer' && (!state.isCloser || preview)) repTab = 'home';
+    views.closer = '<div class="ms-phead"><div><p class="ms-kick dark">Closer</p><h2>Your second calls.</h2><p class="ms-lead">The previews you own, one at a time. Nobody else rings these.</p></div></div><div id="r-closer"><div class="empty">Loading your calls…</div></div>';
+    var nav = (state.isCloser && !preview ? NAV.slice(0, 1).concat([CZNAV], NAV.slice(1)) : NAV).map(function (x) { return '<button class="ms-nav' + (repTab === x[0] ? ' on' : '') + '" data-go="' + x[0] + '"' + (repTab === x[0] ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + x[2] + '</svg><span data-s="' + (x[3] || x[1]) + '"><b>' + x[1] + '</b></span>' + (x[0] === 'tasks' && next.length ? '<em>' + next.length + '</em>' : '') + '</button>'; }).join('');
     el.innerHTML = '<div class="ms-app' + (preview ? ' preview' : '') + '"><aside class="ms-side"><div class="ms-sidehd"><span class="ms-av">' + esc(first.charAt(0)) + '</span><div><b>' + esc(m.user.name || first) + '</b><small>' + esc(m.user.role) + '</small></div></div><nav class="ms-navs">' + nav + '</nav><button class="ms-nav ms-setl' + (repTab === 'settings' ? ' on' : '') + '" data-go="settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span><b>Settings</b></span></button><div class="ms-sidefoot">Maystone Sales Group<br>Members only</div></aside><div class="ms-main" id="ms-main">' + views[repTab === 'tasks' && viewing ? 'viewer' : repTab] + '</div></div>';
     el.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { if (b.dataset.complete) complete(b.dataset.complete); repView = null; repTab = b.dataset.go; renderRep(m, el, preview); try { el.querySelector('.ms-main').scrollIntoView({ block: 'start' }); window.scrollTo(0, 0); } catch (e) {} }); });
     if (repTab === 'home' && NVON) el.querySelector('#ms-main').insertAdjacentHTML('afterbegin', '<div class="nv-home"><p class="ms-kick dark" style="margin:0 0 8px">What are you calling today?</p>' + MSNuvora.offerBar() + '</div>');
@@ -1061,11 +1084,13 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       if (repTab === 'home' && el.querySelector('#acad-home')) MSAcademy.mountHome(el.querySelector('#acad-home'));
     }
     if (repTab === 'calls') loadCalendar(el, preview, m);
+    if (repTab === 'closer') { if (CZ.data) drawCloser(); loadCloser(!!CZ.data); }
     if (repTab === 'leads') { if (el.querySelector('#nv-root')) MSNuvora.mount(el.querySelector('#nv-root'), m); else loadLeads(el, m); }
     el.querySelectorAll('[data-offer]').forEach(function (b) { b.addEventListener('click', function () { MSNuvora.offer(b.dataset.offer); repTab = 'leads'; renderRep(m, el, preview); }); });
     if (repTab === 'settings') {
       el.querySelectorAll('[data-theme-set]').forEach(function (b) { b.onclick = function () { window.msTheme(b.dataset.themeSet); renderRep(m, el, preview); }; });
       var gf = el.querySelector('[data-goalform]'); if (gf) gf.onsubmit = function (e) { e.preventDefault(); var g = parseInt(gf.g.value, 10); if (!(g > 0 && g < 1000)) return; try { localStorage.setItem('maystone.pgoal', g); } catch (x) {} var ok = gf.nextElementSibling; ok.hidden = false; setTimeout(function () { ok.hidden = true; }, 2500); };
+      var po = el.querySelector('[data-pushopen]'); if (po) po.onclick = function () { if (window.MSPush) MSPush.open(); };
       var pf = el.querySelector('[data-pwform]'); if (pf) pf.onsubmit = function (e) { e.preventDefault(); var ok = pf.nextElementSibling, b = pf.querySelector('button'); if (pf.p.value.length < 8) { ok.textContent = 'Use at least 8 characters.'; ok.hidden = false; return; } b.disabled = true; api('setPassword', { password: pf.p.value }).then(function (r) { b.disabled = false; ok.textContent = r.ok ? 'Password saved. Log in with your email and this password next time.' : (r.error || 'Could not save.'); ok.hidden = false; if (r.ok) { m.hasPassword = true; pf.reset(); } }); };
       var lo = el.querySelector('[data-logout]'); if (lo) lo.onclick = function () { $('logout').click(); };
     }
@@ -1367,6 +1392,73 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   var CZ = { data: null, view: 'next', open: null, cbFor: null, mail: {}, busy: false, skip: {}, flags: { vm: false, text: false }, lockSent: {} };
   var CZ_TEXT = 'alright mate, {me} from maystone. tried giving you a ring about the website preview we put together for {business}, it\'s here if you\'ve not had a look yet: {link} . give us a shout when you\'re free and i\'ll run you through it. (reply stop if you don\'t want any more texts)';
   var CZ_TEXT_CHASE = 'alright mate, {me} from maystone. just checking you got the payment link i sent over to get the {business} website live. any questions give us a shout. (reply stop if you don\'t want any more texts)';
+  /* 2 Dec: WhatsApp follow-ups for people who haven't opened their preview. One message at a time: tap WhatsApp (opens with the text ready),
+     send it, then tap the tick to log it. Each one counts as a contact attempt. Wording: no prices, no promises. */
+  var CZ_WA = {
+    'new': [
+      'alright mate, {me} from maystone here. here\'s the website preview we made for {business}, in case the email didn\'t come through: {link} . have a look when you get a sec (reply stop if you don\'t want any more messages)',
+      'hi mate, {me} from maystone again. did you get a chance to look at the {business} preview? it\'s here: {link}',
+      'alright mate, if anything on the {business} preview is wrong (photos, services, areas) just tell me and i\'ll get it changed: {link}',
+      'hi mate, {me} from maystone. i\'ll try give you a quick ring about the preview, but if a message is easier just reply here: {link}',
+      'last one from me mate, the {business} preview is still here if you want it: {link} . no worries if not, just reply stop and i\'ll leave you be'
+    ],
+    seen: [
+      'alright mate, {me} from maystone. what did you reckon to the {business} preview? anything you want changing just say: {link} (reply stop if you don\'t want any more messages)',
+      'hi mate, {me} again. happy to tweak anything on the {business} site before it goes live, photos, wording, whatever. when\'s good for a quick 5 min call?',
+      'last one from me mate. if the {business} site isn\'t for you no worries at all, just reply stop and i\'ll leave you be. if you do want it give me a shout: {link}'
+    ],
+    pay: [
+      'alright mate, {me} from maystone. just checking the payment link came through ok for the {business} website? any questions give us a shout',
+      'hi mate, {me} again. the {business} site is all set to go live, it just needs the payment link sorting. want me to send it again?',
+      'last nudge from me mate, the {business} site is ready to go live whenever you are. reply stop if you\'d rather i left it'
+    ]
+  };
+  var CZ_WA_LAB = { 'new': 'Never opened their preview', seen: 'Opened it, gone quiet', pay: 'Said yes, not paid yet' };
+  function czWaNum(p) { var d = String(p || '').replace(/\D/g, ''); if (/^07\d{9}$/.test(d)) return '44' + d.slice(1); if (/^447\d{9}$/.test(d)) return d; return ''; }
+  /** Which set of messages fits this lead right now ('' = none). */
+  function czWaStage(o) {
+    if (o.section === 'chase' || o.section === 'awaiting') return 'pay';
+    if (o.section === 'done' || o.section === 'notsent') return '';
+    if (!o.views) return 'new';
+    if (o.at && o.at > Date.now()) return '';   // they've got a call booked: leave them be
+    return 'seen';
+  }
+  function czWaN(o, st) { return st === 'pay' ? (o.waPay || 0) : st === 'seen' ? (o.waSeen || 0) : (o.wa || 0); }
+  function czWaText(o, st, n) { return CZ_WA[st][n].replace('{me}', String(CZ.data.me || 'harvey').split(' ')[0].toLowerCase()).replace(/\{business\}/g, o.business).replace('{link}', o.links.client || ''); }
+  function czWaTodo(o) { var st = czWaStage(o); return !!st && !!czWaNum(o.phone) && czWaN(o, st) < CZ_WA[st].length && (st === 'pay' || !!o.links.client) && !o.repliedOpen; }
+  function czWaRows() { return CZ.data.rows.filter(function (o) { return czWaStage(o); }).sort(function (a, b) { return (a.waLast || 0) - (b.waLast || 0); }); }
+  function czCbRows() { return CZ.data.rows.filter(function (o) { return o.at && ['overdue', 'today', 'tomorrow', 'later'].indexOf(o.section) !== -1; }).sort(function (a, b) { return (a.section === 'overdue' ? 0 : 1) - (b.section === 'overdue' ? 0 : 1) || a.at - b.at; }); }
+  function czWaCard(o, prompt) {
+    var k = czKey(o), st = czWaStage(o), set = CZ_WA[st] || [], n = czWaN(o, st), num = czWaNum(o.phone), dots = '', i;
+    for (i = 0; i < set.length; i++) dots += '<i class="' + (i < n ? 'on' : '') + '"></i>';
+    var last = o.waLast ? ' · last one ' + esc(czAgoTxt(o.waLast)) : '', soon = !prompt && o.waLast && Date.now() - o.waLast < 20 * 3600000;
+    var h = '<div class="cz-card' + (prompt ? ' cz-nx-card hot' : '') + '" data-k="' + esc(k) + '"><div class="cz-row"><div><div class="cz-name">' + esc(o.business) + '</div><div class="cz-sub">' + esc([o.trade, o.town].filter(String).join(' · ')) + '</div></div><div class="cz-when">' + esc(o.phone) + '</div></div>' +
+      (set.length ? '<div class="cz-wa-dots">' + dots + '<span>' + n + ' of ' + set.length + ' sent' + last + '</span></div>' : '');
+    if (o.repliedOpen) h += '<div class="cz-sub"><b>They replied.</b> They\'re at the top of Next call: give them a ring.</div><a class="btn acc" href="tel:' + esc(telOf(o.phone)) + '">Call ' + esc(o.phone) + '</a>';
+    else if (!num) h += '<div class="cz-sub">Landline, so no WhatsApp. Ring them instead.</div><a class="btn acc" href="tel:' + esc(telOf(o.phone)) + '">Call ' + esc(o.phone) + '</a>';
+    else if (st !== 'pay' && !o.links.client) h += '<div class="cz-sub">No preview link on this one yet.</div>';
+    else if (n >= set.length) h += '<div class="cz-sub">All ' + set.length + ' sent. Give them a ring, or leave it: they pop back up if they open the preview.</div><a class="btn out" href="tel:' + esc(telOf(o.phone)) + '">Call ' + esc(o.phone) + '</a>';
+    else h += '<div class="cz-wa"><div class="cz-wa-msg">' + esc(czWaText(o, st, n)) + '</div>' + (soon ? '<div class="cz-sub">You sent one ' + esc(czAgoTxt(o.waLast)) + '. Best to leave a day between messages.</div>' : '') +
+      '<div class="cz-wa-btns"><a class="btn wa" data-wa target="_blank" rel="noopener" href="https://wa.me/' + num + '?text=' + encodeURIComponent(czWaText(o, st, n)) + '">WhatsApp message ' + (n + 1) + '</a><button type="button" class="btn out" data-wasent title="Tap once you\'ve pressed send in WhatsApp">✓ Sent</button></div></div>';
+    if (!o.repliedOpen && num && (o.waLast || prompt)) h += '<div class="cz-nx-foot">' + (o.waLast ? '<button type="button" class="cz-lnk" data-wareply>They replied</button>' : '<span></span>') + (prompt ? '<button type="button" class="cz-lnk" data-waskip>Skip the message</button>' : '') + '</div>';
+    return h + '<p class="cz-err" hidden></p></div>';
+  }
+  /** Tried before with no luck? Nudge the next try to a different time of day. */
+  function czNudge(o) {
+    if (!o.tries || !o.lastTried || o.time) return '';
+    var d = new Date(o.lastTried), h = Number(d.toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/London' })), t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
+    return 'Last try was ' + (h < 12 ? 'in the morning' : h < 16 ? 'in the afternoon' : 'in the evening') + ' (' + t + '). ' + (h < 12 ? 'Try after 4pm this time.' : h < 16 ? 'Try before 9am or after 5pm this time.' : 'Try late morning this time.');
+  }
+  function czStatsHTML() {
+    var st = CZ.stats; if (!st.ok) return '<div class="cz-empty">' + esc(st.error || 'Could not work it out.') + '</div>';
+    var row = function (cells, head) { return '<tr>' + cells.map(function (c, i) { return head ? '<th>' + esc(c) + '</th>' : '<td' + (i ? ' class="n"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; };
+    return '<p class="note" style="margin:10px 0">Counted from the call lists just now: open and paid leads. Numbers are small to start with, so give it a week or two before reading much into them.</p>' +
+      '<div class="cz-h">Which WhatsApp gets the preview opened</div><table class="cz-stat">' + row(['Message', 'Sent', 'Opened after it'], true) + st.msgs.map(function (m) { return row(['Message ' + m.n, m.sent, m.opened]); }).join('') + '</table>' +
+      '<p class="note" style="margin:6px 0 14px">' + st.replied + ' marked "They replied" so far.</p>' +
+      '<div class="cz-h">By closer</div><table class="cz-stat">' + row(['Closer', 'Leads', 'Tried', 'Opened', 'Paid', 'WhatsApps'], true) + st.closers.map(function (c) { return row([c.name, c.leads, c.contacted, c.opened, c.paid, c.wa]); }).join('') + '</table>';
+  }
+  function czAgoTxt(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : (Math.round(m / 1440) === 1 ? '1 day ago' : Math.round(m / 1440) + ' days ago'); }
+  function czEl() { return document.getElementById('r-closer') || $('a-closer'); }
   function czKey(o) { return o.tab + '|' + o.id; }
   function czCopy(text, label) {
     var done = function () { msToast('<b>Copied</b><span>' + esc(label) + '</span>'); };
@@ -1375,9 +1467,9 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   function czCopyOld(text) { var t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} t.remove(); }
   function czMsg(o) { return (o.section === 'chase' || o.section === 'awaiting' ? CZ_TEXT_CHASE : CZ_TEXT).replace('{me}', String(CZ.data.me || 'harvey').toLowerCase()).replace('{business}', o.business).replace('{link}', o.links.client || ''); }
   function loadCloser(quiet) {
-    var el = $('a-closer'); if (!el) return;
-    if (!CZ.data && !fastGet('closerList', {})) el.innerHTML = '<div class="empty">Loading your calls…</div>';
-    apiFast('closerList', {}, function (r, saved) {
+    var el = czEl(); if (!el) return;
+    if (!CZ.data && !fastGet('cz2List', {})) el.innerHTML = '<div class="empty">Loading your calls…</div>';
+    apiFast('cz2List', {}, function (r, saved) {
       if (!r.ok) { if (!CZ.data) el.innerHTML = '<div class="cz-empty">' + esc(r.error || 'Could not load your calls.') + '</div>'; return; }
       if (!saved && CZ.data && CZ.data.rows) {   // pop-up when someone opens their preview
         var before = {}; CZ.data.rows.forEach(function (x) { before[czKey(x)] = x.lastViewed || 0; });
@@ -1396,7 +1488,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     var tags = (o.hot ? '<span class="cz-tag hot">HOT · viewed ' + esc(o.viewedAgo) + '</span>' : (o.views ? '<span class="cz-tag">Viewed ' + o.views + '×' + (o.viewedAgo ? ' · ' + esc(o.viewedAgo) : '') + '</span>' : '<span class="cz-tag cold">Not opened yet</span>')) +
       (o.hot && o.views > 1 ? '<span class="cz-tag">' + o.views + ' views</span>' : '') +
       (o.tries ? '<span class="cz-tag">Tried ' + o.tries + '× · ' + esc(String(o.lastResult).toLowerCase()) + ' ' + esc(o.triedAgo) + '</span>' : (o.lastResult ? '<span class="cz-tag">' + esc(o.lastResult) + ' · ' + esc(o.triedAgo) + '</span>' : '')) +
-      '<span class="cz-tag cold">Booked by ' + esc(String(o.bookedBy).split(' ')[0]) + '</span>' + (o.closer ? '<span class="cz-tag mine">' + esc(o.closer) + '\'s</span>' : '');
+      '<span class="cz-tag cold">Booked by ' + esc(String(o.bookedBy).split(' ')[0]) + '</span>' + (o.ownerName ? '<span class="cz-tag mine">' + esc(o.ownerName) + '\'s</span>' : '<span class="cz-tag">Up for grabs</span>');
     var h = '<div class="cz-card ' + (o.section === 'overdue' ? 'overdue' : o.hot ? 'hot' : '') + '" data-k="' + esc(k) + '">' +
       '<div class="cz-row"><div><div class="cz-name">' + esc(o.business) + '</div><div class="cz-sub">' + esc([o.trade, o.town].filter(String).join(' · ')) + '</div></div><div class="cz-when">' + esc(when) + (whenSmall ? '<small>' + esc(whenSmall) + '</small>' : '') + '</div></div>' +
       '<div class="cz-tags">' + tags + '</div>' +
@@ -1439,7 +1531,8 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       (o.notes ? '<div class="cz-note"><small>Notes</small>' + esc(o.notes) + '</div>' : '') +
       (o.email ? '<div class="cz-note"><small>Their emails to us · ' + esc(o.email) + '</small>' + (mails ? (mails.length ? mails.map(function (m) { return '<div class="cz-mail"><b>' + esc(m.when) + '</b> · ' + esc(m.subject) + '<br>' + esc(m.text) + '</div>'; }).join('') : 'Nothing from them yet.') : 'Checking…') + '</div>' : '') +
       '<div class="cz-lab">Tap to copy a link</div><div class="cz-links">' + (o.links.client ? '<button type="button" class="btn out" data-copy="client">Preview</button>' : '<span></span>') + '<button type="button" class="btn out" data-copy="monthly">Monthly</button><button type="button" class="btn out" data-copy="oneoff">One-off</button></div>' +
-      '<div class="cz-txt">' + (o.links.preview ? '<a class="btn out" href="' + esc(o.links.preview) + '" target="_blank" rel="noopener">Open preview</a>' : '<span></span>') + (mobile ? '<a class="btn out" data-sms href="sms:' + esc(telOf(o.phone)) + '?&body=' + encodeURIComponent(czMsg(o)) + '">Text them</a>' : '<button type="button" class="btn out" data-copy="text">Copy text</button>') + '</div></div>';
+      '<div class="cz-txt">' + (o.links.preview ? '<a class="btn out" href="' + esc(o.links.preview) + '" target="_blank" rel="noopener">Open preview</a>' : '<span></span>') + (mobile ? '<a class="btn out" data-sms href="sms:' + esc(telOf(o.phone)) + '?&body=' + encodeURIComponent(czMsg(o)) + '">Text them</a>' : '<button type="button" class="btn out" data-copy="text">Copy text</button>') + '</div>' +
+      (CZ.data && CZ.data.canApprove && !o.sent && o.links.client ? '<button type="button" class="btn acc" data-approve style="width:100%;margin-top:10px">Approve &amp; email them the preview</button>' : '') + '</div>';
   }
   function czNextHTML() {
     var r = CZ.data, c = r.counts, q = czQueue(), o = q[0];
@@ -1452,7 +1545,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     }
     var k = czKey(o), open = CZ.open === k, tone = czTone(o);
     var h = head + '<div class="cz-card cz-nx-card ' + tone + '" data-k="' + esc(k) + '">' +
-      '<div class="cz-nx-why ' + tone + '">' + esc(o.why) + '</div>' +
+      '<div class="cz-nx-why ' + tone + '">' + esc(o.why) + '</div>' + (czNudge(o) ? '<div class="cz-sub">🕑 ' + esc(czNudge(o)) + '</div>' : '') +
       '<div class="cz-name cz-nx-name">' + esc(o.business) + '</div><div class="cz-sub">' + esc([o.trade, o.town].filter(function (x) { return x; }).join(' · ')) + '</div>' +
       '<a class="btn acc cz-nx-call" data-call href="tel:' + esc(telOf(o.phone)) + '">Call ' + esc(o.phone) + '</a>';
     if (CZ.cbFor === k) h += czCbForm();
@@ -1464,14 +1557,70 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     if (q.length > 1) h += '<div class="cz-h">Up next <small>' + (q.length - 1) + '</small></div><div class="cz-upnext">' + q.slice(1, 6).map(function (x) { return '<div><b>' + esc(x.business) + '</b><span class="' + czTone(x) + '">' + esc(x.why) + '</span></div>'; }).join('') + (q.length > 6 ? '<div class="note">…and ' + (q.length - 6) + ' more</div>' : '') + '</div>';
     if (laterToday.length) h += '<div class="cz-h">Later today <small>at the time they asked</small></div><div class="cz-upnext">' + laterToday.map(function (x) { return '<div><b>' + esc(x.time + ' · ' + x.business) + '</b></div>'; }).join('') + '</div>';
     if (others.length) h += '<p class="note">' + others.length + ' being called by ' + esc(others[0].lockedBy) + ' right now, so they\'re left off your list.</p>';
-    if (!CZ.lockSent[k] || Date.now() - CZ.lockSent[k] > 300000) { CZ.lockSent[k] = Date.now(); api('closerLock', { tab: o.tab, id: o.id }); }
-    if (open && o.email && !CZ.mail[o.email]) api('closerLead', { email: o.email }).then(function (m) { CZ.mail[o.email] = (m && m.emails) || []; if (CZ.open === k && CZ.cbFor !== k && CZ.view === 'next') drawCloser(); });
+    if (!CZ.lockSent[k] || Date.now() - CZ.lockSent[k] > 300000) { CZ.lockSent[k] = Date.now(); if (!(state.me && state.me.limited)) api('cz2Lock', { tab: o.tab, id: o.id }); }
+    if (open && o.email && !CZ.mail[o.email]) api('cz2Lead', { email: o.email }).then(function (m) { CZ.mail[o.email] = (m && m.emails) || []; if (CZ.open === k && CZ.cbFor !== k && CZ.view === 'next') drawCloser(); });
     return h;
   }
+  function czOwnCard(o) {
+    var k = czKey(o), r = CZ.data;
+    var tags = (o.hot ? '<span class="cz-tag hot">HOT · viewed ' + esc(o.viewedAgo) + '</span>' : (o.views ? '<span class="cz-tag">Viewed ' + o.views + '×</span>' : '<span class="cz-tag cold">Not opened yet</span>')) +
+      (o.tries ? '<span class="cz-tag">Tried ' + o.tries + '×</span>' : '') + '<span class="cz-tag cold">Booked by ' + esc(String(o.bookedBy).split(' ')[0]) + '</span>' + (o.ownerName ? '<span class="cz-tag mine">' + esc(o.ownerName) + '\'s</span>' : '');
+    var acts = !o.owner ? '<button type="button" class="btn acc" data-take>Take it</button>' :
+      '<div class="cz-days">' + (r.closers || []).filter(function (c) { return c.key !== o.owner; }).map(function (c) { return '<button type="button" data-give="' + esc(c.key) + '">Give to ' + esc(c.name) + '</button>'; }).join('') + '</div>';
+    if (!o.owner && r.admin) acts += '<div class="cz-days" style="margin-top:8px">' + (r.closers || []).filter(function (c) { return c.key !== r.meKey; }).map(function (c) { return '<button type="button" data-give="' + esc(c.key) + '">Give to ' + esc(c.name) + '</button>'; }).join('') + '</div>';
+    return '<div class="cz-card ' + (o.hot ? 'hot' : '') + '" data-k="' + esc(k) + '"><div class="cz-row"><div><div class="cz-name">' + esc(o.business) + '</div><div class="cz-sub">' + esc([o.trade, o.town].filter(String).join(' · ')) + '</div></div><div class="cz-when">' + esc(o.time || (o.at ? '' : 'Any time')) + '</div></div>' +
+      (o.why ? '<div class="cz-sub" style="margin-top:6px">' + esc(o.why) + '</div>' : '') + '<div class="cz-tags">' + tags + '</div><div style="margin-top:10px">' + acts + '</div><p class="cz-err" hidden></p></div>';
+  }
+  function czOwn(o, what, to, card) {
+    if (CZ.busy) return; CZ.busy = true;
+    var err = card.querySelector('.cz-err'); if (err) err.hidden = true;
+    card.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    api(what === 'take' ? 'cz2Take' : 'cz2Give', { tab: o.tab, id: o.id, to: to || '' }).then(function (r) {
+      CZ.busy = false;
+      if (!r.ok) { card.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); if (err) { err.textContent = r.error || 'Could not save. Try again.'; err.hidden = false; } return; }
+      CZ.data = r; drawCloser();
+      msToast('<b>' + esc(o.business) + '</b><span>' + (what === 'take' ? 'It\'s yours. It\'s in your Next call now.' : 'Handed over.') + '</span>');
+    });
+  }
   function drawCloser() {
-    var el = $('a-closer'), r = CZ.data; if (!el || !r) return;
-    var nav = '<div class="cz-seg"><button type="button" data-czv="next" class="' + (CZ.view === 'next' ? 'on' : '') + '">Next call</button><button type="button" data-czv="now" class="' + (CZ.view !== 'next' ? 'on' : '') + '">See everything</button></div>';
-    if (CZ.view === 'next') { el.innerHTML = nav + czNextHTML(); return; }
+    var el = czEl(), r = CZ.data; if (!el || !r) return;
+    var gN = (r.grabs || []).length, tN = (r.others || []).length;
+    var cbN = czCbRows().length, waN = czWaRows().filter(czWaTodo).length;
+    var nav = '<div class="cz-seg"><button type="button" data-czv="next" class="' + (CZ.view === 'next' ? 'on' : '') + '">Next call</button>' +
+      '<button type="button" data-czv="cbs" class="' + (CZ.view === 'cbs' ? 'on' : '') + '">Call-backs' + (cbN ? '<small>' + cbN + '</small>' : '') + '</button>' +
+      '<button type="button" data-czv="wa" class="' + (CZ.view === 'wa' ? 'on' : '') + '">WhatsApp' + (waN ? '<small>' + waN + '</small>' : '') + '</button>' +
+      '<button type="button" data-czv="now" class="' + (['next', 'grabs', 'team', 'cbs', 'wa', 'stats'].indexOf(CZ.view) === -1 ? 'on' : '') + '">Everything</button>' +
+      (gN ? '<button type="button" data-czv="grabs" class="' + (CZ.view === 'grabs' ? 'on' : '') + '">Up for grabs (' + gN + ')</button>' : '') +
+      (tN ? '<button type="button" data-czv="team" class="' + (CZ.view === 'team' ? 'on' : '') + '">Team (' + tN + ')</button>' : '') +
+      (r.admin ? '<button type="button" data-czv="stats" class="' + (CZ.view === 'stats' ? 'on' : '') + '">What\'s working</button>' : '') + '</div>';
+    if (CZ.view === 'grabs' && !gN) CZ.view = 'next';
+    if (CZ.view === 'team' && !tN) CZ.view = 'next';
+    if (CZ.view === 'stats' && !r.admin) CZ.view = 'next';
+    if (CZ.view === 'next') {
+      var po = CZ.waPrompt ? czFind(CZ.waPrompt) : null; if (po && !czWaTodo(po)) po = null; if (!po) CZ.waPrompt = null;
+      el.innerHTML = nav + (po ? '<div class="cz-h">No answer logged. Send the WhatsApp too? <small>one tap</small></div>' + czWaCard(po, true) + '<div class="cz-h" style="margin-top:18px">Then your next call</div>' : '') + czNextHTML(); return;
+    }
+    if (CZ.view === 'stats') {
+      el.innerHTML = nav + (CZ.stats ? czStatsHTML() : '<div class="empty">Working it out…</div>');
+      if (!CZ.statsBusy && (!CZ.stats || Date.now() - CZ.statsAt > 60000)) { CZ.statsBusy = true; api('cz2Stats', {}).then(function (x) { CZ.statsBusy = false; CZ.stats = x || { ok: false }; CZ.statsAt = Date.now(); if (CZ.view === 'stats') drawCloser(); }); }
+      return;
+    }
+    if (CZ.view === 'cbs') {
+      var cb = czCbRows(), grp = function (t, rows, cls) { return rows.length ? '<div class="cz-h ' + (cls || '') + '">' + t + ' <small>' + rows.length + '</small></div><div class="cz-list">' + rows.map(czCard).join('') + '</div>' : ''; };
+      el.innerHTML = nav + '<p class="note" style="margin:10px 0">Everyone who asked for a call at a set time, in time order. To add one, open a lead and tap <b>Spoke · call back at…</b></p>' +
+        (cb.length ? grp('Overdue', cb.filter(function (o) { return o.section === 'overdue'; }), 'red') + grp('Today', cb.filter(function (o) { return o.section === 'today'; })) + grp('Tomorrow', cb.filter(function (o) { return o.section === 'tomorrow'; })) + grp('Later', cb.filter(function (o) { return o.section === 'later'; })) : '<div class="cz-empty">No call-backs booked.</div>');
+      return;
+    }
+    if (CZ.view === 'wa') {
+      var wa = czWaRows(), todo = wa.filter(czWaTodo), rest = wa.filter(function (o) { return todo.indexOf(o) === -1; });
+      var grpW = function (st) { var g = todo.filter(function (o) { return czWaStage(o) === st; }); return g.length ? '<div class="cz-h">' + CZ_WA_LAB[st] + ' <small>' + g.length + '</small></div><div class="cz-list">' + g.map(function (o) { return czWaCard(o); }).join('') + '</div>' : ''; };
+      el.innerHTML = nav + '<p class="note" style="margin:10px 0">Tap <b>WhatsApp</b>, press send, then tap <b>✓ Sent</b>. The next message is then ready for that person. If they answer, tap <b>They replied</b> and they jump to the top of Next call.</p>' +
+        (todo.length ? grpW('new') + grpW('seen') + grpW('pay') : '<div class="cz-empty">Nobody waiting for a WhatsApp right now.</div>') +
+        (rest.length ? '<details class="cz-fold"><summary>Replied, landlines and all-sent (' + rest.length + ')</summary><div class="cz-list">' + rest.map(function (o) { return czWaCard(o); }).join('') + '</div></details>' : '');
+      return;
+    }
+    if (CZ.view === 'grabs') { el.innerHTML = nav + '<p class="note" style="margin:10px 0">Nobody owns these yet. Tap <b>Take it</b> and it moves to your Next call, and off everyone else\'s list.</p><div class="cz-list">' + r.grabs.map(czOwnCard).join('') + '</div>'; return; }
+    if (CZ.view === 'team') { el.innerHTML = nav + '<p class="note" style="margin:10px 0">Everyone else\'s leads. Tap a name to hand a lead to that closer.</p><div class="cz-list">' + r.others.map(czOwnCard).join('') + '</div>'; return; }
     var by = function (s) { return r.rows.filter(function (o) { return o.section === s; }); };
     var c = r.counts, callable = ['overdue', 'today', 'tried', 'cold', 'tomorrow', 'later'];
     var hot = r.rows.filter(function (o) { return o.hot && callable.indexOf(o.section) !== -1; });
@@ -1488,36 +1637,67 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     el.innerHTML = nav + '<div class="cz-top"><p class="note" style="margin:0">' + (c.overdue ? '<b style="color:var(--bad)">' + c.overdue + ' overdue</b> · ' : '') + c.today + ' to call today · ' + c.tried + ' tried · ' + c.cold + ' cold</p><button class="btn out sm" type="button" data-czr>Refresh</button></div>' +
       '<div class="cz-sum">' + sum.map(function (s) { return '<button type="button" data-czv="' + s[0] + '" class="' + s[3] + (CZ.view === s[0] ? ' on' : '') + '"><b>' + s[1] + '</b><small>' + s[2] + '</small></button>'; }).join('') + '</div>' + body;
   }
-  function czFind(k) { return CZ.data.rows.filter(function (o) { return czKey(o) === k; })[0]; }
+  function czFind(k) { return CZ.data.rows.concat(CZ.data.grabs || [], CZ.data.others || []).filter(function (o) { return czKey(o) === k; })[0]; }
   function czAct(o, act, opts, card) {
     if (CZ.busy) return; CZ.busy = true;
     var err = card.querySelector('.cz-err'); if (err) err.hidden = true;
     card.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
     if (act === 'na') opts = Object.assign({ vm: CZ.flags.vm, text: CZ.flags.text }, opts || {});
-    api('closerLog', { tab: o.tab, id: o.id, act: act, opts: opts || {} }).then(function (r) {
+    api('cz2Log', { tab: o.tab, id: o.id, act: act, opts: opts || {} }).then(function (r) {
       CZ.busy = false;
       if (!r.ok) { card.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); if (err) { err.textContent = r.error || 'Could not save. Try again.'; err.hidden = false; } return; }
       var said = { na: 'No answer logged. It comes back on its next try day.', vm: 'Voicemail logged.', text: 'Text logged.', cb: 'Call-back saved for ' + (opts && opts.time) + '.', sold: 'Nice one. If they haven\'t paid in a day it comes back to chase.', ni: 'Marked not interested and do not call.', reopen: 'Back on the call list.' }[act];
-      CZ.data = r; CZ.open = null; CZ.cbFor = null; CZ.flags = { vm: false, text: false }; delete CZ.skip[czKey(o)]; drawCloser(); msToast('<b>' + esc(o.business) + '</b><span>' + esc(said) + '</span>');
+      CZ.data = r; CZ.open = null; CZ.cbFor = null; CZ.flags = { vm: false, text: false }; delete CZ.skip[czKey(o)];
+      var o2 = (act === 'na' || act === 'vm') ? czFind(czKey(o)) : null; CZ.waPrompt = o2 && czWaTodo(o2) ? czKey(o) : null; if (CZ.waPrompt) { CZ.view = 'next'; window.scrollTo({ top: czEl().getBoundingClientRect().top + scrollY - 80 }); }
+      drawCloser(); msToast('<b>' + esc(o.business) + '</b><span>' + esc(said) + '</span>');
     });
   }
   document.addEventListener('click', function (e) {
-    var el = $('a-closer'); if (!el || !el.contains(e.target) || !CZ.data) return;
+    var el = czEl(); if (!el || !el.contains(e.target) || !CZ.data) return;
     var v = e.target.closest('[data-czv]'); if (v) { CZ.view = v.dataset.czv; CZ.open = null; CZ.cbFor = null; drawCloser(); return; }
     var fl = e.target.closest('[data-flag]'); if (fl) { CZ.flags[fl.dataset.flag] = !CZ.flags[fl.dataset.flag]; fl.classList.toggle('on', CZ.flags[fl.dataset.flag]); return; }
     if (e.target.closest('[data-czr]')) { loadCloser(); return; }
     var card = e.target.closest('.cz-card'); if (!card) return;
     var k = card.dataset.k, o = czFind(k); if (!o) return;
-    if (e.target.closest('[data-skip]')) { CZ.skip[k] = Date.now(); CZ.open = null; CZ.cbFor = null; CZ.flags = { vm: false, text: false }; drawCloser(); window.scrollTo({ top: $('a-closer').getBoundingClientRect().top + scrollY - 80 }); return; }
-    var openIt = function () { CZ.open = k; CZ.cbFor = null; drawCloser(); if (o.email && !CZ.mail[o.email]) api('closerLead', { email: o.email }).then(function (r) { CZ.mail[o.email] = (r && r.emails) || []; if (CZ.open === k && CZ.cbFor !== k) drawCloser(); }); };
+    var apv = e.target.closest('[data-approve]');
+    if (apv) { apv.disabled = true; apv.textContent = 'Approving…'; api('cz2Approve', { tab: o.tab, id: o.id }).then(function (r) { if (!r.ok) { apv.disabled = false; apv.textContent = 'Approve & email them the preview'; msToast('<b>Not approved</b><span>' + esc(r.error || 'Try again.') + '</span>'); return; } o.sent = /sent/i.test(r.note || ''); apv.textContent = '✓ ' + (r.note || 'Approved'); msToast('<b>' + esc(o.business) + '</b><span>' + esc(r.note || 'Approved.') + '</span>'); }); return; }
+    if (e.target.closest('[data-take]')) { czOwn(o, 'take', '', card); return; }
+    var gv = e.target.closest('[data-give]'); if (gv) { czOwn(o, 'give', gv.dataset.give, card); return; }
+    if (e.target.closest('[data-skip]')) { CZ.skip[k] = Date.now(); CZ.open = null; CZ.cbFor = null; CZ.flags = { vm: false, text: false }; drawCloser(); window.scrollTo({ top: czEl().getBoundingClientRect().top + scrollY - 80 }); return; }
+    var openIt = function () { CZ.open = k; CZ.cbFor = null; drawCloser(); if (o.email && !CZ.mail[o.email]) api('cz2Lead', { email: o.email }).then(function (r) { CZ.mail[o.email] = (r && r.emails) || []; if (CZ.open === k && CZ.cbFor !== k) drawCloser(); }); };
     if (e.target.closest('[data-call]')) { if (CZ.open !== k) setTimeout(openIt, 400); return; }
     if (e.target.closest('[data-open]')) { if (CZ.open === k) { CZ.open = null; CZ.cbFor = null; drawCloser(); } else openIt(); return; }
     var cp = e.target.closest('[data-copy]'); if (cp) { var w = cp.dataset.copy; czCopy(w === 'text' ? czMsg(o) : o.links[w], w === 'text' ? 'Text for ' + o.business : w === 'client' ? 'Preview link' : w === 'monthly' ? 'Monthly pay link' : 'One-off pay link'); return; }
     if (e.target.closest('[data-cb]')) { CZ.cbFor = k; drawCloser(); var f0 = el.querySelector('[data-cbform]'); if (f0) f0.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     if (e.target.closest('[data-cbx]')) { CZ.cbFor = null; drawCloser(); return; }
     var dy = e.target.closest('[data-day]'); if (dy) { var f1 = dy.closest('form'); f1.elements.d.value = dy.dataset.day; f1.elements.t.focus(); return; }
+    if (e.target.closest('[data-wa]')) { CZ.waTap = CZ.waTap || {}; CZ.waTap[k] = Date.now(); return; }
+    if (e.target.closest('[data-wasent]')) { czWaSent(o, card); return; }
+    if (e.target.closest('[data-waskip]')) { CZ.waPrompt = null; drawCloser(); return; }
+    if (e.target.closest('[data-wareply]')) { czWaReply(o, card); return; }
     var a = e.target.closest('[data-act]'); if (a) czAct(o, a.dataset.act, {}, card);
   });
+  function czWaSent(o, card) {
+    if (CZ.busy) return; CZ.busy = true;
+    var st = czWaStage(o), n = czWaN(o, st) + 1, len = (CZ_WA[st] || []).length, err = card.querySelector('.cz-err'); if (err) err.hidden = true;
+    card.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    api('cz2Wa', { tab: o.tab, id: o.id, n: n, set: st }).then(function (r) {
+      CZ.busy = false;
+      if (!r.ok) { card.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); if (err) { err.textContent = r.error || 'Could not save. Try again.'; err.hidden = false; } return; }
+      CZ.data = r; CZ.waPrompt = null; drawCloser();
+      msToast('<b>' + esc(o.business) + '</b><span>WhatsApp ' + n + ' logged.' + (n < len ? ' Message ' + (n + 1) + ' is ready when you want it.' : ' That\'s all ' + len + '.') + '</span>');
+    });
+  }
+  function czWaReply(o, card) {
+    if (CZ.busy) return; CZ.busy = true;
+    card.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    api('cz2Reply', { tab: o.tab, id: o.id }).then(function (r) {
+      CZ.busy = false; var err = card.querySelector('.cz-err');
+      if (!r.ok) { card.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); if (err) { err.textContent = r.error || 'Could not save. Try again.'; err.hidden = false; } return; }
+      CZ.data = r; CZ.waPrompt = null; CZ.view = 'next'; drawCloser();
+      msToast('<b>' + esc(o.business) + ' replied</b><span>They\'re at the top of Next call. Ring them while they\'re on their phone.</span>', true);
+    });
+  }
   document.addEventListener('submit', function (e) {
     var f = e.target.closest && e.target.closest('[data-cbform]'); if (!f) return; e.preventDefault();
     var card = f.closest('.cz-card'), o = czFind(card.dataset.k), err = card.querySelector('.cz-err');
@@ -1676,13 +1856,14 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     try { localStorage.setItem('maystone.atab', b.dataset.tab === 'closer' ? 'closer' : ''); } catch (e2) {}
     document.body.classList.toggle('cz-on', b.dataset.tab === 'closer');
     if (b.dataset.tab === 'closer') loadCloser(!!CZ.data);
+    if (b.dataset.tab === 'teammap' && !$('a-teammap').firstChild) $('a-teammap').innerHTML = '<iframe src="/team-map/?embed=1" title="Team map" style="width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid #E1E5EC;border-radius:16px;background:#fff"></iframe>';
     if (b.dataset.tab === 'myview' && state.me) repHTML(state.me, $('a-myview'));
     if (b.dataset.tab === 'academy' && window.MSAcademy) MSAcademy.mountAdmin($('a-academy'));
     if (b.dataset.tab === 'nuvora' && window.MSNuvora && state.me) MSNuvora.mountAdmin($('a-nuvora'), state.me);
   });
 
   function resetUserForm() {
-    state.editing = null; $('f-user').reset(); $('u-title').textContent = 'Create a login'; $('u-save').textContent = 'Create login'; $('u-email').disabled = false; $('u-invite').checked = true; $('u-commission').value = 100;
+    state.editing = null; $('f-user').classList.remove('editing'); $('f-user').reset(); $('u-title').textContent = 'Create a login'; $('u-save').textContent = 'Create login'; $('u-email').disabled = false; $('u-invite').checked = true; $('u-commission').value = 100;
     if (state.admin) renderAdmin(state.admin);
   }
   $('u-cancel').addEventListener('click', function () { resetUserForm(); $('d-user').open = false; });
@@ -1692,7 +1873,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     if (ln) { var b1 = ln; busy(b1, true, 'Sending…'); api('adminSendLink', { email: ln.getAttribute('data-link') }).then(function (r) { busy(b1, false); adminSay(r); }); return; }
     if (!ed) return;
     var u = state.admin.users.filter(function (x) { return x.email === ed.getAttribute('data-edit'); })[0]; if (!u) return;
-    state.editing = u.email;
+    state.editing = u.email; $('f-user').classList.add('editing');
     $('d-user').open = true; $('u-title').textContent = 'Edit ' + u.name; $('u-save').textContent = 'Save changes';
     $('u-name').value = u.name || ''; $('u-email').value = u.email; $('u-email').disabled = true;
     if (u.role === 'Admin') fillSelect($('u-role'), ['Admin'], 'Admin'); else $('u-role').value = u.role;
@@ -1771,7 +1952,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     var name = function (d) { if (!d) return 'Older (no date)'; if (d === today) return 'Today'; if (d === yest) return 'Yesterday'; var p = d.split('-'), x = new Date(+p[0], +p[1] - 1, +p[2]); return DAYS[(x.getDay() + 6) % 7] + ' ' + x.getDate() + ' ' + MONTHS[x.getMonth()]; };
     $('a-previews').innerHTML = order.map(function (d) {
       return '<div class="pv-day">' + name(d) + ' <small>' + days[d].length + (days[d].length === 1 ? ' preview' : ' previews') + '</small></div><div class="pv-list">' + days[d].map(function (l) {
-        var st = pvStatus(l), i = all.indexOf(l), t = l._booked ? new Date(l._booked) : null, can = !(state.me && state.me.manager);
+        var st = pvStatus(l), i = all.indexOf(l), t = l._booked ? new Date(l._booked) : null, can = !(state.me && state.me.manager) || !!state.canApprove;
         return '<div class="pv-card ' + (st[0] === 'todo' ? 'todo' : '') + (PV.flash[l._key] && Date.now() - PV.flash[l._key] < 120000 ? ' new' : '') + '"><div><div class="pv-name">' + esc(l['Business']) + '</div><div class="pv-sub">' + esc([l['Trade'], l['Town']].filter(function (x) { return x; }).join(' · ')) + '</div></div><span class="pv-st ' + st[0] + '">' + esc(st[1]) + '</span>' +
           '<div class="pv-acts">' + (l['Preview link'] ? '<a class="btn out" href="' + esc(l['Preview link']) + (String(l['Preview link']).indexOf('?') === -1 ? '?me' : '&me') + '" target="_blank" rel="noopener">Open preview</a>' : '') +
           (st[0] === 'todo' && can ? '<button type="button" class="btn acc" data-pv="' + i + '">Approve</button>' : '') +
@@ -1805,6 +1986,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     loadCloser(true);   // keeps Next call current and pops up preview opens wherever you are
   }
   setInterval(liveTick, 30000);
+  setInterval(function () { if (!document.hidden && state.isCloser && repTab === 'closer' && document.getElementById('r-closer')) loadCloser(true); }, 30000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) liveTick(); });
   /* 26 Nov: phones keep an old copy of this page open for days. Every 5 min, and whenever the tab comes back,
      check if a newer version is live; if so, reload (only when no lead card is open, so nothing typed is lost). */
@@ -1823,7 +2005,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   $('pv-filters').addEventListener('click', function (e) { var b = e.target.closest('[data-pvf]'); if (!b) return; PV.filter = b.dataset.pvf; drawPreviews(); });
   $('a-previews').addEventListener('click', function (e) {
     var c = e.target.closest('[data-pv]'); if (!c) return; var l = state.previews[+c.dataset.pv]; busy(c, true, 'Approving…');
-    api('saveLead', { tab: l.tab, row: l._row, id: l['Lead ID'], fields: { 'Approved (Harvey)': true } }).then(function (r) {
+    (state.me && state.me.manager ? api('cz2Approve', { tab: l.tab, id: l['Lead ID'] }) : api('saveLead', { tab: l.tab, row: l._row, id: l['Lead ID'], fields: { 'Approved (Harvey)': true } })).then(function (r) {
       if (!r.ok) { busy(c, false); return adminSay(r); }
       l['Approved (Harvey)'] = true; drawPreviews();
       msToast('<b>' + esc(l['Business']) + '</b><span>Approved. It sends within 5 minutes.</span>');
@@ -1871,12 +2053,13 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       state.me = m;
       if (booted) return;   // a fresher copy just replaces the saved one
       booted = true;
-      pwBanner(m);
+      pwBanner(m); var isPartner = !!(window.MSPartner && (m.partnerLogin || m.user.role === MSPartner.ROLE)); if (window.MSPush && !isPartner) MSPush.start(api);
       $('who-name').textContent = m.user.name || m.user.email; $('who-role').textContent = m.user.role;
-      document.body.classList.toggle('mgr', !!m.manager);
-      if (window.MSPartner && (m.user.role === MSPartner.ROLE || (m.admin && !m.manager && /[?&]partner\b/.test(location.search)))) { show('v-partner'); if ($('test-banner') && m.user.role === MSPartner.ROLE) $('test-banner').hidden = true; MSPartner.render($('partner-app'), { preview: m.user.role !== MSPartner.ROLE }); return; }   // partner login: Nuvora side only (2 Dec)
-      if (m.admin) { show('v-admin'); apiFast('adminOverview', {}, function (o) { if (o.ok) renderAdmin(o); else say($('admin-msg'), o.error, false); }); setTimeout(function () { loadPreviews(true); if (!CZ.data) loadCloser(true); }, 300); var wantCloser = location.hash === '#closer'; try { wantCloser = wantCloser || localStorage.getItem('maystone.atab') === 'closer'; } catch (e3) {} if (wantCloser) { var cbt = document.querySelector('#tabs [data-tab="closer"]'); if (cbt) cbt.click(); } }
-      else { repHTML(m); show('v-rep'); setTimeout(function () { if (!LD.data) api('leads', { tab: LD.tab }).then(function (r) { if (r.ok && !LD.data) { LD.data = r; LD.tab = r.tab; if (!LD.own) LD.own = r.tab; } }); }, 300); }
+      if (isPartner || (window.MSPartner && m.admin && !m.manager && /[?&]partner\b/.test(location.search))) { show('v-partner'); if ($('test-banner') && isPartner) $('test-banner').hidden = true; MSPartner.render($('partner-app'), { preview: !isPartner }); return; }   // partner login: Nuvora side only (2 Dec). Harvey: add ?partner to preview (nothing saves)
+      document.body.classList.toggle('mgr', !!m.manager); document.body.classList.toggle('lim', !!m.limited); if ($('lim-note')) $('lim-note').hidden = !m.limited;
+      if (m.admin) { show('v-admin'); if (m.manager) api('cz2Who', {}).then(function (r) { if (r && r.ok && r.approve) { state.canApprove = true; if (state.previews) drawPreviews(); } }); apiFast('adminOverview', {}, function (o) { if (o.ok) renderAdmin(o); else say($('admin-msg'), o.error, false); }); setTimeout(function () { loadPreviews(true); if (!CZ.data) loadCloser(true); }, 300); var wantCloser = location.hash === '#closer'; try { wantCloser = wantCloser || localStorage.getItem('maystone.atab') === 'closer'; } catch (e3) {} if (wantCloser) { var cbt = document.querySelector('#tabs [data-tab="closer"]'); if (cbt) cbt.click(); } }
+      else { repHTML(m); show('v-rep');
+        api('cz2Who', {}).then(function (r) { if (r && r.ok && r.closer && !state.isCloser) { state.isCloser = true; if (location.hash === '#closer') repTab = 'closer'; var ra = $('rep-app'); if (ra && state.repM) renderRep(state.repM, ra, false); } }); setTimeout(function () { if (!LD.data) api('leads', { tab: LD.tab }).then(function (r) { if (r.ok && !LD.data) { LD.data = r; LD.tab = r.tab; if (!LD.own) LD.own = r.tab; } }); }, 300); }
     });
   }
   function handleHash() {

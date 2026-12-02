@@ -22,6 +22,7 @@ async function run(b, admin, fn, time) {
     if (q.action === 'academy') out = { ok: true, passMark: 8, modules: [], videos: [] };
     if (q.action === 'adminOverview') out = { ok: false };
     if (q.action === 'adminPreviews') out = { ok: true, previews: [] };
+    if (q.action === 'cz2List') out = { ok: true, now: Date.now(), me: 'Harvey', counts: {}, labels: {}, rows: [], grabs: [], others: [], closers: [], admin: true };
     if (q.action === 'closerList') out = { ok: true, now: Date.now(), me: 'Harvey', counts: {}, labels: {}, rows: [] };
     r.fulfill({ contentType: 'application/json', body: JSON.stringify(out) });
   });

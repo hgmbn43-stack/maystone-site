@@ -21,9 +21,9 @@
   var isX = function (id) { return /^X-/.test(String(id || '')); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var DEMOS = {
-    DEMO1: { img: '../login/academy/img/demo1.jpg', name: 'Harbour Heating & Plumbing', trade: 'Plumber', url: 'https://hgmbn43-stack.github.io/maystone-previews/demo/DEMO1-harbour-heating-plumbing/' },
-    DEMO2: { img: '../login/academy/img/demo2.jpg', name: 'Downland Roofing', trade: 'Roofer', url: 'https://hgmbn43-stack.github.io/maystone-previews/demo/DEMO2-downland-roofing/' },
-    DEMO5: { img: '../login/academy/img/demo5.jpg', name: 'Brightwire Electrical', trade: 'Electrician', url: 'https://hgmbn43-stack.github.io/maystone-previews/demo/DEMO5-brightwire-electrical/' }
+    DEMO1: { img: 'academy/img/demo1.jpg', name: 'Harbour Heating & Plumbing', trade: 'Plumber', url: 'https://hgmbn43-stack.github.io/maystone-previews/demo/DEMO1-harbour-heating-plumbing/' },
+    DEMO2: { img: 'academy/img/demo2.jpg', name: 'Downland Roofing', trade: 'Roofer', url: 'https://hgmbn43-stack.github.io/maystone-previews/demo/DEMO2-downland-roofing/' },
+    DEMO5: { img: 'academy/img/demo5.jpg', name: 'Brightwire Electrical', trade: 'Electrician', url: 'https://hgmbn43-stack.github.io/maystone-previews/demo/DEMO5-brightwire-electrical/' }
   };
   var FACTS = [
     ['Testing yourself beats re-reading: 56% vs 42% remembered a week later.', 'Roediger & Karpicke, 2006'],

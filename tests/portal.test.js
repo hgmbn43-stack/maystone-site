@@ -18,7 +18,7 @@ const lead = () => ({ _row: 2, 'Lead ID': 'T0001', Business: 'Test Plumbing', Tr
 
 const czRow = (id, biz, extra) => Object.assign({ tab: 'Kyle', id, business: biz, trade: 'Plumber', town: 'Hove', phone: '07700 900001', section: 'today', due: true, why: 'Preview sent, not opened yet', bookedBy: 'kyle', links: { client: LINK, preview: LINK, monthly: 'https://buy.stripe.com/x', oneoff: 'https://buy.stripe.com/y' }, views: 0, tries: 0 }, extra || {});
 let WA_SENT = 0, REPLIED = false, NA = false;
-const czData = (admin) => ({ ok: true, now: Date.now(), me: admin ? 'Harvey' : 'kyle', counts: { today: 1 }, labels: {}, admin, shared: admin, meKey: admin ? 'harvey' : 'kyle',
+const czData = (admin) => ({ ok: true, canApprove: true, now: Date.now(), me: admin ? 'Harvey' : 'kyle', counts: { today: 1 }, labels: {}, admin, shared: admin, meKey: admin ? 'harvey' : 'kyle',
   closers: [{ key: 'harvey', name: 'Harvey' }, { key: 'fin', name: 'fin' }, { key: 'anil', name: 'Anil' }, { key: 'kyle', name: 'kyle' }],
   rows: [czRow('T0002', admin ? 'Harvey Own Ltd' : 'Kyle Own Ltd', Object.assign({ owner: admin ? 'harvey' : 'kyle', ownerName: admin ? 'Harvey' : 'kyle', wa: WA_SENT, waLast: WA_SENT ? Date.now() - 60000 : 0 }, REPLIED ? { replied: Date.now(), repliedOpen: true, why: 'Replied on WhatsApp just now – ring now' } : {}, NA ? { section: 'tried', due: false, tries: 1, lastTried: Date.now(), lastResult: 'No answer' } : {})),
     czRow('T0007', 'Seen Quiet Ltd', { views: 2, tries: 1, lastTried: Date.now() - 2 * 86400000, lastResult: 'No answer', due: false, section: 'tried', owner: admin ? 'harvey' : 'kyle' }),
@@ -47,6 +47,7 @@ async function session(b, admin, fn, closer) {
     if (q.action === 'cz2Who') out = (admin || closer) ? { ok: true, closer: true } : { ok: false, error: 'Only the admin can do that.' };
     if (q.action === 'cz2List' || q.action === 'cz2Take' || q.action === 'cz2Give' || q.action === 'cz2Log') out = (admin || closer) ? czData(admin) : { ok: false, error: 'Closers only.' };
     if (q.action === 'cz2Lead') out = { ok: true, emails: [] };
+    if (q.action === 'cz2Approve') out = { ok: true, note: 'Approved. It emails to them within 5 minutes.' };
     if (q.action === 'cz2Wa') { if ((q.set || 'new') === 'new') WA_SENT = Number(q.n) || 0; out = czData(admin); }
     if (q.action === 'cz2Reply') { REPLIED = true; out = czData(admin); }
     if (q.action === 'cz2Log' && q.act === 'na') { NA = true; out = czData(admin); }
@@ -147,6 +148,13 @@ async function openLead(p) {
     await p.locator('#r-closer [data-take]').first().click(); await p.waitForTimeout(800);
     const k = calls.filter(c => c.action === 'cz2Take').pop();
     check(!!k && k.id === 'T0003', 'Take it claims the lead');
+    await p.locator('#r-closer [data-czv=next]').click(); await p.waitForTimeout(300);
+    await p.locator('#r-closer [data-open]').first().click(); await p.waitForTimeout(500);
+    const ap = p.locator('#r-closer [data-approve]');
+    check(await ap.count() > 0, 'Approve button shows for a closer who can approve');
+    await ap.first().click(); await p.waitForTimeout(800);
+    const a2 = calls.filter(c => c.action === 'cz2Approve').pop();
+    check(!!a2 && a2.id === 'T0002', 'Approve sends the right lead');
   }, true);
   await session(b, false, async (p) => {                 // normal rep: no Closer tab
     await p.goto('http://localhost:' + PORT + '/login/'); await p.waitForTimeout(2500);

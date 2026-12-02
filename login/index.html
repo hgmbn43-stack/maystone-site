@@ -1525,7 +1525,8 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       (o.notes ? '<div class="cz-note"><small>Notes</small>' + esc(o.notes) + '</div>' : '') +
       (o.email ? '<div class="cz-note"><small>Their emails to us · ' + esc(o.email) + '</small>' + (mails ? (mails.length ? mails.map(function (m) { return '<div class="cz-mail"><b>' + esc(m.when) + '</b> · ' + esc(m.subject) + '<br>' + esc(m.text) + '</div>'; }).join('') : 'Nothing from them yet.') : 'Checking…') + '</div>' : '') +
       '<div class="cz-lab">Tap to copy a link</div><div class="cz-links">' + (o.links.client ? '<button type="button" class="btn out" data-copy="client">Preview</button>' : '<span></span>') + '<button type="button" class="btn out" data-copy="monthly">Monthly</button><button type="button" class="btn out" data-copy="oneoff">One-off</button></div>' +
-      '<div class="cz-txt">' + (o.links.preview ? '<a class="btn out" href="' + esc(o.links.preview) + '" target="_blank" rel="noopener">Open preview</a>' : '<span></span>') + (mobile ? '<a class="btn out" data-sms href="sms:' + esc(telOf(o.phone)) + '?&body=' + encodeURIComponent(czMsg(o)) + '">Text them</a>' : '<button type="button" class="btn out" data-copy="text">Copy text</button>') + '</div></div>';
+      '<div class="cz-txt">' + (o.links.preview ? '<a class="btn out" href="' + esc(o.links.preview) + '" target="_blank" rel="noopener">Open preview</a>' : '<span></span>') + (mobile ? '<a class="btn out" data-sms href="sms:' + esc(telOf(o.phone)) + '?&body=' + encodeURIComponent(czMsg(o)) + '">Text them</a>' : '<button type="button" class="btn out" data-copy="text">Copy text</button>') + '</div>' +
+      (CZ.data && CZ.data.canApprove && !o.sent && o.links.client ? '<button type="button" class="btn acc" data-approve style="width:100%;margin-top:10px">Approve &amp; email them the preview</button>' : '') + '</div>';
   }
   function czNextHTML() {
     var r = CZ.data, c = r.counts, q = czQueue(), o = q[0];
@@ -1652,6 +1653,8 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     if (e.target.closest('[data-czr]')) { loadCloser(); return; }
     var card = e.target.closest('.cz-card'); if (!card) return;
     var k = card.dataset.k, o = czFind(k); if (!o) return;
+    var apv = e.target.closest('[data-approve]');
+    if (apv) { apv.disabled = true; apv.textContent = 'Approving…'; api('cz2Approve', { tab: o.tab, id: o.id }).then(function (r) { if (!r.ok) { apv.disabled = false; apv.textContent = 'Approve & email them the preview'; msToast('<b>Not approved</b><span>' + esc(r.error || 'Try again.') + '</span>'); return; } o.sent = /sent/i.test(r.note || ''); apv.textContent = '✓ ' + (r.note || 'Approved'); msToast('<b>' + esc(o.business) + '</b><span>' + esc(r.note || 'Approved.') + '</span>'); }); return; }
     if (e.target.closest('[data-take]')) { czOwn(o, 'take', '', card); return; }
     var gv = e.target.closest('[data-give]'); if (gv) { czOwn(o, 'give', gv.dataset.give, card); return; }
     if (e.target.closest('[data-skip]')) { CZ.skip[k] = Date.now(); CZ.open = null; CZ.cbFor = null; CZ.flags = { vm: false, text: false }; drawCloser(); window.scrollTo({ top: czEl().getBoundingClientRect().top + scrollY - 80 }); return; }
@@ -1943,7 +1946,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     var name = function (d) { if (!d) return 'Older (no date)'; if (d === today) return 'Today'; if (d === yest) return 'Yesterday'; var p = d.split('-'), x = new Date(+p[0], +p[1] - 1, +p[2]); return DAYS[(x.getDay() + 6) % 7] + ' ' + x.getDate() + ' ' + MONTHS[x.getMonth()]; };
     $('a-previews').innerHTML = order.map(function (d) {
       return '<div class="pv-day">' + name(d) + ' <small>' + days[d].length + (days[d].length === 1 ? ' preview' : ' previews') + '</small></div><div class="pv-list">' + days[d].map(function (l) {
-        var st = pvStatus(l), i = all.indexOf(l), t = l._booked ? new Date(l._booked) : null, can = !(state.me && state.me.manager);
+        var st = pvStatus(l), i = all.indexOf(l), t = l._booked ? new Date(l._booked) : null, can = !(state.me && state.me.manager) || !!state.canApprove;
         return '<div class="pv-card ' + (st[0] === 'todo' ? 'todo' : '') + (PV.flash[l._key] && Date.now() - PV.flash[l._key] < 120000 ? ' new' : '') + '"><div><div class="pv-name">' + esc(l['Business']) + '</div><div class="pv-sub">' + esc([l['Trade'], l['Town']].filter(function (x) { return x; }).join(' · ')) + '</div></div><span class="pv-st ' + st[0] + '">' + esc(st[1]) + '</span>' +
           '<div class="pv-acts">' + (l['Preview link'] ? '<a class="btn out" href="' + esc(l['Preview link']) + (String(l['Preview link']).indexOf('?') === -1 ? '?me' : '&me') + '" target="_blank" rel="noopener">Open preview</a>' : '') +
           (st[0] === 'todo' && can ? '<button type="button" class="btn acc" data-pv="' + i + '">Approve</button>' : '') +
@@ -1996,7 +1999,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   $('pv-filters').addEventListener('click', function (e) { var b = e.target.closest('[data-pvf]'); if (!b) return; PV.filter = b.dataset.pvf; drawPreviews(); });
   $('a-previews').addEventListener('click', function (e) {
     var c = e.target.closest('[data-pv]'); if (!c) return; var l = state.previews[+c.dataset.pv]; busy(c, true, 'Approving…');
-    api('saveLead', { tab: l.tab, row: l._row, id: l['Lead ID'], fields: { 'Approved (Harvey)': true } }).then(function (r) {
+    (state.me && state.me.manager ? api('cz2Approve', { tab: l.tab, id: l['Lead ID'] }) : api('saveLead', { tab: l.tab, row: l._row, id: l['Lead ID'], fields: { 'Approved (Harvey)': true } })).then(function (r) {
       if (!r.ok) { busy(c, false); return adminSay(r); }
       l['Approved (Harvey)'] = true; drawPreviews();
       msToast('<b>' + esc(l['Business']) + '</b><span>Approved. It sends within 5 minutes.</span>');
@@ -2047,7 +2050,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       pwBanner(m); if (window.MSPush) MSPush.start(api);
       $('who-name').textContent = m.user.name || m.user.email; $('who-role').textContent = m.user.role;
       document.body.classList.toggle('mgr', !!m.manager);
-      if (m.admin) { show('v-admin'); apiFast('adminOverview', {}, function (o) { if (o.ok) renderAdmin(o); else say($('admin-msg'), o.error, false); }); setTimeout(function () { loadPreviews(true); if (!CZ.data) loadCloser(true); }, 300); var wantCloser = location.hash === '#closer'; try { wantCloser = wantCloser || localStorage.getItem('maystone.atab') === 'closer'; } catch (e3) {} if (wantCloser) { var cbt = document.querySelector('#tabs [data-tab="closer"]'); if (cbt) cbt.click(); } }
+      if (m.admin) { show('v-admin'); if (m.manager) api('cz2Who', {}).then(function (r) { if (r && r.ok && r.approve) { state.canApprove = true; if (state.previews) drawPreviews(); } }); apiFast('adminOverview', {}, function (o) { if (o.ok) renderAdmin(o); else say($('admin-msg'), o.error, false); }); setTimeout(function () { loadPreviews(true); if (!CZ.data) loadCloser(true); }, 300); var wantCloser = location.hash === '#closer'; try { wantCloser = wantCloser || localStorage.getItem('maystone.atab') === 'closer'; } catch (e3) {} if (wantCloser) { var cbt = document.querySelector('#tabs [data-tab="closer"]'); if (cbt) cbt.click(); } }
       else { repHTML(m); show('v-rep');
         api('cz2Who', {}).then(function (r) { if (r && r.ok && r.closer && !state.isCloser) { state.isCloser = true; if (location.hash === '#closer') repTab = 'closer'; var ra = $('rep-app'); if (ra && state.repM) renderRep(state.repM, ra, false); } }); setTimeout(function () { if (!LD.data) api('leads', { tab: LD.tab }).then(function (r) { if (r.ok && !LD.data) { LD.data = r; LD.tab = r.tab; if (!LD.own) LD.own = r.tab; } }); }, 300); }
     });

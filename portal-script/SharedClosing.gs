@@ -14,6 +14,10 @@
  */
 var CZ2_EXTRA = ['asund23@gmail.com', 'kylejones170904@gmail.com'];   // closers who aren't Admin/Manager
 
+// Who can approve a preview (ticks "Approved (Harvey)", which emails it to the customer within 5 minutes). Harvey always can.
+var CZ2_APPROVERS = ['kamronmirgajadhar@gmail.com', 'asund23@gmail.com', 'kylejones170904@gmail.com'];   // 2 Dec, Harvey's say-so
+function cz2CanApprove_(u) { return !!u && (u.Role === 'Admin' || (u.Status === 'Active' && CZ2_APPROVERS.indexOf(cleanEmail_(u.Email)) !== -1)); }
+
 function isCloser_(u) {
   if (!u) return false;
   if (isStaff_(u)) return true;
@@ -58,7 +62,7 @@ function cz2Split_(me, r) {
   r.closers = cl.map(function (c) { return { key: c.key, name: c.first }; });
   return r;
 }
-function cz2List_(me) { return cz2Split_(me, closerApplyLocks_(me, closerList_(me))); }
+function cz2List_(me) { var r = cz2Split_(me, closerApplyLocks_(me, closerList_(me))); if (r && r.ok) r.canApprove = cz2CanApprove_(me); return r; }
 
 /** The lead's row on its rep tab (for owner checks and writing Closer). */
 function cz2Row_(tab, id) {
@@ -102,12 +106,12 @@ function cz2Stats_(me) {
 
 function cz2_(me, a, req, lock) {
   if (!isCloser_(me)) return { ok: false, error: 'Closers only.' };
-  if (a === 'cz2Who') return { ok: true, closer: true };
+  if (a === 'cz2Who') return { ok: true, closer: true, approve: cz2CanApprove_(me) };
   if (a === 'cz2List') return cz2List_(me);
   if (a === 'cz2Lead') return closerLead_(me, req.email);
   if (a === 'cz2Lock') return closerLock_(me, req.tab, req.id);
   if (a === 'cz2Stats') return cz2Stats_(me);
-  if (a !== 'cz2Log' && a !== 'cz2Take' && a !== 'cz2Give' && a !== 'cz2Wa' && a !== 'cz2Reply') return { ok: false, error: 'Unknown action.' };
+  if (a !== 'cz2Log' && a !== 'cz2Take' && a !== 'cz2Give' && a !== 'cz2Wa' && a !== 'cz2Reply' && a !== 'cz2Approve') return { ok: false, error: 'Unknown action.' };
   lock.waitLock(20000);
   var cl = cz2Closers_(), mine = cz2Me_(me, cl), x = cz2Row_(req.tab, req.id);
   if (!x) return { ok: false, error: 'That lead has moved. Refresh and try again.' };
@@ -121,6 +125,20 @@ function cz2_(me, a, req, lock) {
     try { CacheService.getScriptCache().remove('lk:' + req.tab + '|' + req.id); } catch (e) {}
     log_(me.Email, 'closer give', String(req.id) + ' → ' + names[to]);
     return cz2List_(me);
+  }
+  if (a === 'cz2Approve') {
+    if (!cz2CanApprove_(me)) return { ok: false, error: 'Only Harvey, Kamron, Kyle and Anil can approve previews.' };
+    if (!mine.shared && owner && owner !== mine.key) return { ok: false, error: 'This one is ' + (names[owner] || x.closer) + '\'s. Ask them to approve it.' };
+    var hv = x.sh.getRange(x.row, 1, 1, x.head.length).getValues()[0], col = function (h) { return x.head.indexOf(h); };
+    var ca = col('Approved (Harvey)'), cl2 = col('Preview link'), co = col('Outcome'), cs = col('Sent to client');
+    if (ca === -1) return { ok: false, error: 'No Approved column on that tab.' };
+    if (co === -1 || !/^yes/i.test(String(hv[co]).trim())) return { ok: false, error: 'They haven\'t said yes to a preview.' };
+    if (cl2 === -1 || !String(hv[cl2]).trim()) return { ok: false, error: 'The preview link isn\'t ready yet. Try again in a few minutes.' };
+    if (cs !== -1 && String(hv[cs]).trim()) return { ok: true, note: 'Already sent ' + String(hv[cs]).trim() + '.' };
+    if (hv[ca] === true) return { ok: true, note: 'Already approved. It sends within 5 minutes.' };
+    x.sh.getRange(x.row, ca + 1).setValue(true);
+    log_(me.Email, 'approved preview', String(req.id) + ' (' + req.tab + ')');
+    return { ok: true, note: 'Approved. It emails to them within 5 minutes.' };
   }
   if (a === 'cz2Take') {
     if (owner && owner !== mine.key && !mine.admin) return { ok: false, error: (names[owner] || x.closer) + ' already has this one.' };

@@ -90,6 +90,7 @@ async function run(b, role, device, fn) {
     check(await vis() === 'p-soon' && /Coming soon/.test(await p.locator('#pn-p-soon').innerText()) && await p.locator('#pn-sub').isHidden(), 'Garrard Construction is an empty "coming soon" page'); await shot('6-garrard');
     await p.locator('[data-pntop=team]').click(); await p.waitForTimeout(200);
     check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Logins|Team map|Group calls' && await vis() === 'team', 'Team has Logins, Team map, Group calls');
+    { const sec = await p.locator('#a-users .u-sec').allInnerTexts(); check(sec.length === 2 && /Active team \(6\)/.test(sec[0]) && /Left \(0\)/.test(sec[1]), 'Logins: two sections, Active team and Left'); check(await p.locator('#a-users .u-total').count() === 1, 'Logins: a total row for the active team'); }
     await p.locator('[data-pnsub=events]').click(); await p.waitForTimeout(200); check(await vis() === 'events', 'Team › Group calls opens');
     await p.locator('[data-pnsub=teammap]').click(); await p.waitForTimeout(200); check(await vis() === 'teammap', 'Team › Team map opens (whole tree)'); await shot('7-team');
     await p.locator('[data-pntop=academy]').click(); await p.waitForTimeout(200); check(await vis() === 'academy', 'Academy opens');

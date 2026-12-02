@@ -45,7 +45,9 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;vertical-align:-1px;border:3px solid}
 aside{background:var(--card);border-left:1px solid var(--line);overflow-y:auto;padding:14px 14px 30px}
 .tabs{display:flex;gap:6px;margin-bottom:12px}
-.tabs button{flex:1;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font:700 13px Nunito,sans-serif;white-space:nowrap;padding:0 6px;color:var(--ink);cursor:pointer}
+.tfil{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.tfil button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;font:700 13px Nunito,sans-serif;color:var(--ink);cursor:pointer}.tfil button span{color:var(--soft);margin-left:3px}.tfil button.on{background:var(--ink);border-color:var(--ink);color:#fff}.tfil button.on span{color:#C9D2DF}
+.item.gone{cursor:default}.item.gone:hover{border-color:var(--line)}.item.gone .t small{display:block;color:var(--soft);font-size:13px}
+.tabs button{flex:1;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font:700 12.5px Nunito,sans-serif;white-space:nowrap;padding:0 4px;color:var(--ink);cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 h2{font-size:15px;font-weight:800;margin:16px 0 6px;display:flex;align-items:center;gap:8px}
 h2 .n{background:var(--bg);border-radius:99px;padding:0 8px;font-size:13px}
@@ -132,9 +134,10 @@ body.embed header h1{display:none}
   </div>
   <aside id="side">
     <div class="tabs" role="tablist">
-      <button role="tab" id="t-att" aria-selected="true">Needs a hand</button>
-      <button role="tab" id="t-top" aria-selected="false">Top this week</button>
+      <button role="tab" id="t-att" aria-selected="true">Needs help</button>
+      <button role="tab" id="t-top" aria-selected="false">This week</button>
       <button role="tab" id="t-app" aria-selected="false">Applications</button>
+      <button role="tab" id="t-team" aria-selected="false">Team</button>
     </div>
     <div id="panel"></div>
   </aside>
@@ -163,7 +166,7 @@ const NS='http://www.w3.org/2000/svg';
 const COL={other:'#C3CAD6',dialling:'#22A45D',quiet:'#E39B12',stuck:'#E0483D',new:'#3B6FE0',applied:'#98A1B0',amb:'#7B5CD6',boss:'#F26A2E'};
 const BG={other:'#F1F3F6',dialling:'#E3F5EA',quiet:'#FDF1D9',stuck:'#FCE6E3',new:'#E5EDFC',applied:'#F1F3F6',amb:'#EEE9FB',boss:'#F26A2E'};
 const LABEL={other:'Maystone team',dialling:'Green',quiet:'Yellow',stuck:'Red',new:'Just joined',applied:'Applied, no login yet',amb:'Ambassador',boss:'Founder'};
-let data=null,people=[],byName={},today=null,view={x:0,y:0,k:1},selected=null,tab='att',lastStamp='';
+let data=null,people=[],byName={},today=null,view={x:0,y:0,k:1},selected=null,tab='att',lastStamp='',teamFil='active';
 
 const D=s=>new Date(s.slice(0,10)+'T12:00:00');
 function workdaysBetween(a,b){let n=0;const d=new Date(a);d.setDate(d.getDate()+1);while(d<b){const w=d.getDay();if(w&&w<6)n++;d.setDate(d.getDate()+1);}return n;}
@@ -337,8 +340,23 @@ function topList(){
    <h2>Previews booked this week</h2>${prev.map(p=>item(p,p.wkPrev,'previews since Monday '+trend(p.wkPrev,p.lwPrevSame))).join('')||'<p class="hint">None yet this week.</p>'}
    <h2>Sales</h2>${sales.map(p=>item(p,p.sales,(p.wkSales?p.wkSales+' this week · ':'')+'sales all time')).join('')||'<p class="hint">No sales logged yet.</p>'}
    <h2>Biggest teams</h2>${leads.map(({p,n,c,cp})=>item(p,n+(n===1?' person':' people'),p.other?(p.team||p.name+"'s team"):`${c} team calls this week ${trend(c,cp)}`)).join('')}
-   <h2>Ambassadors</h2><ul class="small">${(data.ambassadors||[]).map(a=>`<li>${esc(a.name)} <span>${esc(a.where)}</span></li>`).join('')}</ul>
-   <h2>Left the team</h2><ul class="small">${(data.left||[]).map(a=>`<li>${esc(a.name)} <span>${esc(a.note)}</span></li>`).join('')}</ul>`;
+`;
+}
+// Team tab: the whole roster, split by Active / Ambassadors / Left (Left = left, paused or hidden from the map).
+function teamList(){
+  const act=people.filter(p=>p.under&&!p.other&&p.stage!=='applied').sort((a,b)=>a.name.localeCompare(b.name));
+  const amb=data.ambassadors||[], left=(data.left||[]).filter(a=>a.status!=='Hidden'), hid=(data.left||[]).filter(a=>a.status==='Hidden');
+  const groups=[['active','Active',act.length],['amb','Ambassadors',amb.length],['left','Left',left.length],['hid','Hidden',hid.length]].filter(g=>g[0]==='active'||g[2]);
+  if(!groups.some(g=>g[0]===teamFil))teamFil='active';
+  const chips=`<div class="tfil">${groups.map(([k,l,n])=>`<button type="button" data-tf="${k}" class="${teamFil===k?'on':''}">${l} <span>${n}</span></button>`).join('')}</div>`;
+  const when=d=>d?esc(String(d).slice(0,10)):'–';
+  const gone=a=>`<div class="item gone"><span class="av s-other">${esc(initials(a))}</span><span class="t"><b>${esc(a.full||a.name)}</b><small>${esc(a.note||'')}${a.under?' · was under '+esc(a.under):''}</small><small>${a.joined?'joined '+when(a.joined):''}${a.lastAt?' · last call '+esc(ago(a.lastAt)):' · no calls logged'}${a.prevAll?' · '+a.prevAll+' previews':''}${a.sales?' · '+a.sales+' sales':''}</small></span></div>`;
+  let body='';
+  if(teamFil==='active')body=act.map(p=>item(p,(p.wkCalls||0)+' this week',(p.role||'Rep')+(p.under?' · under '+p.under:''))).join('')||'<p class="hint">Nobody yet.</p>';
+  if(teamFil==='amb')body=`<ul class="small">${amb.map(a=>`<li>${esc(a.name)} <span>${esc(a.where||'')}</span></li>`).join('')}</ul>`;
+  if(teamFil==='left')body=`<p class="hint">Left or paused logins. Their people moved up to whoever was above them.</p>`+left.map(gone).join('');
+  if(teamFil==='hid')body=`<p class="hint">Still Active in the portal, but hidden from the map in the Team map tab.</p>`+hid.map(gone).join('');
+  return chips+body;
 }
 function detail(p){
   if(p.other){const t=down(p.name).filter(q=>q.stage!=='applied');return `<button class="back" id="back">← Back to the list</button><div class="card"><div class="top"><span class="av s-${status(p)}">${esc(initials(p))}</span><div><h3>${esc(p.full||p.name)}</h3><div class="sub">${esc(p.role||'Rep')}${p.team?' · '+esc(p.team):''}</div></div></div><div class="rows">${p.under?`<div><span>Sits under</span><b>${esc(p.under)}</b></div>`:''}${t.length?`<div><span>Team</span><b>${t.length} people</b></div>`:''}</div><p class="hint" style="margin-top:10px">You can only see stats for your own team.</p></div>`;}
@@ -399,8 +417,8 @@ function appsList(){
 }
 function renderPanel(){
   if(!data)return;
-  ['att','top','app'].forEach(t=>$('t-'+t).setAttribute('aria-selected',tab===t));
-  $('panel').innerHTML=selected&&byName[selected]?detail(byName[selected]):tab==='att'?attention():tab==='top'?topList():appsList();
+  ['att','top','app','team'].forEach(t=>$('t-'+t).setAttribute('aria-selected',tab===t));
+  $('panel').innerHTML=selected&&byName[selected]?detail(byName[selected]):tab==='att'?attention():tab==='top'?topList():tab==='team'?teamList():appsList();
 }
 function select(name){selected=name;draw();renderPanel();}
 
@@ -544,10 +562,11 @@ $('panel').addEventListener('submit',async e=>{
 });
 $('panel').addEventListener('click',async e=>{
   if(e.target.id==='e-link'){const p=byName[selected];const msg=$('e-msg');msg.textContent='Sending…';try{const r=await api({action:'adminSendLink',session,email:p.edit.email});msg.textContent=r.ok?(r.message||'Login link sent.'):(r.error||'Could not send.');}catch(err){msg.textContent='Couldn\'t reach the portal.';}return;}
-const b=e.target.closest('[data-go]');if(b){focus(b.dataset.go);return;}if(e.target.id==='back'){selected=null;draw();renderPanel();}});
+const tf=e.target.closest('[data-tf]');if(tf){teamFil=tf.dataset.tf;renderPanel();return;}const b=e.target.closest('[data-go]');if(b){focus(b.dataset.go);return;}if(e.target.id==='back'){selected=null;draw();renderPanel();}});
 $('t-att').onclick=()=>{tab='att';selected=null;draw();renderPanel();};
 $('t-top').onclick=()=>{tab='top';selected=null;draw();renderPanel();};
 $('t-app').onclick=()=>{tab='app';selected=null;draw();renderPanel();};
+$('t-team').onclick=()=>{tab='team';selected=null;draw();renderPanel();};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&selected){selected=null;draw();renderPanel();}});
 new ResizeObserver(()=>{if(!people.length)return;if(!fitted)fit();else apply();}).observe(map);
 boot();

@@ -179,8 +179,9 @@ function teamModel_() {
   users.forEach(function (u) {
     var r = row(u.name);
     if (!visible(u)) {
-      if (u.status !== 'Active') left.push({ name: u.name, note: u.status === 'Left' ? 'left the team' : 'login ' + u.status.toLowerCase() });
-      else if (r.note && !r.ambassador) left.push({ name: u.name, note: r.note });
+      var lf = { name: u.name, full: u.full, under: u.under || '', joined: u.joined, lastLogin: u.lastLogin, lastAt: u.lastAt, prevAll: u.prevAll || 0, sales: u.sales || 0 };
+      if (u.status !== 'Active') left.push(Object.assign(lf, { status: u.status, note: u.status === 'Left' ? 'left the team' : 'login ' + u.status.toLowerCase() }));
+      else if (r.note && !r.ambassador) left.push(Object.assign(lf, { status: 'Hidden', note: r.note }));
       return;
     }
     var p = { key: u.key, name: u.name, full: u.full, under: u.under ? upTo(u.under) : '', role: u.founder ? 'Founder' : (r.role || (u.role === 'Manager' ? 'Manager' : 'Rep')), team: r.team || '',

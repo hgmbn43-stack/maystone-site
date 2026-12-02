@@ -54,7 +54,7 @@ async function run(b, role, device, fn) {
   check(!errs.length, role + ' page has no script errors' + (errs[0] ? ': ' + errs[0] : '')); await ctx.close();
 }
 (async () => {
-  const b = await chromium.launch(), U = 'http://localhost:' + PORT + '/login-test/';
+  const b = await chromium.launch(), U = 'http://localhost:' + PORT + '/' + (process.env.COPY || 'login-test') + '/';
   await run(b, 'partner', 'iPhone 13', async (p, shot) => {
     await p.goto(U); await p.waitForSelector('.pt-tabs', { timeout: 8000 });
     check(await p.locator('#v-partner').isVisible() && await p.locator('#v-rep').isHidden() && await p.locator('#v-admin').isHidden(), 'partner: only the partner view shows (no rep or admin view)');

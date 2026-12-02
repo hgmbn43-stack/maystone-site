@@ -6,6 +6,7 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var B = function () { return window.MSBridge || {}; };
   var toast = function (h, ok) { if (B().toast) B().toast(h, ok); };
+  var cap = function (s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); };
   var gbp = function (n) { n = Number(n || 0); return '£' + n.toLocaleString('en-GB', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
   var usd = function (n) { return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var P = { root: null, tab: 'bookings', preview: false, me: null, bookings: null, home: null, leads: null, st: null, filter: 'todo', open: null, up: null, q: '', timer: null };
@@ -57,7 +58,7 @@
   }
   function card(b) {
     var open = P.open === b.id, due = todo(b), past = b.at < Date.now();
-    var h = '<div class="pt-card" data-bid="' + esc(b.id) + '"><div class="pt-row"><div><h3>' + esc(b.clinic) + '</h3><div class="pt-meta">' + esc(b.uk) + ' UK' + (b.theirs ? ' · ' + esc(b.theirs) + ' their time' : '') + '</div><div class="pt-meta">' + esc([b.owner, [b.city, b.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')) + ' · booked by ' + esc(b.by) + '</div></div>' +
+    var h = '<div class="pt-card" data-bid="' + esc(b.id) + '"><div class="pt-row"><div><h3>' + esc(b.clinic) + '</h3><div class="pt-meta">' + esc(b.uk) + ' UK' + (b.theirs ? ' · ' + esc(b.theirs) + ' their time' : '') + '</div><div class="pt-meta">' + esc([b.owner, [b.city, b.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')) + ' · booked by ' + esc(cap(b.by)) + '</div></div>' +
       '<span class="pt-st ' + (due ? 'due' : esc(b.result)) + '">' + (due ? 'Needs a result' : esc(b.result) + (b.result === 'Closed' && b.cash !== '' ? ' ' + gbp(b.cash) : '')) + '</span></div>';
     if (past && b.result !== 'Cancelled' && b.result !== 'Rescheduled') {
       h += '<div class="pt-acts">' + (b.result !== 'Held' ? '<button type="button" data-res="Held" class="go">✓ Held</button>' : '') + (b.result !== 'No-show' ? '<button type="button" data-res="No-show">No-show</button>' : '') +
@@ -88,7 +89,7 @@
   function statTable(rows, live) {
     if (!rows.length) return '<p class="pt-empty">No calls yet.</p>';
     var tot = { dials: 0, talked: 0, booked: 0, held: 0, closed: 0, mins: 0 }; rows.forEach(function (r) { Object.keys(tot).forEach(function (k) { tot[k] += r[k] || 0; }); });
-    var row = function (r, b) { var t = b ? 'th' : 'td'; return '<tr><' + t + '>' + (live && r.onCall ? '<span class="pt-dot" title="On a call"></span>' : '') + esc(r.name) + '</' + t + '><td class="n">' + r.dials + '</td><td class="n">' + r.talked + '</td><td class="n">' + r.booked + '</td><td class="n">' + r.held + '</td><td class="n">' + r.closed + '</td><td class="n">' + r.mins + '</td></tr>'; };
+    var row = function (r, b) { var t = b ? 'th' : 'td'; return '<tr><' + t + '>' + (live && r.onCall ? '<span class="pt-dot" title="On a call"></span>' : '') + esc(cap(r.name)) + '</' + t + '><td class="n">' + r.dials + '</td><td class="n">' + r.talked + '</td><td class="n">' + r.booked + '</td><td class="n">' + r.held + '</td><td class="n">' + r.closed + '</td><td class="n">' + r.mins + '</td></tr>'; };
     return '<div class="pt-scroll"><table class="pt-table"><thead><tr><th>Rep</th><th class="n">Dials</th><th class="n">Talked</th><th class="n">Booked</th><th class="n">Held</th><th class="n">Closed</th><th class="n">Talk mins</th></tr></thead><tbody>' + rows.map(function (r) { return row(r); }).join('') + row(Object.assign({ name: 'Total' }, tot), true) + '</tbody></table></div>';
   }
   function drawStats() {
@@ -106,7 +107,7 @@
     var up = P.bookings.filter(function (b) { return b.at >= today.getTime() && b.result !== 'Cancelled' && b.result !== 'Rescheduled'; }).sort(function (a, b) { return a.at - b.at; }), days = {}, order = [];
     up.forEach(function (b) { if (!days[b.day]) { days[b.day] = []; order.push(b.day); } days[b.day].push(b); });
     body().innerHTML = order.map(function (d) { var dt = new Date(days[d][0].at); return '<div class="pt-day">' + dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' }) + '</div>' +
-      days[d].map(function (b) { return '<div class="pt-slot"><time>' + esc(b.time) + '</time><div><b>' + esc(b.clinic) + '</b><div class="pt-meta">' + esc([b.owner, b.theirs ? b.theirs + ' their time' : '', b.host, 'booked by ' + b.by].filter(Boolean).join(' · ')) + '</div></div></div>'; }).join(''); }).join('') ||
+      days[d].map(function (b) { return '<div class="pt-slot"><time>' + esc(b.time) + '</time><div><b>' + esc(b.clinic) + '</b><div class="pt-meta">' + esc([b.owner, b.theirs ? b.theirs + ' their time' : '', b.host, 'booked by ' + cap(b.by)].filter(Boolean).join(' · ')) + '</div></div></div>'; }).join(''); }).join('') ||
       '<p class="pt-empty">No calls booked from today onwards.</p>';
     body().insertAdjacentHTML('beforeend', '<p class="pt-note">Times are UK. Each booking is also in your Google Calendar with the rep\'s brief.</p>');
   }
@@ -130,7 +131,7 @@
       (u.sum.done || u.sum.dry ? '<div><b>' + esc(u.sum.message) + '</b></div>' : '<div class="pt-acts"><button type="button" class="go" data-upgo="1"' + (u.sum.add ? '' : ' disabled') + '>Add ' + u.sum.add + ' leads</button><button type="button" data-upno="1">Cancel</button></div>') + '</div>';
     h += '</div><h2 class="pt-h2">Call notes</h2><input class="pt-in" data-q placeholder="Search a clinic…" value="' + esc(P.q) + '" style="margin-bottom:10px">';
     var q = P.q.toLowerCase(), list = P.leads.filter(function (l) { return !q || String(l.clinic).toLowerCase().indexOf(q) !== -1; }).slice(0, 60);
-    h += '<div id="pt-leadlist">' + (list.map(function (l) { return '<div class="pt-card" data-lid="' + esc(l.id) + '" style="cursor:pointer"><div class="pt-row"><div><h3>' + esc(l.clinic) + '</h3><div class="pt-meta">' + esc([[l.city, l.state].filter(Boolean).join(', '), l.tries + ' call' + (l.tries === 1 ? '' : 's'), l.rep ? 'rep: ' + l.rep : ''].filter(Boolean).join(' · ')) + '</div></div><span class="pt-st">' + esc(l.status) + '</span></div><div data-lbody></div></div>'; }).join('') || '<p class="pt-empty">No called leads match.</p>') + '</div>';
+    h += '<div id="pt-leadlist">' + (list.map(function (l) { return '<div class="pt-card" data-lid="' + esc(l.id) + '" style="cursor:pointer"><div class="pt-row"><div><h3>' + esc(l.clinic) + '</h3><div class="pt-meta">' + esc([[l.city, l.state].filter(Boolean).join(', '), l.tries + ' call' + (l.tries === 1 ? '' : 's'), l.rep ? 'rep: ' + cap(l.rep) : ''].filter(Boolean).join(' · ')) + '</div></div><span class="pt-st">' + esc(l.status) + '</span></div><div data-lbody></div></div>'; }).join('') || '<p class="pt-empty">No called leads match.</p>') + '</div>';
     body().innerHTML = h;
   }
   function openLead(cardEl) {
@@ -141,7 +142,7 @@
       var l = r.lead, br = Object.keys(BRIEF).filter(function (k) { return l.brief && l.brief[k]; }).map(function (k) { return '<div><b>' + BRIEF[k] + ':</b> ' + esc(l.brief[k]) + '</div>'; }).join('');
       box.innerHTML = '<div class="pt-brief">' + (l.notes ? '<div><b>Rep\'s notes:</b> ' + esc(l.notes) + '</div>' : '<div class="pt-note">No notes written yet.</div>') + (l.spokeTo ? '<div><b>Spoke to:</b> ' + esc(l.spokeTo) + '</div>' : '') + (l.askFor ? '<div><b>Ask for:</b> ' + esc(l.askFor) + '</div>' : '') + (l.bestTime ? '<div><b>Best time for the owner:</b> ' + esc(l.bestTime) + '</div>' : '') +
         (l.callBack ? '<div><b>Call back:</b> ' + esc(l.callBack) + ' UK</div>' : '') + (l.booked ? '<div><b>Booked call:</b> ' + esc(l.booked) + ' UK' + (l.result ? ' (' + esc(l.result) + ')' : '') + '</div>' : '') + br + (l.nuvoraNotes ? '<div><b>Your notes on the lead:</b> ' + esc(l.nuvoraNotes) + '</div>' : '') +
-        '<div><b>Calls:</b></div>' + (r.calls.map(function (c) { return '<div>' + esc(c.when) + ' · ' + esc(c.rep) + ' · ' + (c.secs ? Math.floor(c.secs / 60) + 'm ' + (c.secs % 60) + 's' : 'no answer') + (c.result ? ' · ' + esc(c.result) : '') + '</div>'; }).join('') || '<div class="pt-note">None logged.</div>') +
+        '<div><b>Calls:</b></div>' + (r.calls.map(function (c) { return '<div>' + esc(c.when) + ' · ' + esc(cap(c.rep)) + ' · ' + (c.secs ? Math.floor(c.secs / 60) + 'm ' + (c.secs % 60) + 's' : 'no answer') + (c.result ? ' · ' + esc(c.result) : '') + '</div>'; }).join('') || '<div class="pt-note">None logged.</div>') +
         '<div class="pt-note">Calls aren\'t recorded, so there\'s nothing to listen to: these are the reps\' written notes.</div></div>';
     });
   }

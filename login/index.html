@@ -633,6 +633,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
   <!-- Rep dashboard -->
   <section id="v-rep" hidden><div id="rep-app"></div></section>
+  <section id="v-partner" class="wrap" hidden><div id="partner-app"></div></section>
 
   <!-- Admin dashboard -->
   <section id="v-admin" hidden>
@@ -792,7 +793,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
 <script src="academy-extra.js"></script><script src="academy.js"></script>
 <script>window.NV_API = 'https://script.google.com/macros/s/AKfycbxH9utj2bLpS5FyX1Ji8nh_JA1py97--XyiJyHhnM7W7RpikakkfJui-9y-tIt7Hz69Sg/exec';</script>
-<script src="nuvora.js"></script>
+<script src="nuvora.js"></script><script src="partner.js"></script>
 <script src="push.js"></script>
 <script>
 (function () {
@@ -804,7 +805,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   var money = function (n) { n = Number(n || 0); return '£' + n.toLocaleString('en-GB', { maximumFractionDigits: 0 }); };
   function store(v) { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) {} }
   function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
-  function show(id) { ['v-login', 'v-loading', 'v-rep', 'v-admin'].forEach(function (v) { $(v).hidden = v !== id; }); document.body.classList.toggle('in', id === 'v-rep'); if (id === 'v-login' || id === 'v-loading') $('pw-banner').hidden = true; $('back').hidden = id !== 'v-login'; $('who').hidden = id === 'v-login' || id === 'v-loading'; }
+  function show(id) { ['v-login', 'v-loading', 'v-rep', 'v-admin', 'v-partner'].forEach(function (v) { $(v).hidden = v !== id; }); document.body.classList.toggle('in', id === 'v-rep'); if (id === 'v-login' || id === 'v-loading') $('pw-banner').hidden = true; $('back').hidden = id !== 'v-login'; $('who').hidden = id === 'v-login' || id === 'v-loading'; }
   function say(el, text, ok) { el.hidden = !text; el.textContent = text || ''; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
 
   function msConfetti() {
@@ -2051,8 +2052,9 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       state.me = m;
       if (booted) return;   // a fresher copy just replaces the saved one
       booted = true;
-      pwBanner(m); if (window.MSPush) MSPush.start(api);
+      pwBanner(m); var isPartner = !!(window.MSPartner && (m.partnerLogin || m.user.role === MSPartner.ROLE)); if (window.MSPush && !isPartner) MSPush.start(api);
       $('who-name').textContent = m.user.name || m.user.email; $('who-role').textContent = m.user.role;
+      if (isPartner || (window.MSPartner && m.admin && !m.manager && /[?&]partner\b/.test(location.search))) { show('v-partner'); MSPartner.render($('partner-app'), { preview: !isPartner }); return; }   // partner login: Nuvora side only (2 Dec). Harvey: add ?partner to preview (nothing saves)
       document.body.classList.toggle('mgr', !!m.manager); document.body.classList.toggle('lim', !!m.limited); if ($('lim-note')) $('lim-note').hidden = !m.limited;
       if (m.admin) { show('v-admin'); if (m.manager) api('cz2Who', {}).then(function (r) { if (r && r.ok && r.approve) { state.canApprove = true; if (state.previews) drawPreviews(); } }); apiFast('adminOverview', {}, function (o) { if (o.ok) renderAdmin(o); else say($('admin-msg'), o.error, false); }); setTimeout(function () { loadPreviews(true); if (!CZ.data) loadCloser(true); }, 300); var wantCloser = location.hash === '#closer'; try { wantCloser = wantCloser || localStorage.getItem('maystone.atab') === 'closer'; } catch (e3) {} if (wantCloser) { var cbt = document.querySelector('#tabs [data-tab="closer"]'); if (cbt) cbt.click(); } }
       else { repHTML(m); show('v-rep');

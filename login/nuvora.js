@@ -722,7 +722,7 @@
     init(m);
     Promise.all([call('nvAdmin'), call('nvAllBookings')]).then(function (rs) {
       var r = rs[0], bk = rs[1]; if (!r.ok) { root.innerHTML = '<div class="ms-empty">' + esc(r.error) + '</div>'; return; }
-      var team = ((B().admin && B().admin()) || {}).users || [], dmap = {}; r.dialers.forEach(function (d) { dmap[String(d.email || '').toLowerCase()] = d; dmap['n:' + first(d.name).toLowerCase()] = d; });
+      var team = (((B().admin && B().admin()) || {}).users || []).filter(function (u) { return !/^Partner/.test(u.role || ''); }), dmap = {};  r.dialers.forEach(function (d) { dmap[String(d.email || '').toLowerCase()] = d; dmap['n:' + first(d.name).toLowerCase()] = d; });
       var cur = r.months[0] || { calls: 0, answered: 0, mins: 0, cost: 0, numbers: r.dialers.filter(function (d) { return d.number; }).length, total: 0, partner: 0, booked: 0, reps: {} };
       var withNum = r.dialers.filter(function (d) { return d.on && d.number; }).length, onCount = r.dialers.filter(function (d) { return d.on; }).length;
       var steps = [[!DEMO, 'Dialler backend deployed'], [r.keySet, 'Twilio connected'], [onCount && withNum === onCount, 'Every Nuvora rep has a US number (' + withNum + '/' + onCount + ')'], [r.dialers.filter(function (d) { return d.on && d.calendly; }).length === onCount && onCount, 'Calendly links added'], [r.live, 'Live (agreement signed)']];

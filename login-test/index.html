@@ -705,6 +705,9 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
             <label for="p-commission">Rep commission per sale (£)<input id="p-commission" type="number" min="0" step="1"></label>
             <label for="p-status">Status<select id="p-status"><option>Active</option><option>Paused</option><option>Ended</option></select></label>
             <label for="p-contact">Contact (optional)<input id="p-contact" autocomplete="off"></label>
+            <label class="wide" for="p-reppay">Rep pay (shown on the partner page)<input id="p-reppay" autocomplete="off" placeholder="e.g. £260 a sale"></label>
+            <label class="wide" for="p-maystone">Maystone gets<input id="p-maystone" autocomplete="off"></label>
+            <label for="p-signed">Agreement signed<select id="p-signed"><option value="">Not set</option><option>Yes</option><option>No</option></select></label>
             <label class="wide" for="p-what">What reps sell<input id="p-what" autocomplete="off"></label>
             <label class="wide" for="p-notes">Notes (optional)<textarea id="p-notes"></textarea></label>
             <div class="row wide"><button class="btn acc" type="submit" id="p-save">Save partner</button></div>
@@ -744,6 +747,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
           <h2>Add training</h2>
           <form id="f-train" class="form" style="margin-top:14px" novalidate>
             <label for="t-role">Who sees it<select id="t-role"></select></label>
+            <label for="t-offer">Which offer<select id="t-offer"></select></label>
             <label for="t-type">Type<select id="t-type"><option>Deck</option><option>Doc</option><option>Video</option><option>Link</option></select></label>
             <label class="wide" for="t-title">Title<input id="t-title" autocomplete="off"></label>
             <label class="wide" for="t-link">Link (https://…)<input id="t-link" type="url" autocomplete="off"></label>
@@ -834,7 +838,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       .then(function (res) { if (res && res.auth === false) { logout(true); } return res; })
       .catch(function () { return { ok: false, error: 'Couldn\'t reach the login system. Check your connection and try again.' }; });
   }
-  window.MSBridge = { api: api, session: function () { return state.session; }, admin: function () { return state.admin; }, toast: msToast, confetti: msConfetti };
+  window.MSBridge = { rerender: function () { if (state.admin) renderAdmin(state.admin); }, api: api, session: function () { return state.session; }, admin: function () { return state.admin; }, toast: msToast, confetti: msConfetti };
 
   /* ---------- speed: show the last answer straight away, then refresh quietly (25 Nov) ---------- */
   var FAST = {}, FAST_KEEP = ['me', 'adminOverview', 'adminPreviews', 'closerList', 'cz2List'], FAST_READS = ['me', 'leads', 'callbacks', 'adminOverview', 'adminPreviews', 'closerList', 'closerLead', 'cz2List', 'cz2Lead', 'module', 'slide', 'academy', 'academyModule'];
@@ -1090,6 +1094,14 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     var nav = (state.isCloser && !preview ? NAV.slice(0, 1).concat([CZNAV], NAV.slice(1)) : NAV).map(function (x) { return '<button class="ms-nav' + (repTab === x[0] ? ' on' : '') + '" data-go="' + x[0] + '"' + (repTab === x[0] ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + x[2] + '</svg><span data-s="' + (x[3] || x[1]) + '"><b>' + x[1] + '</b></span>' + (x[0] === 'tasks' && next.length ? '<em>' + next.length + '</em>' : '') + '</button>'; }).join('');
     el.innerHTML = '<div class="ms-app' + (preview ? ' preview' : '') + '"><aside class="ms-side"><div class="ms-sidehd"><span class="ms-av">' + esc(first.charAt(0)) + '</span><div><b>' + esc(m.user.name || first) + '</b><small>' + esc(m.user.role) + '</small></div></div><nav class="ms-navs">' + nav + '</nav><button class="ms-nav ms-setl' + (repTab === 'settings' ? ' on' : '') + '" data-go="settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span><b>Settings</b></span></button><div class="ms-sidefoot">Maystone Sales Group<br>Members only</div></aside><div class="ms-main" id="ms-main">' + views[repTab === 'tasks' && viewing ? 'viewer' : repTab] + '</div></div>';
     el.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { if (b.dataset.complete) complete(b.dataset.complete); repView = null; repTab = b.dataset.go; renderRep(m, el, preview); try { el.querySelector('.ms-main').scrollIntoView({ block: 'start' }); window.scrollTo(0, 0); } catch (e) {} }); });
+    if (repTab === 'home' && NVON && CUR === 'nuvora' && !preview) {   // Home shows the offer they're in: Nuvora numbers instead of the trades tiles
+      var dxs = el.querySelector('.dx-stats'); if (dxs) dxs.hidden = true;
+      var nvh = document.createElement('div'); nvh.className = 'dx-stats'; nvh.id = 'nv-home-stats'; nvh.innerHTML = '<div class="dx-stat"><small>Nuvora</small><b>…</b><span>loading your numbers</span></div>';
+      if (dxs) dxs.parentNode.insertBefore(nvh, dxs); else el.querySelector('#ms-main').insertAdjacentElement('afterbegin', nvh);
+      var nvFill = function (d) { var t = d.today || {}, box = el.querySelector('#nv-home-stats'); if (!box) return; box.innerHTML = [['Dials today', t.dials || 0, 'Nuvora calls'], ['Talked', t.talked || 0, 'picked up today'], ['Booked today', t.booked || 0, 'calls with Fred'], ['Booked this week', d.week || 0, 'since Monday']].map(function (x) { return '<div class="dx-stat"><small>' + x[0] + '</small><b>' + x[1] + '</b><span>' + x[2] + '</span></div>'; }).join(''); };
+      if (state.nvHome && Date.now() - state.nvHome.at < 60000) nvFill(state.nvHome); else if (window.NV_API) { var nvp = function (a) { return fetch(window.NV_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: a, session: state.session }) }).then(function (r) { return r.json(); }).catch(function () { return {}; }); };
+        Promise.all([nvp('nvLeads'), nvp('nvBoard')]).then(function (r) { var wk = (r[1] && r[1].week) || {}, fn = String(m.user.name || '').split(' ')[0].toLowerCase(), n = 0; Object.keys(wk).forEach(function (k) { if (k === m.user.name || k.split(' ')[0].toLowerCase() === fn) n += wk[k]; }); state.nvHome = { at: Date.now(), today: (r[0] && r[0].today) || {}, week: n }; nvFill(state.nvHome); }); }
+    }
     if (repTab === 'home' && BOTH) el.querySelector('#ms-main').insertAdjacentHTML('afterbegin', '<div class="nv-home"><p class="ms-kick dark" style="margin:0 0 8px">What are you calling today?</p>' + MSNuvora.offerBar() + '</div>');
     if (repTab === 'tasks' && viewing) loadLesson(m, viewing, el, preview);
     if (window.MSAcademy) {
@@ -1849,7 +1861,8 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     state.events = o.events || [];
     $('a-events').innerHTML = state.events.map(function (e) { var d = new Date(e.when); return '<div class="item"><span><b>' + esc(e.title) + '</b><small>' + d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' · ' + e.minutes + ' min · ' + esc(e.role === 'All' ? 'Everyone' : e.role + ' and up') + (e.link ? ' · has join link' : '') + '</small></span><span class="row" style="flex-wrap:nowrap"><button class="btn out sm" type="button" data-evedit="' + esc(e.id) + '">Edit</button><button class="btn out sm" type="button" data-evdel="' + esc(e.id) + '">Delete</button></span></div>'; }).join('') || '<p class="empty">No group calls coming up. Add one above.</p>';
     if (!$('e-role').options.length) fillSelect($('e-role'), [{ value: 'All', label: 'Everyone' }].concat((o.roles || []).filter(function (r) { return r !== 'Admin'; }).map(function (r) { return { value: r, label: r + ' and up' }; })), 'All');
-    $('a-training').innerHTML = o.training.map(function (t) { return '<a class="item" href="' + esc(t.link) + '" target="_blank" rel="noopener"><span><b>' + esc(t.title) + '</b><small>' + esc(t.role === 'All' ? 'Everyone' : t.role) + ' · ' + esc(t.type) + '</small></span><span aria-hidden="true">→</span></a>'; }).join('') || '<p class="empty">No training yet.</p>';
+    var trP = window.MSPartnersNav && MSPartnersNav.state().top === 'partners' && MSPartnersNav.state().partner ? MSPartnersNav.state().partner.name : '';   // inside a partner: only that offer's training
+    $('a-training').innerHTML = o.training.filter(function (t) { return !trP || (t.offer || 'HGM Leads') === trP; }).map(function (t) { return '<a class="item" href="' + esc(t.link) + '" target="_blank" rel="noopener"><span><b>' + esc(t.title) + '</b><small>' + esc(t.role === 'All' ? 'Everyone' : t.role) + ' · ' + esc(t.type) + (trP ? '' : ', ' + esc(t.offer || 'HGM Leads')) + '</small></span><span aria-hidden="true">→</span></a>'; }).join('') || '<p class="empty">No training yet.</p>';
     // selects
     var partnerNames = o.partners.map(function (p) { return p.name; });
     fillSelect($('u-role'), o.roles.filter(function (r) { return r !== 'Admin' && !(state.me && state.me.manager && r === 'Manager'); }), 'Rep');
@@ -1860,7 +1873,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     fillSelect($('s-rep'), o.users.map(function (u) { return { value: u.email, label: u.name + ' (' + u.role + ')' }; }), '');
     fillSelect($('s-partner'), partnerNames, partnerNames[0] || '');
     fillSelect($('s-status'), o.saleStatus, 'Pending');
-    fillSelect($('t-role'), ['All'].concat(o.roles), 'Rep');
+    fillSelect($('t-role'), ['All'].concat(o.roles), 'Rep'); if (!$('t-offer').options.length || $('t-offer').options.length !== o.partners.length) fillSelect($('t-offer'), o.partners.map(function (p) { return p.name; }), window.MSPartnersNav && MSPartnersNav.state().partner && !MSPartnersNav.state().partner.soon ? MSPartnersNav.state().partner.name : (o.partners[0] || {}).name);
   }
   /* offers per rep (2 Dec): one place to say which partners a rep works for. Nuvora also flips the dialler's own switch. */
   function isNv(n) { return /nuvora/i.test(n); }
@@ -1916,13 +1929,13 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   $('a-partners').addEventListener('click', function (e) {
     var b = e.target.closest('[data-partner]'); if (!b) return;
     var p = state.admin.partners.filter(function (x) { return x.name === b.getAttribute('data-partner'); })[0]; if (!p) return;
-    $('d-partner').open = true; $('p-name').value = p.name; $('p-commission').value = p.commission; $('p-status').value = p.status; $('p-contact').value = p.contact || ''; $('p-what').value = p.what || ''; $('p-notes').value = p.notes || '';
+    $('d-partner').open = true; $('p-name').value = p.name; $('p-commission').value = p.commission; $('p-status').value = p.status; $('p-contact').value = p.contact || ''; $('p-what').value = p.what || ''; $('p-notes').value = p.notes || ''; $('p-reppay').value = p.repPay || ''; $('p-maystone').value = p.maystone || ''; $('p-signed').value = p.signed || '';
     $('d-partner').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   $('f-partner').addEventListener('submit', function (e) {
     e.preventDefault();
     var btn = $('p-save'); busy(btn, true, 'Saving…');
-    api('adminSavePartner', { partner: { name: $('p-name').value, commission: $('p-commission').value, status: $('p-status').value, contact: $('p-contact').value, what: $('p-what').value, notes: $('p-notes').value } })
+    api('adminSavePartner', { partner: { name: $('p-name').value, commission: $('p-commission').value, status: $('p-status').value, contact: $('p-contact').value, what: $('p-what').value, notes: $('p-notes').value, repPay: $('p-reppay').value, maystone: $('p-maystone').value, signed: $('p-signed').value } })
       .then(function (r) { busy(btn, false); adminSay(r); if (r.ok) { $('f-partner').reset(); $('d-partner').open = false; } });
   });
   $('f-sale').addEventListener('submit', function (e) {
@@ -1938,7 +1951,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   $('f-train').addEventListener('submit', function (e) {
     e.preventDefault();
     var btn = $('t-save'); busy(btn, true, 'Saving…');
-    api('adminSaveTraining', { item: { role: $('t-role').value, type: $('t-type').value, title: $('t-title').value, link: $('t-link').value } })
+    api('adminSaveTraining', { item: { role: $('t-role').value, type: $('t-type').value, title: $('t-title').value, link: $('t-link').value, offer: $('t-offer').value } })
       .then(function (r) { busy(btn, false); adminSay(r); if (r.ok) { $('f-train').reset(); $('d-train').open = false; } });
   });
   var PV = { filter: 'all', seen: null, flash: {} };

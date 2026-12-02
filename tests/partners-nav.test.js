@@ -10,7 +10,7 @@ const srv = http.createServer((q, s) => {
 }).listen(PORT);
 const fails = []; const check = (ok, w) => { console.log((ok ? 'PASS ' : 'FAIL ') + w); if (!ok) fails.push(w); };
 const U = (name, role, partner, x) => Object.assign({ name, email: name.toLowerCase().replace(/ /g, '.') + '@example.com', role, partner, status: 'Active', callListTab: name.split(' ')[0], commission: 260, callsToday: 20, callsWeek: 90, previews: 3, sales: 1, earned: 260, owed: 0, lastLogin: 'today', phone: '', notes: '' }, x || {});
-const OV = { ok: true, totals: { active: 4, reps: 4, partners: 2, sales: 2, saleValue: 1000, owed: 260, pending: 260, paidOut: 0 }, activityUpdated: '15:00', callListTabs: ['Kyle', 'Anil'], roles: ['Rep', 'Top Rep', 'Coach', 'Team Lead', 'Manager', 'Admin', 'Partner – Nuvora'], userStatus: ['Active', 'Paused', 'Left'], saleStatus: ['Pending', 'Cleared', 'Paid out', 'Refunded'], events: [], training: [{ role: 'Rep', title: 'Example deck', type: 'Deck', link: 'https://example.com' }],
+const OV = { ok: true, totals: { active: 4, reps: 4, partners: 2, sales: 2, saleValue: 1000, owed: 260, pending: 260, paidOut: 0 }, activityUpdated: '15:00', callListTabs: ['Kyle', 'Anil'], roles: ['Rep', 'Top Rep', 'Coach', 'Team Lead', 'Manager', 'Admin', 'Partner – Nuvora'], userStatus: ['Active', 'Paused', 'Left'], saleStatus: ['Pending', 'Cleared', 'Paid out', 'Refunded'], events: [], training: [{ role: 'Rep', title: 'Example deck', type: 'Deck', link: 'https://example.com', offer: 'HGM Leads' }, { role: 'Rep', title: 'Clinic call deck', type: 'Deck', link: 'https://example.com/n', offer: 'Nuvora Scaling' }],
   users: [U('Harvey Example', 'Admin', ''), U('Kyle Example', 'Rep', 'HGM Leads'), U('Anil Example', 'Coach', 'HGM Leads'), U('Gabriel Example', 'Rep', 'HGM Leads', { status: 'Paused' }), U('Nia Example', 'Rep', 'Nuvora Scaling'), U('Partner Example', 'Partner – Nuvora', 'Nuvora Scaling')],
   partners: [{ name: 'HGM Leads', what: 'Websites for tradespeople', commission: 260, status: 'Active', started: '1 Nov 2026', contact: '', reps: 3 }, { name: 'Nuvora Scaling', what: 'Booked calls for US clinics', commission: 0, status: 'Active', started: '30 Nov 2026', contact: '', reps: 1 }],
   sales: [{ id: 's1', date: '1 Dec', rep: 'kyle.example@example.com', partner: 'HGM Leads', customer: 'Example Plumbing', amount: 500, commission: 260, status: 'Cleared', source: 'Sheet', notes: '' }, { id: 's2', date: '2 Dec', rep: 'anil.example@example.com', partner: 'HGM Leads', customer: 'Example Roofing', amount: 500, commission: 260, status: 'Pending', source: 'Sheet', notes: '' }] };
@@ -65,6 +65,8 @@ async function run(b, role, device, fn) {
     const hd = await p.locator('.pn-head').innerText();
     check(/Active reps\s*2/i.test(hd) && /Calls today\s*60/i.test(hd) && /Previews booked\s*9/i.test(hd) && /Sales\s*2/i.test(hd) && /Owed to reps\s*£260/i.test(hd), 'HGM numbers at the top: reps, calls, previews, sales, owed');
     check(/Rep pay\s*£260 per sale/i.test(hd) && /Agreement signed/i.test(hd), 'HGM deal terms shown to Harvey'); await shot('3-hgm-closer');
+    await p.locator('[data-pnsub="training"]').click(); await p.waitForTimeout(300);
+    { const tt = await p.locator('#a-training').innerText(); check(/Example deck/.test(tt) && !/Clinic call deck/.test(tt), 'HGM › Training shows only HGM training'); }
     for (const [k, pane] of [['previews', 'previews'], ['sales', 'sales'], ['training', 'training'], ['myview', 'myview'], ['p-reps', 'p-reps'], ['p-tree', 'p-tree']]) { await p.locator('[data-pnsub="' + k + '"]').click(); await p.waitForTimeout(250); check(await vis() === pane, 'HGM › ' + k + ' shows its own page only'); }
     await p.locator('[data-pnsub="p-reps"]').click(); await p.waitForTimeout(200);
     const rt = await p.locator('#pn-p-reps').innerText();
@@ -74,6 +76,8 @@ async function run(b, role, device, fn) {
     await p.waitForFunction(() => /Reps switched on/.test(document.querySelector('.pn-head').innerText), null, { timeout: 8000 });
     const nh = await p.locator('.pn-head').innerText();
     check(/Reps switched on\s*2/i.test(nh) && /Dials today\s*42/i.test(nh) && /Calls booked\s*3/i.test(nh) && /Held\s*2/i.test(nh) && /Closed\s*1/i.test(nh) && /£360/.test(nh), 'Nuvora numbers at the top: reps on, dials, booked, held, closed, owed'); await shot('5-nuvora');
+    await p.locator('[data-pnsub="training"]').click(); await p.waitForTimeout(300);
+    { const tt = await p.locator('#a-training').innerText(); check(/Clinic call deck/.test(tt) && !/Example deck/.test(tt), 'Nuvora › Training shows only Nuvora training'); }
     await p.locator('[data-pnsub="p-reps"]').click(); await p.waitForFunction(() => /Kyle Example/.test(document.querySelector('#pn-p-reps').innerText));
     check(!/Dylan Example/.test(await p.locator('#pn-p-reps').innerText()), 'Nuvora › Reps lists only reps switched on');
     await p.locator('[data-pnback]').click(); await p.locator('.pn-card', { hasText: 'Garrard' }).click(); await p.waitForTimeout(300);

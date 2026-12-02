@@ -12,7 +12,7 @@
   /* What sits inside each kind of partner. key = an existing pane (data-pane) or one of the new p-* panes below. */
   var KINDS = {
     hgm: { match: /hgm/i, offer: 'Trades websites', subs: [['closer', 'Closer'], ['previews', 'Previews'], ['sales', 'Sales'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },
-    nuvora: { match: /nuvora/i, offer: 'Nuvora', subs: [['nuvora', 'Dialler & bookings'], ['p-reps', 'Reps'], ['p-train', 'Training'], ['p-tree', 'Team tree']] },
+    nuvora: { match: /nuvora/i, offer: 'Nuvora', subs: [['nuvora', 'Dialler & bookings'], ['p-reps', 'Reps'], ['training', 'Training'], ['p-tree', 'Team tree']] },
     soon: { match: /$^/, offer: '', subs: [['p-soon', 'Coming soon']] }
   };
   var SOON = [{ name: 'Garrard Construction', what: 'Construction', status: 'Coming soon', soon: true }];   // placeholder cards: nothing is built inside them
@@ -70,6 +70,7 @@
     else if (!S.partner) sub = 'p-home';
     else sub = sub || kindOf(S.partner).subs[0][0];
     S.sub = sub; press(sub); bars(); fill();
+    if (sub === 'training') { if (B().rerender) B().rerender(); var nt = $('pn-train-note'); if (!nt) { nt = document.createElement('p'); nt.id = 'pn-train-note'; nt.className = 'note'; nt.style.margin = '0 0 12px'; var tp = document.querySelector('[data-pane="training"]'); if (tp) tp.insertBefore(nt, tp.firstChild); } if (nt) { nt.hidden = !(S.partner && kindOf(S.partner) === KINDS.nuvora); nt.innerHTML = 'Reps on Nuvora also get the <b>Nuvora track in the Academy</b> (5 modules, unlocked in order). Add decks, docs or videos for this offer below.'; } }
   }
   function fill() {
     if (S.sub === 'p-home') cards();
@@ -110,7 +111,7 @@
       var v = S.nv; nums = v ? num('Reps switched on', v.on) + num('Dials today', v.dials) + num('Calls booked', v.booked) + num('Held', v.held) + num('Closed', v.closed) + (v.owed == null ? '' : num('Nuvora owes (to date)', money(v.owed), 'pn-money')) : '<p class="note">Loading Nuvora numbers…</p>';
       if (!v || Date.now() - S.nvAt > 60000) loadNv();
     }
-    var terms = p.soon ? '' : '<div class="pn-terms"><div><b>Rep pay</b>' + (k === KINDS.nuvora ? esc(p.repPay || 'See the partner agreement') : money(p.commission) + ' per sale') + '</div><div><b>Maystone gets</b>' + esc(p.maystone || 'Not recorded yet') + '</div><div><b>Status</b>' + esc(p.status || '–') + (p.started ? ' · since ' + esc(p.started) : '') + '</div><div><b>Agreement signed</b>' + esc(p.signed || 'Not recorded yet') + '</div></div>';
+    var terms = p.soon ? '' : '<div class="pn-terms"><div><b>Rep pay</b>' + esc(p.repPay || (k === KINDS.nuvora ? 'Not recorded yet' : money(p.commission) + ' per sale')) + '</div><div><b>Maystone gets</b>' + esc(p.maystone || 'Not recorded yet') + '</div><div><b>Status</b>' + esc(p.status || '–') + (p.started ? ' · since ' + esc(p.started) : '') + '</div><div><b>Agreement signed</b>' + esc(p.signed || 'Not recorded yet') + '</div></div>';
     h.innerHTML = '<div class="pn-head"><button type="button" class="pn-back" data-pnback="1">← All partners</button><h2>' + esc(p.name) + (p.status ? '<span class="pn-st ' + esc(p.status) + '">' + esc(p.status) + '</span>' : '') + '</h2>' + (p.what ? '<small style="color:var(--muted)">' + esc(p.what) + '</small>' : '') + (nums ? '<div class="pn-nums">' + nums + '</div>' : '') + terms + '</div>';
   }
   function loadNv() {

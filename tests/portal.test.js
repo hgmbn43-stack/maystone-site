@@ -17,10 +17,12 @@ const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (
 const lead = () => ({ _row: 2, 'Lead ID': 'T0001', Business: 'Test Plumbing', Trade: 'Plumber', Town: 'Hove', Phone: '07700 900000', Priority: 'A', 'Google reviews': 5, 'Google rating': 5 });
 
 const czRow = (id, biz, extra) => Object.assign({ tab: 'Kyle', id, business: biz, trade: 'Plumber', town: 'Hove', phone: '07700 900001', section: 'today', due: true, why: 'Preview sent, not opened yet', bookedBy: 'kyle', links: { client: LINK, preview: LINK, monthly: 'https://buy.stripe.com/x', oneoff: 'https://buy.stripe.com/y' }, views: 0, tries: 0 }, extra || {});
-let WA_SENT = 0;
+let WA_SENT = 0, REPLIED = false, NA = false;
 const czData = (admin) => ({ ok: true, now: Date.now(), me: admin ? 'Harvey' : 'kyle', counts: { today: 1 }, labels: {}, admin, shared: admin, meKey: admin ? 'harvey' : 'kyle',
   closers: [{ key: 'harvey', name: 'Harvey' }, { key: 'fin', name: 'fin' }, { key: 'anil', name: 'Anil' }, { key: 'kyle', name: 'kyle' }],
-  rows: [czRow('T0002', admin ? 'Harvey Own Ltd' : 'Kyle Own Ltd', { owner: admin ? 'harvey' : 'kyle', ownerName: admin ? 'Harvey' : 'kyle', wa: WA_SENT }),
+  rows: [czRow('T0002', admin ? 'Harvey Own Ltd' : 'Kyle Own Ltd', Object.assign({ owner: admin ? 'harvey' : 'kyle', ownerName: admin ? 'Harvey' : 'kyle', wa: WA_SENT, waLast: WA_SENT ? Date.now() - 60000 : 0 }, REPLIED ? { replied: Date.now(), repliedOpen: true, why: 'Replied on WhatsApp just now – ring now' } : {}, NA ? { section: 'tried', due: false, tries: 1, lastTried: Date.now(), lastResult: 'No answer' } : {})),
+    czRow('T0007', 'Seen Quiet Ltd', { views: 2, tries: 1, lastTried: Date.now() - 2 * 86400000, lastResult: 'No answer', due: false, section: 'tried', owner: admin ? 'harvey' : 'kyle' }),
+    czRow('T0008', 'Not Paid Ltd', { views: 3, section: 'chase', why: 'Said yes yesterday, not paid yet', owner: admin ? 'harvey' : 'kyle' }),
     czRow('T0005', 'Callback Builders', { section: 'tomorrow', due: false, at: Date.now() + 86400000, time: '10:30', when: 'Thu 3 Dec 10:30', why: 'Asked for a call Thu 3 Dec at 10:30', views: 2, owner: admin ? 'harvey' : 'kyle' }),
     czRow('T0006', 'Landline Roofing', { phone: '01273 000000', section: 'cold', due: false, owner: admin ? 'harvey' : 'kyle' })],
   grabs: admin ? [] : [czRow('T0003', 'Grab Me Ltd', { tab: 'Ethan', bookedBy: 'Ethan', owner: '', ownerName: '' })],
@@ -45,7 +47,10 @@ async function session(b, admin, fn, closer) {
     if (q.action === 'cz2Who') out = (admin || closer) ? { ok: true, closer: true } : { ok: false, error: 'Only the admin can do that.' };
     if (q.action === 'cz2List' || q.action === 'cz2Take' || q.action === 'cz2Give' || q.action === 'cz2Log') out = (admin || closer) ? czData(admin) : { ok: false, error: 'Closers only.' };
     if (q.action === 'cz2Lead') out = { ok: true, emails: [] };
-    if (q.action === 'cz2Wa') { WA_SENT = Number(q.n) || 0; out = czData(admin); }
+    if (q.action === 'cz2Wa') { if ((q.set || 'new') === 'new') WA_SENT = Number(q.n) || 0; out = czData(admin); }
+    if (q.action === 'cz2Reply') { REPLIED = true; out = czData(admin); }
+    if (q.action === 'cz2Log' && q.act === 'na') { NA = true; out = czData(admin); }
+    if (q.action === 'cz2Stats') out = { ok: true, replied: 1, msgs: [1, 2, 3, 4, 5].map(n => ({ n, sent: 6 - n, opened: n === 1 ? 2 : 0 })), closers: [{ name: 'kyle', leads: 23, contacted: 12, opened: 9, paid: 1, wa: 4 }] };
     r.fulfill({ contentType: 'application/json', body: JSON.stringify(out) });
   });
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
@@ -96,6 +101,8 @@ async function openLead(p) {
     await p.goto('http://localhost:' + PORT + '/login/#closer'); await p.waitForTimeout(3000);
     const t = await p.locator('#r-closer, #v-admin:not([hidden]) #a-closer').first().innerText();
     check(/Harvey Own Ltd/.test(t) && !/Kyles Lead Ltd/.test(t), 'Admin Next call shows own lead, not Kyle\'s');
+    await p.locator('#a-closer [data-czv=stats]').click(); await p.waitForTimeout(900);
+    check(/Which WhatsApp gets the preview opened/.test(await p.locator('#a-closer').innerText()) && /Message 1/.test(await p.locator('#a-closer').innerText()), 'Harvey sees the What\'s working table');
     await p.locator('#a-closer [data-czv=team]').click(); await p.waitForTimeout(300);
     check(/Kyles Lead Ltd/.test(await p.locator('#r-closer, #v-admin:not([hidden]) #a-closer').first().innerText()), 'Team view lists other closers\' leads');
     await p.locator('#a-closer [data-give=fin]').first().click(); await p.waitForTimeout(800);
@@ -120,8 +127,22 @@ async function openLead(p) {
     const ws = calls.filter(c => c.action === 'cz2Wa').pop();
     check(!!ws && ws.n === 1 && ws.id === 'T0002', 'Sent tick logs message 1');
     check(/message%202|did%20you%20get%20a%20chance/.test(await p.locator('#r-closer [data-wa]').first().getAttribute('href')) && /1 of 5 sent/.test(await p.locator('#r-closer').innerText()), 'message 2 is ready after the tick');
-    check(/Landline/.test(await p.locator('#r-closer').innerText()), 'landlines are kept apart (no WhatsApp)');
-    WA_SENT = 0;
+    check(/landlines/i.test(await p.locator('#r-closer').innerText()), 'landlines are kept apart (no WhatsApp)');
+    const waTxt = await p.locator('#r-closer').innerText();
+    check(/Opened it, gone quiet/.test(waTxt) && /what did you reckon/.test(waTxt) && /Said yes, not paid yet/.test(waTxt) && /payment link came through/.test(waTxt), 'WhatsApp tab has the opened-but-quiet and not-paid message sets');
+    const payHref = await p.locator('#r-closer .cz-card', { hasText: 'Not Paid Ltd' }).locator('[data-wa]').getAttribute('href');
+    check(!/£|\$\d|guarantee/i.test(decodeURIComponent(payHref)), 'not-paid message has no prices or promises');
+    await p.locator('#r-closer .cz-card', { hasText: 'Kyle Own Ltd' }).locator('[data-wareply]').click(); await p.waitForTimeout(800);
+    check(calls.some(c => c.action === 'cz2Reply' && c.id === 'T0002') && /Replied on WhatsApp/.test(await p.locator('#r-closer').innerText()), 'They replied puts the lead at the top of Next call');
+    REPLIED = false; WA_SENT = 0;
+    await p.reload(); await p.waitForTimeout(3000); await p.locator('.ms-nav[data-go=closer]').first().click(); await p.waitForTimeout(1200);
+    await p.locator('#r-closer .cz-nx-card [data-act=na]').first().click(); await p.waitForTimeout(900);
+    const pr = await p.locator('#r-closer').innerText();
+    check(/Send the WhatsApp too/.test(pr) && await p.locator('#r-closer .cz-nx-card.hot [data-wa]').count() === 1, 'No answer offers the drafted WhatsApp straight away');
+    await p.locator('#r-closer [data-waskip]').click(); await p.waitForTimeout(300);
+    check(!/Send the WhatsApp too/.test(await p.locator('#r-closer').innerText()), 'the WhatsApp offer can be skipped');
+    NA = false; WA_SENT = 0;
+    await p.reload(); await p.waitForTimeout(3000); await p.locator('.ms-nav[data-go=closer]').first().click(); await p.waitForTimeout(1200);
     await p.locator('#r-closer [data-czv=grabs]').click(); await p.waitForTimeout(300);
     await p.locator('#r-closer [data-take]').first().click(); await p.waitForTimeout(800);
     const k = calls.filter(c => c.action === 'cz2Take').pop();

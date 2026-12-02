@@ -570,7 +570,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 .cz-seg button small{display:inline-block;margin-left:4px;font-size:12px;color:var(--accent)}
 .cz-wa{display:grid;gap:8px}.cz-wa-msg{font-size:14px;line-height:1.45;background:var(--stone);border-radius:12px;padding:10px 12px;white-space:pre-wrap;word-break:break-word}
 .cz-wa-dots{display:flex;gap:5px;align-items:center;font-size:13px;color:var(--soft)}.cz-wa-dots i{width:10px;height:10px;border-radius:50%;background:var(--line);display:inline-block}.cz-wa-dots i.on{background:#25D366}
-.cz-wa-btns{display:grid;grid-template-columns:1fr auto;gap:8px}.btn.wa{background:#25D366;color:#fff;border-color:#25D366}.btn.wa:hover{filter:brightness(.95)}
+.cz-wa-btns{display:grid;grid-template-columns:1fr auto;gap:8px}.btn.wa{background:#25D366;color:#fff;border-color:#25D366}.cz-stat{width:100%;border-collapse:collapse;font-size:14px}.cz-stat th,.cz-stat td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}.cz-stat th{font-size:12px;color:var(--soft);font-weight:600}.cz-stat td.n,.cz-stat th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.btn.wa:hover{filter:brightness(.95)}
 .cz-nx-top{display:flex;justify-content:space-between;align-items:baseline;margin:2px 2px 8px;font-size:14px;color:var(--soft)}.cz-nx-top b{font:700 16px var(--head);color:var(--ink)}
 .cz-nx-card{padding:16px;gap:12px;border-width:2px}.cz-nx-card.red{border-color:var(--bad)}.cz-nx-card.hot{border-color:var(--accent)}
 .cz-nx-why{font:700 15px/1.3 var(--body);color:var(--ink);background:var(--stone);border-radius:12px;padding:10px 12px}
@@ -1380,29 +1380,68 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   var CZ_TEXT_CHASE = 'alright mate, {me} from maystone. just checking you got the payment link i sent over to get the {business} website live. any questions give us a shout. (reply stop if you don\'t want any more texts)';
   /* 2 Dec: WhatsApp follow-ups for people who haven't opened their preview. One message at a time: tap WhatsApp (opens with the text ready),
      send it, then tap the tick to log it. Each one counts as a contact attempt. Wording: no prices, no promises. */
-  var CZ_WA = [
-    'alright mate, {me} from maystone here. here\'s the website preview we made for {business}, in case the email didn\'t come through: {link} . have a look when you get a sec (reply stop if you don\'t want any more messages)',
-    'hi mate, {me} from maystone again. did you get a chance to look at the {business} preview? it\'s here: {link}',
-    'alright mate, if anything on the {business} preview is wrong (photos, services, areas) just tell me and i\'ll get it changed: {link}',
-    'hi mate, {me} from maystone. i\'ll try give you a quick ring about the preview, but if a message is easier just reply here: {link}',
-    'last one from me mate, the {business} preview is still here if you want it: {link} . no worries if not, just reply stop and i\'ll leave you be'
-  ];
+  var CZ_WA = {
+    'new': [
+      'alright mate, {me} from maystone here. here\'s the website preview we made for {business}, in case the email didn\'t come through: {link} . have a look when you get a sec (reply stop if you don\'t want any more messages)',
+      'hi mate, {me} from maystone again. did you get a chance to look at the {business} preview? it\'s here: {link}',
+      'alright mate, if anything on the {business} preview is wrong (photos, services, areas) just tell me and i\'ll get it changed: {link}',
+      'hi mate, {me} from maystone. i\'ll try give you a quick ring about the preview, but if a message is easier just reply here: {link}',
+      'last one from me mate, the {business} preview is still here if you want it: {link} . no worries if not, just reply stop and i\'ll leave you be'
+    ],
+    seen: [
+      'alright mate, {me} from maystone. what did you reckon to the {business} preview? anything you want changing just say: {link} (reply stop if you don\'t want any more messages)',
+      'hi mate, {me} again. happy to tweak anything on the {business} site before it goes live, photos, wording, whatever. when\'s good for a quick 5 min call?',
+      'last one from me mate. if the {business} site isn\'t for you no worries at all, just reply stop and i\'ll leave you be. if you do want it give me a shout: {link}'
+    ],
+    pay: [
+      'alright mate, {me} from maystone. just checking the payment link came through ok for the {business} website? any questions give us a shout',
+      'hi mate, {me} again. the {business} site is all set to go live, it just needs the payment link sorting. want me to send it again?',
+      'last nudge from me mate, the {business} site is ready to go live whenever you are. reply stop if you\'d rather i left it'
+    ]
+  };
+  var CZ_WA_LAB = { 'new': 'Never opened their preview', seen: 'Opened it, gone quiet', pay: 'Said yes, not paid yet' };
   function czWaNum(p) { var d = String(p || '').replace(/\D/g, ''); if (/^07\d{9}$/.test(d)) return '44' + d.slice(1); if (/^447\d{9}$/.test(d)) return d; return ''; }
-  function czWaText(o, n) { return CZ_WA[n].replace('{me}', String(CZ.data.me || 'harvey').split(' ')[0].toLowerCase()).replace(/\{business\}/g, o.business).replace('{link}', o.links.client || ''); }
-  function czWaRows() { return CZ.data.rows.filter(function (o) { return !o.views && ['done', 'notsent', 'awaiting', 'chase'].indexOf(o.section) === -1; }).sort(function (a, b) { return (a.wa || 0) - (b.wa || 0) || (a.waLast || 0) - (b.waLast || 0); }); }
+  /** Which set of messages fits this lead right now ('' = none). */
+  function czWaStage(o) {
+    if (o.section === 'chase' || o.section === 'awaiting') return 'pay';
+    if (o.section === 'done' || o.section === 'notsent') return '';
+    if (!o.views) return 'new';
+    if (o.at && o.at > Date.now()) return '';   // they've got a call booked: leave them be
+    return 'seen';
+  }
+  function czWaN(o, st) { return st === 'pay' ? (o.waPay || 0) : st === 'seen' ? (o.waSeen || 0) : (o.wa || 0); }
+  function czWaText(o, st, n) { return CZ_WA[st][n].replace('{me}', String(CZ.data.me || 'harvey').split(' ')[0].toLowerCase()).replace(/\{business\}/g, o.business).replace('{link}', o.links.client || ''); }
+  function czWaTodo(o) { var st = czWaStage(o); return !!st && !!czWaNum(o.phone) && czWaN(o, st) < CZ_WA[st].length && (st === 'pay' || !!o.links.client) && !o.repliedOpen; }
+  function czWaRows() { return CZ.data.rows.filter(function (o) { return czWaStage(o); }).sort(function (a, b) { return (a.waLast || 0) - (b.waLast || 0); }); }
   function czCbRows() { return CZ.data.rows.filter(function (o) { return o.at && ['overdue', 'today', 'tomorrow', 'later'].indexOf(o.section) !== -1; }).sort(function (a, b) { return (a.section === 'overdue' ? 0 : 1) - (b.section === 'overdue' ? 0 : 1) || a.at - b.at; }); }
-  function czWaCard(o) {
-    var k = czKey(o), n = o.wa || 0, num = czWaNum(o.phone), dots = '', i;
-    for (i = 0; i < CZ_WA.length; i++) dots += '<i class="' + (i < n ? 'on' : '') + '"></i>';
-    var last = o.waLast ? ' · last one ' + esc(o.waAgo || czAgoTxt(o.waLast)) : '', soon = o.waLast && Date.now() - o.waLast < 20 * 3600000;
-    var h = '<div class="cz-card" data-k="' + esc(k) + '"><div class="cz-row"><div><div class="cz-name">' + esc(o.business) + '</div><div class="cz-sub">' + esc([o.trade, o.town].filter(String).join(' · ')) + '</div></div><div class="cz-when">' + esc(o.phone) + '</div></div>' +
-      '<div class="cz-wa-dots">' + dots + '<span>' + n + ' of ' + CZ_WA.length + ' sent' + last + '</span></div>';
-    if (!num) h += '<div class="cz-sub">Landline, so no WhatsApp. Ring them instead.</div><a class="btn acc" href="tel:' + esc(telOf(o.phone)) + '">Call ' + esc(o.phone) + '</a>';
-    else if (!o.links.client) h += '<div class="cz-sub">No preview link on this one yet.</div>';
-    else if (n >= CZ_WA.length) h += '<div class="cz-sub">All ' + CZ_WA.length + ' sent. Give them a ring, or leave it: they pop back up if they open the preview.</div><a class="btn out" href="tel:' + esc(telOf(o.phone)) + '">Call ' + esc(o.phone) + '</a>';
-    else h += '<div class="cz-wa"><div class="cz-wa-msg">' + esc(czWaText(o, n)) + '</div>' + (soon ? '<div class="cz-sub">You sent one ' + esc(czAgoTxt(o.waLast)) + '. Best to leave a day between messages.</div>' : '') +
-      '<div class="cz-wa-btns"><a class="btn wa" data-wa target="_blank" rel="noopener" href="https://wa.me/' + num + '?text=' + encodeURIComponent(czWaText(o, n)) + '">WhatsApp message ' + (n + 1) + '</a><button type="button" class="btn out" data-wasent title="Tap once you\'ve pressed send in WhatsApp">✓ Sent</button></div></div>';
+  function czWaCard(o, prompt) {
+    var k = czKey(o), st = czWaStage(o), set = CZ_WA[st] || [], n = czWaN(o, st), num = czWaNum(o.phone), dots = '', i;
+    for (i = 0; i < set.length; i++) dots += '<i class="' + (i < n ? 'on' : '') + '"></i>';
+    var last = o.waLast ? ' · last one ' + esc(czAgoTxt(o.waLast)) : '', soon = !prompt && o.waLast && Date.now() - o.waLast < 20 * 3600000;
+    var h = '<div class="cz-card' + (prompt ? ' cz-nx-card hot' : '') + '" data-k="' + esc(k) + '"><div class="cz-row"><div><div class="cz-name">' + esc(o.business) + '</div><div class="cz-sub">' + esc([o.trade, o.town].filter(String).join(' · ')) + '</div></div><div class="cz-when">' + esc(o.phone) + '</div></div>' +
+      (set.length ? '<div class="cz-wa-dots">' + dots + '<span>' + n + ' of ' + set.length + ' sent' + last + '</span></div>' : '');
+    if (o.repliedOpen) h += '<div class="cz-sub"><b>They replied.</b> They\'re at the top of Next call: give them a ring.</div><a class="btn acc" href="tel:' + esc(telOf(o.phone)) + '">Call ' + esc(o.phone) + '</a>';
+    else if (!num) h += '<div class="cz-sub">Landline, so no WhatsApp. Ring them instead.</div><a class="btn acc" href="tel:' + esc(telOf(o.phone)) + '">Call ' + esc(o.phone) + '</a>';
+    else if (st !== 'pay' && !o.links.client) h += '<div class="cz-sub">No preview link on this one yet.</div>';
+    else if (n >= set.length) h += '<div class="cz-sub">All ' + set.length + ' sent. Give them a ring, or leave it: they pop back up if they open the preview.</div><a class="btn out" href="tel:' + esc(telOf(o.phone)) + '">Call ' + esc(o.phone) + '</a>';
+    else h += '<div class="cz-wa"><div class="cz-wa-msg">' + esc(czWaText(o, st, n)) + '</div>' + (soon ? '<div class="cz-sub">You sent one ' + esc(czAgoTxt(o.waLast)) + '. Best to leave a day between messages.</div>' : '') +
+      '<div class="cz-wa-btns"><a class="btn wa" data-wa target="_blank" rel="noopener" href="https://wa.me/' + num + '?text=' + encodeURIComponent(czWaText(o, st, n)) + '">WhatsApp message ' + (n + 1) + '</a><button type="button" class="btn out" data-wasent title="Tap once you\'ve pressed send in WhatsApp">✓ Sent</button></div></div>';
+    if (!o.repliedOpen && num && (o.waLast || prompt)) h += '<div class="cz-nx-foot">' + (o.waLast ? '<button type="button" class="cz-lnk" data-wareply>They replied</button>' : '<span></span>') + (prompt ? '<button type="button" class="cz-lnk" data-waskip>Skip the message</button>' : '') + '</div>';
     return h + '<p class="cz-err" hidden></p></div>';
+  }
+  /** Tried before with no luck? Nudge the next try to a different time of day. */
+  function czNudge(o) {
+    if (!o.tries || !o.lastTried || o.time) return '';
+    var d = new Date(o.lastTried), h = Number(d.toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/London' })), t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
+    return 'Last try was ' + (h < 12 ? 'in the morning' : h < 16 ? 'in the afternoon' : 'in the evening') + ' (' + t + '). ' + (h < 12 ? 'Try after 4pm this time.' : h < 16 ? 'Try before 9am or after 5pm this time.' : 'Try late morning this time.');
+  }
+  function czStatsHTML() {
+    var st = CZ.stats; if (!st.ok) return '<div class="cz-empty">' + esc(st.error || 'Could not work it out.') + '</div>';
+    var row = function (cells, head) { return '<tr>' + cells.map(function (c, i) { return head ? '<th>' + esc(c) + '</th>' : '<td' + (i ? ' class="n"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; };
+    return '<p class="note" style="margin:10px 0">Counted from the call lists just now: open and paid leads. Numbers are small to start with, so give it a week or two before reading much into them.</p>' +
+      '<div class="cz-h">Which WhatsApp gets the preview opened</div><table class="cz-stat">' + row(['Message', 'Sent', 'Opened after it'], true) + st.msgs.map(function (m) { return row(['Message ' + m.n, m.sent, m.opened]); }).join('') + '</table>' +
+      '<p class="note" style="margin:6px 0 14px">' + st.replied + ' marked "They replied" so far.</p>' +
+      '<div class="cz-h">By closer</div><table class="cz-stat">' + row(['Closer', 'Leads', 'Tried', 'Opened', 'Paid', 'WhatsApps'], true) + st.closers.map(function (c) { return row([c.name, c.leads, c.contacted, c.opened, c.paid, c.wa]); }).join('') + '</table>';
   }
   function czAgoTxt(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : (Math.round(m / 1440) === 1 ? '1 day ago' : Math.round(m / 1440) + ' days ago'); }
   function czEl() { return document.getElementById('r-closer') || $('a-closer'); }
@@ -1491,7 +1530,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     }
     var k = czKey(o), open = CZ.open === k, tone = czTone(o);
     var h = head + '<div class="cz-card cz-nx-card ' + tone + '" data-k="' + esc(k) + '">' +
-      '<div class="cz-nx-why ' + tone + '">' + esc(o.why) + '</div>' +
+      '<div class="cz-nx-why ' + tone + '">' + esc(o.why) + '</div>' + (czNudge(o) ? '<div class="cz-sub">🕑 ' + esc(czNudge(o)) + '</div>' : '') +
       '<div class="cz-name cz-nx-name">' + esc(o.business) + '</div><div class="cz-sub">' + esc([o.trade, o.town].filter(function (x) { return x; }).join(' · ')) + '</div>' +
       '<a class="btn acc cz-nx-call" data-call href="tel:' + esc(telOf(o.phone)) + '">Call ' + esc(o.phone) + '</a>';
     if (CZ.cbFor === k) h += czCbForm();
@@ -1531,16 +1570,26 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   function drawCloser() {
     var el = czEl(), r = CZ.data; if (!el || !r) return;
     var gN = (r.grabs || []).length, tN = (r.others || []).length;
-    var cbN = czCbRows().length, waN = czWaRows().filter(function (o) { return (o.wa || 0) < CZ_WA.length && czWaNum(o.phone); }).length;
+    var cbN = czCbRows().length, waN = czWaRows().filter(czWaTodo).length;
     var nav = '<div class="cz-seg"><button type="button" data-czv="next" class="' + (CZ.view === 'next' ? 'on' : '') + '">Next call</button>' +
       '<button type="button" data-czv="cbs" class="' + (CZ.view === 'cbs' ? 'on' : '') + '">Call-backs' + (cbN ? '<small>' + cbN + '</small>' : '') + '</button>' +
       '<button type="button" data-czv="wa" class="' + (CZ.view === 'wa' ? 'on' : '') + '">WhatsApp' + (waN ? '<small>' + waN + '</small>' : '') + '</button>' +
-      '<button type="button" data-czv="now" class="' + (['next', 'grabs', 'team', 'cbs', 'wa'].indexOf(CZ.view) === -1 ? 'on' : '') + '">Everything</button>' +
+      '<button type="button" data-czv="now" class="' + (['next', 'grabs', 'team', 'cbs', 'wa', 'stats'].indexOf(CZ.view) === -1 ? 'on' : '') + '">Everything</button>' +
       (gN ? '<button type="button" data-czv="grabs" class="' + (CZ.view === 'grabs' ? 'on' : '') + '">Up for grabs (' + gN + ')</button>' : '') +
-      (tN ? '<button type="button" data-czv="team" class="' + (CZ.view === 'team' ? 'on' : '') + '">Team (' + tN + ')</button>' : '') + '</div>';
+      (tN ? '<button type="button" data-czv="team" class="' + (CZ.view === 'team' ? 'on' : '') + '">Team (' + tN + ')</button>' : '') +
+      (r.admin ? '<button type="button" data-czv="stats" class="' + (CZ.view === 'stats' ? 'on' : '') + '">What\'s working</button>' : '') + '</div>';
     if (CZ.view === 'grabs' && !gN) CZ.view = 'next';
     if (CZ.view === 'team' && !tN) CZ.view = 'next';
-    if (CZ.view === 'next') { el.innerHTML = nav + czNextHTML(); return; }
+    if (CZ.view === 'stats' && !r.admin) CZ.view = 'next';
+    if (CZ.view === 'next') {
+      var po = CZ.waPrompt ? czFind(CZ.waPrompt) : null; if (po && !czWaTodo(po)) po = null; if (!po) CZ.waPrompt = null;
+      el.innerHTML = nav + (po ? '<div class="cz-h">No answer logged. Send the WhatsApp too? <small>one tap</small></div>' + czWaCard(po, true) + '<div class="cz-h" style="margin-top:18px">Then your next call</div>' : '') + czNextHTML(); return;
+    }
+    if (CZ.view === 'stats') {
+      el.innerHTML = nav + (CZ.stats ? czStatsHTML() : '<div class="empty">Working it out…</div>');
+      if (!CZ.statsBusy && (!CZ.stats || Date.now() - CZ.statsAt > 60000)) { CZ.statsBusy = true; api('cz2Stats', {}).then(function (x) { CZ.statsBusy = false; CZ.stats = x || { ok: false }; CZ.statsAt = Date.now(); if (CZ.view === 'stats') drawCloser(); }); }
+      return;
+    }
     if (CZ.view === 'cbs') {
       var cb = czCbRows(), grp = function (t, rows, cls) { return rows.length ? '<div class="cz-h ' + (cls || '') + '">' + t + ' <small>' + rows.length + '</small></div><div class="cz-list">' + rows.map(czCard).join('') + '</div>' : ''; };
       el.innerHTML = nav + '<p class="note" style="margin:10px 0">Everyone who asked for a call at a set time, in time order. To add one, open a lead and tap <b>Spoke · call back at…</b></p>' +
@@ -1548,10 +1597,11 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       return;
     }
     if (CZ.view === 'wa') {
-      var wa = czWaRows(), todo = wa.filter(function (o) { return (o.wa || 0) < CZ_WA.length && czWaNum(o.phone); }), rest = wa.filter(function (o) { return todo.indexOf(o) === -1; });
-      el.innerHTML = nav + '<p class="note" style="margin:10px 0">People who haven\'t opened their preview yet. Tap <b>WhatsApp</b>, press send, then tap <b>✓ Sent</b>. The next message is then ready for that person. Each one counts as a contact try.</p>' +
-        (todo.length ? '<div class="cz-list">' + todo.map(czWaCard).join('') + '</div>' : '<div class="cz-empty">Nobody waiting for a WhatsApp right now.</div>') +
-        (rest.length ? '<details class="cz-fold"><summary>Landlines and all-5-sent (' + rest.length + ')</summary><div class="cz-list">' + rest.map(czWaCard).join('') + '</div></details>' : '');
+      var wa = czWaRows(), todo = wa.filter(czWaTodo), rest = wa.filter(function (o) { return todo.indexOf(o) === -1; });
+      var grpW = function (st) { var g = todo.filter(function (o) { return czWaStage(o) === st; }); return g.length ? '<div class="cz-h">' + CZ_WA_LAB[st] + ' <small>' + g.length + '</small></div><div class="cz-list">' + g.map(function (o) { return czWaCard(o); }).join('') + '</div>' : ''; };
+      el.innerHTML = nav + '<p class="note" style="margin:10px 0">Tap <b>WhatsApp</b>, press send, then tap <b>✓ Sent</b>. The next message is then ready for that person. If they answer, tap <b>They replied</b> and they jump to the top of Next call.</p>' +
+        (todo.length ? grpW('new') + grpW('seen') + grpW('pay') : '<div class="cz-empty">Nobody waiting for a WhatsApp right now.</div>') +
+        (rest.length ? '<details class="cz-fold"><summary>Replied, landlines and all-sent (' + rest.length + ')</summary><div class="cz-list">' + rest.map(function (o) { return czWaCard(o); }).join('') + '</div></details>' : '');
       return;
     }
     if (CZ.view === 'grabs') { el.innerHTML = nav + '<p class="note" style="margin:10px 0">Nobody owns these yet. Tap <b>Take it</b> and it moves to your Next call, and off everyone else\'s list.</p><div class="cz-list">' + r.grabs.map(czOwnCard).join('') + '</div>'; return; }
@@ -1582,7 +1632,9 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       CZ.busy = false;
       if (!r.ok) { card.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); if (err) { err.textContent = r.error || 'Could not save. Try again.'; err.hidden = false; } return; }
       var said = { na: 'No answer logged. It comes back on its next try day.', vm: 'Voicemail logged.', text: 'Text logged.', cb: 'Call-back saved for ' + (opts && opts.time) + '.', sold: 'Nice one. If they haven\'t paid in a day it comes back to chase.', ni: 'Marked not interested and do not call.', reopen: 'Back on the call list.' }[act];
-      CZ.data = r; CZ.open = null; CZ.cbFor = null; CZ.flags = { vm: false, text: false }; delete CZ.skip[czKey(o)]; drawCloser(); msToast('<b>' + esc(o.business) + '</b><span>' + esc(said) + '</span>');
+      CZ.data = r; CZ.open = null; CZ.cbFor = null; CZ.flags = { vm: false, text: false }; delete CZ.skip[czKey(o)];
+      var o2 = (act === 'na' || act === 'vm') ? czFind(czKey(o)) : null; CZ.waPrompt = o2 && czWaTodo(o2) ? czKey(o) : null; if (CZ.waPrompt) { CZ.view = 'next'; window.scrollTo({ top: czEl().getBoundingClientRect().top + scrollY - 80 }); }
+      drawCloser(); msToast('<b>' + esc(o.business) + '</b><span>' + esc(said) + '</span>');
     });
   }
   document.addEventListener('click', function (e) {
@@ -1604,17 +1656,29 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     var dy = e.target.closest('[data-day]'); if (dy) { var f1 = dy.closest('form'); f1.elements.d.value = dy.dataset.day; f1.elements.t.focus(); return; }
     if (e.target.closest('[data-wa]')) { CZ.waTap = CZ.waTap || {}; CZ.waTap[k] = Date.now(); return; }
     if (e.target.closest('[data-wasent]')) { czWaSent(o, card); return; }
+    if (e.target.closest('[data-waskip]')) { CZ.waPrompt = null; drawCloser(); return; }
+    if (e.target.closest('[data-wareply]')) { czWaReply(o, card); return; }
     var a = e.target.closest('[data-act]'); if (a) czAct(o, a.dataset.act, {}, card);
   });
   function czWaSent(o, card) {
     if (CZ.busy) return; CZ.busy = true;
-    var n = (o.wa || 0) + 1, err = card.querySelector('.cz-err'); if (err) err.hidden = true;
+    var st = czWaStage(o), n = czWaN(o, st) + 1, len = (CZ_WA[st] || []).length, err = card.querySelector('.cz-err'); if (err) err.hidden = true;
     card.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
-    api('cz2Wa', { tab: o.tab, id: o.id, n: n }).then(function (r) {
+    api('cz2Wa', { tab: o.tab, id: o.id, n: n, set: st }).then(function (r) {
       CZ.busy = false;
       if (!r.ok) { card.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); if (err) { err.textContent = r.error || 'Could not save. Try again.'; err.hidden = false; } return; }
-      CZ.data = r; drawCloser();
-      msToast('<b>' + esc(o.business) + '</b><span>WhatsApp ' + n + ' logged.' + (n < CZ_WA.length ? ' Message ' + (n + 1) + ' is ready when you want it.' : ' That\'s all 5.') + '</span>');
+      CZ.data = r; CZ.waPrompt = null; drawCloser();
+      msToast('<b>' + esc(o.business) + '</b><span>WhatsApp ' + n + ' logged.' + (n < len ? ' Message ' + (n + 1) + ' is ready when you want it.' : ' That\'s all ' + len + '.') + '</span>');
+    });
+  }
+  function czWaReply(o, card) {
+    if (CZ.busy) return; CZ.busy = true;
+    card.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    api('cz2Reply', { tab: o.tab, id: o.id }).then(function (r) {
+      CZ.busy = false; var err = card.querySelector('.cz-err');
+      if (!r.ok) { card.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); if (err) { err.textContent = r.error || 'Could not save. Try again.'; err.hidden = false; } return; }
+      CZ.data = r; CZ.waPrompt = null; CZ.view = 'next'; drawCloser();
+      msToast('<b>' + esc(o.business) + ' replied</b><span>They\'re at the top of Next call. Ring them while they\'re on their phone.</span>', true);
     });
   }
   document.addEventListener('submit', function (e) {

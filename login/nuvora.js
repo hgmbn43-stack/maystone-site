@@ -797,5 +797,48 @@
     }).catch(function (e) { NV.call = null; st.textContent = e.message; });
   }
 
+
+  /* ---------- 2 Dec: answer from the "is calling you now" push ----------
+     The push opens maystone.uk/login/#nvcall. Ask the dialler who's waiting, show one big Answer button, join the held call. */
+  var PUSHCALL = { busy: false };
+  function pushBox(html) {
+    var b = document.getElementById('nv-pushcall');
+    if (!b) { b = document.createElement('div'); b.id = 'nv-pushcall'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Incoming call');
+      b.style.cssText = 'position:fixed;inset:0;z-index:10000;background:#0B3B52;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;font-family:inherit';
+      document.body.appendChild(b); }
+    b.innerHTML = html; return b;
+  }
+  function pushGone() { var b = document.getElementById('nv-pushcall'); if (b && b.parentNode) b.parentNode.removeChild(b); }
+  var BIG = 'min-width:220px;min-height:64px;border:0;border-radius:999px;font:700 22px/1 inherit;cursor:pointer;';
+  function answerFromPush() {
+    if (!/^#nvcall\b/.test(location.hash) || PUSHCALL.busy) return;
+    if (!(B().session && B().session())) return;   // not logged in yet: the login screen comes first, then we try again
+    PUSHCALL.busy = true; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    pushBox('<p style="font-size:18px;opacity:.85;margin:0">Checking who\'s calling…</p>');
+    var warm = client().catch(function () { return null; });   // load the calling software while we ask
+    call('nvIncoming').then(function (r) {
+      if (!r || !r.ok || !r.waiting) {
+        pushBox('<p style="font-size:20px;margin:0;max-width:360px">They\'ve hung up, or the call was already answered.</p><p style="opacity:.8;margin:0">If you missed it, it\'s in your Missed calls.</p><button type="button" data-pc="close" style="' + BIG + 'background:#fff;color:#0B3B52">OK</button>');
+        document.querySelector('[data-pc="close"]').onclick = function () { pushGone(); PUSHCALL.busy = false; }; return;
+      }
+      var left = Math.max(5, (r.hold || 45) - (r.secs || 0));
+      pushBox('<p style="font-size:15px;letter-spacing:.08em;text-transform:uppercase;opacity:.8;margin:0">Calling you now · Nuvora</p><h2 style="font-size:30px;margin:0;max-width:420px">' + esc(r.clinic || r.from) + '</h2><p style="margin:0;opacity:.85">' + esc(r.from || '') + ' · on hold, about ' + left + 's left</p>' +
+        '<button type="button" data-pc="yes" style="' + BIG + 'background:#22C55E;color:#fff">📞 Answer</button><button type="button" data-pc="no" style="' + BIG + 'min-height:48px;font-size:17px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)">Not now</button>');
+      document.querySelector('[data-pc="no"]').onclick = function () { pushGone(); PUSHCALL.busy = false; };
+      document.querySelector('[data-pc="yes"]').onclick = function () {
+        pushBox('<p style="font-size:20px;margin:0">Connecting…</p>');
+        Promise.resolve(warm).then(function (d) { return d || client(); }).then(function (d) { return d.connect({ params: { q: r.q } }); }).then(function (tx) {
+          NV.call = { id: r.leadId || 'IN', tx: tx, label: 'Connected', inbound: true }; watch(tx);
+          tx.on('accept', function () { NV.call.answeredAt = NV.call.answeredAt || Date.now(); });
+          pushBox('<p style="font-size:15px;opacity:.8;margin:0">On the call</p><h2 style="font-size:28px;margin:0">' + esc(r.clinic || r.from) + '</h2><button type="button" data-pc="hang" style="' + BIG + 'background:#DC2626;color:#fff">Hang up</button>');
+          document.querySelector('[data-pc="hang"]').onclick = function () { try { tx.disconnect(); } catch (e) {} };
+          ['disconnect', 'cancel', 'reject', 'error'].forEach(function (ev) { tx.on(ev, function () { pushGone(); PUSHCALL.busy = false; if (r.leadId && NV.root) { NV.open = r.leadId; NV.tab = 'now'; draw(); } }); });
+        }).catch(function (e) { pushBox('<p style="font-size:18px;margin:0;max-width:360px">Couldn\'t connect: ' + esc(e && e.message || e) + '</p><button type="button" data-pc="close" style="' + BIG + 'background:#fff;color:#0B3B52">OK</button>'); document.querySelector('[data-pc="close"]').onclick = function () { pushGone(); PUSHCALL.busy = false; }; });
+      };
+    });
+  }
+  window.addEventListener('hashchange', answerFromPush);
+  (function waitForLogin() { var n = 0, t = setInterval(function () { if (!/^#nvcall\b/.test(location.hash) || ++n > 240) { clearInterval(t); return; } if (B().session && B().session()) { clearInterval(t); answerFromPush(); } }, 500); })();
+
   window.MSNuvora = { init: init, on: on, offer: offer, offerBar: offerBar, mount: mount, mountAdmin: mountAdmin, board: board, boardNote: boardNote, demo: DEMO };
 })();

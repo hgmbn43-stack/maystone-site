@@ -21,6 +21,8 @@ function backend(q, role) {
     if (q.action === 'me') return { ok: true, admin: false, manager: false, hasPassword: true, offers: [nv ? 'Nuvora Scaling' : 'HGM Leads'], offersSet: true, user: { name: 'Rep Example', email: 'r@example.com', role: 'Rep' }, mine: { previews: 0, sales: 0, pending: 0, cleared: 0, paidOut: 0 }, training: [], events: [], leaderboard: [{ rank: 1, name: 'Kyle Example', role: 'Rep', previews: 4, sales: 1 }], dash: { week: [{ d: 'Mon', n: 0 }], feed: [], previewsToday: 0, callsToday: 0 } };
     if (q.action === 'nvMe') return nv ? { ok: true, on: true, staff: false, name: 'Rep', partner: 'Nuvora Scaling', live: true, telnyx: true, ukCutoff: 22, earliest: 9, latest: 17 } : { ok: true, on: false };
     if (q.action === 'nvBoard') return { ok: true, weight: 1, week: { 'Kyle Example': 2 } };
+    if (q.action === 'nvIncoming') return { ok: true, waiting: true, q: 'nvCAtest', clinic: 'Glow Aesthetics (example)', leadId: 'GA1', from: '+1 404 555 0101', secs: 6, hold: 45 };
+    if (q.action === 'nvToken') return { ok: false, error: 'no calling in tests' };
     if (q.action === 'nvLeads') return { ok: true, leads: [], free: 5, today: { dials: 0, talked: 0, booked: 0, secs: 0 } };
     if (/^nv/.test(q.action)) return { ok: true, missed: [], bookings: [], leads: [] };
     if (q.action === 'leads') return nv ? { ok: false, offer: false, error: 'not on offer' } : { ok: true, tab: 'Rep', leads: [] };
@@ -110,6 +112,12 @@ async function run(b, role, device, fn) {
     check(!calls.includes('leads') && !calls.includes('cz2Who') && !calls.includes('getLeads'), 'rep on Nuvora only: the page never asks for trades leads or the closer');
     await p.locator('[data-go=board]').first().click(); await p.waitForTimeout(600);
     check(await p.locator('[data-bf=trades]').count() === 0, 'rep on Nuvora only: no HGM Leads leaderboard'); });
+  await run(b, 'nvrep', 'iPhone 13', async (p, shot) => { await p.goto(URL + '#nvcall'); await p.waitForSelector('#nv-pushcall [data-pc=yes]', { timeout: 15000 }).catch(() => {});
+    const t = await p.locator('#nv-pushcall').innerText().catch(() => '');
+    check(/Glow Aesthetics/.test(t) && /Answer/.test(t) && /about 39s left/.test(t), 'tapping the call push opens a full-screen Answer for the waiting clinic');
+    check(calls.includes('nvIncoming') && !/#nvcall/.test(p.url()), 'it asks the dialler who is waiting, then clears #nvcall from the address'); await shot('9-answer-from-push');
+    await p.locator('[data-pc=yes]').click(); await p.waitForTimeout(1500);
+    check(/Couldn.t connect|Connecting/.test(await p.locator('#nv-pushcall').innerText()), 'Answer tries to join the call (no real calling in tests)'); });
   await run(b, 'hgmrep', 'iPhone 13', async (p) => { await p.goto(URL); await p.waitForTimeout(3000);
     check(await p.locator('.ms-pick').count() === 0, 'rep on HGM Leads only: straight in, no picker');
     await p.locator('[data-go=leads]').first().click(); await p.waitForTimeout(1200);

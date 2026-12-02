@@ -217,6 +217,7 @@ function doPost(e) {
     if (a === 'nvBookings') return out_(bookings_(w, false));
     if (a === 'nvSlots') return out_(slots_(w, s, req));
     if (a === 'nvMissed') return out_(missed_(w, false));
+    if (a === 'nvIncoming') return out_(incomingFor_(w));
     if (a === 'nvMissedDone') return out_(missedDone_(w, req));
     if (!w.staff) return out_({ ok: false, error: 'Staff only.' });
     if (a === 'nvAdmin') return out_(admin_(s));
@@ -337,9 +338,11 @@ function twiml_(q) {
   var no = function (why) { return xml('<Say voice="alice" language="en-GB">' + why + '</Say><Hangup/>'); };
   var p = PropertiesService.getScriptProperties();
   if (q.AccountSid !== p.getProperty('TW_SID')) return no('Not allowed.');
+  if (q.hold || q.qdone || q.bridge) return instantCb_(q, xml);   // 2 Dec: instant call push (hold music / after the queue / browser leg)
   if (!q.ApplicationSid && q.Direction === 'inbound') return inbound_(q, xml);
   if (q.ApplicationSid !== p.getProperty('TW_APP')) return no('Not allowed.');
   var s = settings_(), email = emailOf_(q.From || q.Caller), staff = STAFF_EMAILS.indexOf(email) !== -1;
+  if (q.q) { var owner = CacheService.getScriptCache().get('incq:' + q.q); if (!owner || owner !== email) return no('That call has already ended or been answered.'); var qq = String(q.q).replace(/[^\w-]/g, ''); CacheService.getScriptCache().remove('incq:' + qq); CacheService.getScriptCache().remove('inc:' + email); instantAnsweredBy_(qq, 'the push (Answer button)'); return xml('<Dial><Queue>' + qq + '</Queue></Dial>'); }
   var hit = q.CallId ? CacheService.getScriptCache().get('call:' + q.CallId) : null;
   if (hit) {   // fast path: start_ already checked the rep, the lead and the rules seconds ago
     var h = JSON.parse(hit), toF = String(q.To || '').replace(/[^\d+]/g, '');
@@ -681,16 +684,18 @@ function inbound_(q, xml) {
     logMissed_(from, to, lead, rep);
     return xml('<Say voice="Polly.Joanna">Sorry we missed you. Thanks for calling Nuvora Scaling, we will call you straight back.</Say><Hangup/>');
   }
+  var inst = instantFor_(from, lead, rep); if (inst) return instantIn_(q, xml, from, to, lead, inst);
   if (rep) return xml('<Dial timeout="20" answerOnBridge="true" action="' + SELF_URL + '?missed=1" method="POST"><Client><Identity>' + idOf_(rep) + '</Identity>' +
     '<Parameter name="clinic" value="' + String(lead ? lead.Clinic : '').replace(/[<>&"]/g, '') + '"/><Parameter name="leadId" value="' + String(lead ? lead['Lead ID'] : '') + '"/></Client></Dial>');
   logMissed_(from, to, lead, rep);
   return xml('<Say voice="Polly.Joanna">Hi, thanks for calling Nuvora Scaling. Sorry we missed you. We will call you straight back.</Say><Hangup/>');
 }
 function missedTab_() { return ss_().getSheetByName('Missed calls') || tab_(ss_(), 'Missed calls', ['When', 'From', 'To (our number)', 'Clinic (if known)', 'Lead ID', 'Done', 'Rep email']); }
-function logMissed_(from, to, lead, rep) { var sh = missedTab_(); tab_(ss_(), 'Missed calls', ['When', 'From', 'To (our number)', 'Clinic (if known)', 'Lead ID', 'Done', 'Rep email']); var t = rows_(sh); var row = t.head.map(function (h) { return { 'When': new Date(), 'From': from, 'To (our number)': to, 'Clinic (if known)': lead ? lead.Clinic : '', 'Lead ID': lead ? lead['Lead ID'] : '', 'Done': false, 'Rep email': rep }[h]; }); sh.appendRow(row);
+function logMissed_(from, to, lead, rep, alsoTo, now) { var sh = missedTab_(); tab_(ss_(), 'Missed calls', ['When', 'From', 'To (our number)', 'Clinic (if known)', 'Lead ID', 'Done', 'Rep email']); var t = rows_(sh); var row = t.head.map(function (h) { return { 'When': new Date(), 'From': from, 'To (our number)': to, 'Clinic (if known)': lead ? lead.Clinic : '', 'Lead ID': lead ? lead['Lead ID'] : '', 'Done': false, 'Rep email': rep }[h]; }); sh.appendRow(row);
   try {   // 2 Dec: phone notification. The portal script's 1-minute pump sends rows from its 'Push queue' tab (any hour: US clinics ring back in the evening).
     var q = rep ? SpreadsheetApp.openById('1esPtKO9587jdQgfgpwWhYJo1_Ua92UI3IZjPAnmt2yQ').getSheetByName('Push queue') : null;
-    if (q) q.appendRow([new Date(), rep, '\uD83D\uDCDE Missed call-back', String(lead ? lead.Clinic : from).slice(0, 60) + ' rang you back. Tap to call them.', 'https://maystone.uk/login/#leads', true, '']);
+    if (q) q.appendRow([new Date(), rep + (alsoTo ? ',' + alsoTo : ''), '\uD83D\uDCDE Missed call-back', String(lead ? lead.Clinic : from).slice(0, 60) + ' rang you back. Tap to call them.', 'https://maystone.uk/login/#leads', true, '']);
+    if (q && now) pushNow_();
   } catch (e) {}
 }
 function missed_(w, all) {
@@ -1084,4 +1089,85 @@ function pStatement_(s) {
   var ml = Object.keys(months).sort().reverse().map(function (k) { var m = months[k]; m.cash = r2(m.cash); m.cut = r2(m.cash * T.pct / 100); m.numbers = r2(nums * (Number(s['Number cost per month $']) || 0)); m.callCost = r2(m.callCost); m.mins = Math.round(m.mins);
     m.costTotal = r2(m.callCost + m.numbers); m.costShare = r2(m.costTotal * T.share); return m; });
   return { ok: true, terms: T, weeks: wl, months: ml, note: 'Calling costs are estimates in US dollars from call minutes; the real Twilio bill is attached to the monthly statement.' };
+}
+
+
+/* ---------------- 2 Dec: instant "someone's calling you" push ----------------
+   A clinic rings one of our numbers -> straight away: a push to the rep's phone ("📞 X is calling you now"), the call is held in a Twilio
+   queue ("thanks for calling Nuvora Scaling, connecting you now" + hold music, up to HOLD_SECS), the rep's open portal rings too (a
+   browser leg that joins the queue), and tapping the push opens maystone.uk/login/#nvcall with a big Answer button (nvIncoming + a
+   browser call with param q). Nobody answers -> the old behaviour: message, Missed calls tab, missed-call push (rep + Harvey).
+   Settings "Instant call push": Off | Test | Live. Missing = Test = only Harvey's own test calls (a non-US number that isn't a lead,
+   or a TEST lead) use it; real reps keep the old 20-second ring. Every instant call is logged in "Call push log" for timings. */
+var HOLD_SECS = 45, PUSH_SHEET = '1esPtKO9587jdQgfgpwWhYJo1_Ua92UI3IZjPAnmt2yQ', HOLD_MP3 = 'https://maystone.uk/push/hold.mp3';
+var PUSHLOG_HEAD = ['Rang (UK)', 'Call SID', 'From', 'Our number', 'Clinic', 'Lead ID', 'Rep', 'Push queued after (s)', 'Push sent after (s)', 'Push result', 'Answered after (s)', 'Answered by', 'Result'];
+function instantMode_() { var m = String(settings_()['Instant call push'] || 'Test').trim().toLowerCase(); return m === 'live' ? 'live' : m === 'off' ? 'off' : 'test'; }
+/** Who to ring the instant way, or '' for the old way. */
+function instantFor_(from, lead, rep) {
+  var mode = instantMode_(); if (mode === 'off') return '';
+  var test = (lead && /^TEST/.test(String(lead['Lead ID']))) || (!lead && !/^\+1\d{10}$/.test(from));
+  if (mode === 'test' && !test) return '';
+  if (!lead && test) return rep || STAFF_EMAILS[0];   // Harvey ringing from his own phone
+  return rep || '';
+}
+function pushLog_(sid, set) {
+  try {
+    var sh = ss_().getSheetByName('Call push log') || tab_(ss_(), 'Call push log', PUSHLOG_HEAD), t = rows_(sh), r = t.rows.filter(function (x) { return x['Call SID'] === sid; })[0];
+    if (!r) { sh.appendRow(PUSHLOG_HEAD.map(function (h) { return set[h] === undefined ? '' : set[h]; })); return; }
+    setCells_(sh, t.head, r._row, set);
+  } catch (e) { console.error(e); }
+}
+/** Ask the portal script to send its waiting pushes now (it only sends rows already in its own Push queue tab). */
+function pushNow_() {
+  try { var r = UrlFetchApp.fetch(PORTAL_API, { method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true, followRedirects: true, payload: JSON.stringify({ action: 'pushFlush' }) }); var j = JSON.parse(r.getContentText()); return j && j.ok ? (j.sent ? 'sent' : (j.note || 'nothing sent')) : 'portal said no'; }
+  catch (e) { return 'error: ' + String(e.message || e).slice(0, 80); }
+}
+function instantIn_(q, xml, from, to, lead, rep) {
+  var t0 = Date.now(), sid = String(q.CallSid), qn = 'nv' + sid.replace(/[^\w]/g, '').slice(-24), cache = CacheService.getScriptCache();
+  var clinic = lead ? String(lead.Clinic) : (/^\+1/.test(from) ? from : 'Test call from your phone');
+  var info = { q: qn, clinic: clinic, leadId: lead ? String(lead['Lead ID']) : '', from: from, to: to, at: t0, sid: sid };
+  cache.put('inc:' + rep, JSON.stringify(info), 120); cache.put('incq:' + qn, rep, 120); cache.put('incsid:' + qn, sid, 600); cache.put('incs:' + sid, JSON.stringify({ rep: rep, at: t0, lead: info.leadId, clinic: clinic, from: from, to: to }), 600);
+  var queued = '', sent = '';
+  try {
+    SpreadsheetApp.openById(PUSH_SHEET).getSheetByName('Push queue').appendRow([new Date(), rep, '📞 ' + clinic.slice(0, 40) + ' is calling you now', 'Tap to answer', 'https://maystone.uk/login/#nvcall', true, '']);
+    queued = ((Date.now() - t0) / 1000).toFixed(1);
+    var res = pushNow_(); sent = ((Date.now() - t0) / 1000).toFixed(1);
+    pushLog_(sid, { 'Rang (UK)': new Date(t0), 'Call SID': sid, From: from, 'Our number': to, Clinic: clinic, 'Lead ID': info.leadId, Rep: rep, 'Push queued after (s)': queued, 'Push sent after (s)': sent, 'Push result': res });
+  } catch (e) { pushLog_(sid, { 'Rang (UK)': new Date(t0), 'Call SID': sid, From: from, Rep: rep, 'Push result': 'error: ' + String(e.message || e).slice(0, 80) }); }
+  try {   // ring the rep's portal if it's open: a browser leg that joins the queue when answered (fails at once if no portal is open)
+    tw_('post', '/Calls.json', { To: 'client:' + idOf_(rep) + '?clinic=' + encodeURIComponent(clinic.slice(0, 60)) + '&leadId=' + encodeURIComponent(info.leadId), From: to, Url: SELF_URL + '?bridge=' + qn, Method: 'POST', Timeout: String(HOLD_SECS) });
+  } catch (e) {}
+  return xml('<Say voice="Polly.Joanna">Thanks for calling Nuvora Scaling, connecting you now.</Say><Enqueue waitUrl="' + SELF_URL + '?hold=1" waitUrlMethod="POST" action="' + SELF_URL + '?qdone=1" method="POST">' + qn + '</Enqueue>');
+}
+function instantCb_(q, xml) {
+  var cache = CacheService.getScriptCache();
+  if (q.hold) return xml(Number(q.QueueTime || 0) >= HOLD_SECS ? '<Leave/>' : '<Play>' + HOLD_MP3 + '</Play>');
+  if (q.bridge) {   // the rep answered in an open portal
+    var qn = String(q.bridge).replace(/[^\w-]/g, ''), owner = cache.get('incq:' + qn);
+    if (!owner) return xml('<Say voice="Polly.Joanna">This call has already been answered.</Say><Hangup/>');
+    cache.remove('incq:' + qn); cache.remove('inc:' + owner); instantAnsweredBy_(qn, 'the open portal (rang in the browser)');
+    return xml('<Dial><Queue>' + qn + '</Queue></Dial>');
+  }
+  // q.qdone: the caller left the queue
+  var sid = String(q.CallSid), inf = cache.get('incs:' + sid), i = inf ? JSON.parse(inf) : null, res = String(q.QueueResult || '');
+  if (i) { cache.remove('inc:' + i.rep); }
+  if (res === 'bridged') { if (i) pushLog_(sid, { Result: 'answered, ' + Number(q.QueueTime || 0) + 's on hold' }); return xml('<Hangup/>'); }
+  if (i) {
+    var lead = i.lead ? rows_(ss_().getSheetByName('Leads')).rows.filter(function (r) { return String(r['Lead ID']) === i.lead; })[0] : null;
+    logMissed_(i.from, i.to, lead || (i.clinic ? { Clinic: i.clinic, 'Lead ID': i.lead } : null), i.rep, i.rep === STAFF_EMAILS[0] ? '' : STAFF_EMAILS[0], true);
+    pushLog_(sid, { Result: res === 'hangup' ? 'caller hung up while holding' : 'not answered (' + (res || '?') + ')' });
+  }
+  if (res === 'hangup') return xml('<Hangup/>');
+  return xml('<Say voice="Polly.Joanna">Sorry we missed you. Thanks for calling Nuvora Scaling, we will call you straight back.</Say><Hangup/>');
+}
+function instantAnsweredBy_(qn, how) {
+  var cache = CacheService.getScriptCache(), sid = cache.get('incsid:' + qn), inf = sid ? cache.get('incs:' + sid) : null; if (!inf) return;
+  var i = JSON.parse(inf); pushLog_(sid, { 'Answered after (s)': ((Date.now() - i.at) / 1000).toFixed(1), 'Answered by': how });
+}
+/** The portal asks, after the rep taps the push: is someone waiting for me? */
+function incomingFor_(w) {
+  var c = CacheService.getScriptCache().get('inc:' + w.email); if (!c) return { ok: true, waiting: false };
+  var i = JSON.parse(c); if (!CacheService.getScriptCache().get('incq:' + i.q)) return { ok: true, waiting: false };
+  pushLog_(i.sid, { 'Answered by': 'portal opened from the push ' + ((Date.now() - i.at) / 1000).toFixed(1) + 's after it rang' });
+  return { ok: true, waiting: true, q: i.q, clinic: i.clinic, leadId: i.leadId, from: i.from, secs: Math.round((Date.now() - i.at) / 1000), hold: HOLD_SECS };
 }

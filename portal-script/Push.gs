@@ -46,7 +46,7 @@ function pushSend_(emails, title, body, url) {
   try {
     var res = UrlFetchApp.fetch('https://api.onesignal.com/notifications?c=push', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { Authorization: 'Key ' + key },
-      payload: JSON.stringify({ app_id: PUSH_APP, target_channel: 'push', include_aliases: { external_id: to }, headings: { en: String(title || 'Maystone').slice(0, 60) }, contents: { en: String(body || '').slice(0, 180) }, url: url || SITE_LOGIN }) });
+      payload: JSON.stringify({ app_id: PUSH_APP, target_channel: 'push', include_aliases: { external_id: to }, headings: { en: String(title || 'Maystone').slice(0, 60) }, contents: { en: String(body || '').slice(0, 180) }, url: url || SITE_LOGIN, priority: /#nvcall/.test(url || '') ? 10 : 5, ttl: /#nvcall/.test(url || '') ? 60 : 86400 }) });
     var code = res.getResponseCode();
     if (code >= 300) return { ok: false, error: 'OneSignal said ' + code + ': ' + res.getContentText().slice(0, 160) };
     return { ok: true };
@@ -92,4 +92,12 @@ function installPush() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'pushPump') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('pushPump').timeBased().everyMinutes(1).create();
   Logger.log('Push pump running every minute. Key set: ' + !!PropertiesService.getScriptProperties().getProperty('ONESIGNAL_KEY'));
+}
+
+/** 2 Dec: send the waiting pushes now instead of waiting for the 1-minute pump (used for "X is calling you now"). */
+function pushFlush_() {
+  var c = CacheService.getScriptCache(); if (c.get('pushFlush')) return { ok: true, note: 'just ran' }; c.put('pushFlush', '1', 2);
+  pushPump();
+  var sh = SpreadsheetApp.getActive().getSheetByName('Push queue'), last = sh ? sh.getLastRow() : 0, v = last > 1 ? String(sh.getRange(last, 7).getValue()) : '';
+  return { ok: true, sent: /^\d/.test(v), note: v };
 }

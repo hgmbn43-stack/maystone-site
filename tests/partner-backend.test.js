@@ -26,18 +26,19 @@ const sheets = {
     ['c2', 'anil.private@example.com', 'Anil Snud', 'GA002', 'Future Example', '+14045550102', '+14795528668', new Date(now - 4 * H), '', new Date(now - 4 * H + 20000), 0, 1, 0.018, 'CA2', 'No answer', false]]),
   Dialers: sheet('Dialers', [['Name', 'Email', 'On trial', 'US number', 'Calendly link', 'Telnyx credential ID', 'Notes'], ['Kyle Jones', 'kyle.private@example.com', true, '+14722442850', '', '', ''], ['Anil Snud', 'anil.private@example.com', true, '+14795528668', '', '', '']]),
   Settings: sheet('Settings', [['Setting', 'Value', 'Note'], ['Live (agreement signed)', 'Yes', '']]),
+  'Push queue': sheet('Push queue', [['When', 'To', 'Title', 'Body', 'URL', 'Any hour', 'Sent']]),
   'Leads on hold': sheet('Leads on hold', [['Lead ID', 'Clinic', 'Phone'], ['H1', 'Held Example', '+14045550199']])
 };
 const ss = { getUrl: () => 'x', getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = sheet(n, [])) };
 const fmt = (d, tz, f) => { const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short' }).formatToParts(d).forEach(x => { p[x.type] = x.value; });
   const mon = new Intl.DateTimeFormat('en-GB', { timeZone: tz, month: 'short' }).format(d), monL = new Intl.DateTimeFormat('en-GB', { timeZone: tz, month: 'long' }).format(d);
   return f.replace(/yyyy|yy|MMMM|MMM|MM|dd|d|HH|H|mm|m|EEE|h|a/g, t => ({ yyyy: p.year, yy: p.year.slice(2), MMMM: monL, MMM: mon, MM: p.month, dd: p.day, d: String(+p.day), HH: p.hour, H: String(+p.hour), mm: p.minute, m: String(+p.minute), EEE: p.weekday, h: String((+p.hour % 12) || 12), a: +p.hour < 12 ? 'AM' : 'PM' }[t])); };
-const cache = {}; let portalMe = null;
+const cache = {}; let portalMe = null; const fetched = [];
 const G = { SpreadsheetApp: { openById: () => ss }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => k === 'SHEET_ID' ? 'x' : '' }) },
   CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
-  Utilities: { formatDate: fmt, base64EncodeWebSafe: b => Buffer.from(b).toString('base64'), computeDigest: (a, s) => Array.from(require('crypto').createHash('sha256').update(s).digest()), DigestAlgorithm: { SHA_256: 1 }, newBlob: s => ({ getBytes: () => Array.from(Buffer.from(s)) }) },
-  UrlFetchApp: { fetch: () => ({ getContentText: () => JSON.stringify(portalMe) }) },
+  Utilities: { formatDate: fmt, base64EncodeWebSafe: b => Buffer.from(b).toString('base64'), computeDigest: (a, s) => Array.from(require('crypto').createHash('sha256').update(s).digest()), DigestAlgorithm: { SHA_256: 1 }, newBlob: s => ({ getBytes: () => Array.from(Buffer.from(s)), getDataAsString: () => Buffer.from(s).toString() }), base64Encode: x => Buffer.from(String(x)).toString('base64') },
+  UrlFetchApp: { fetch: (u, o) => { fetched.push({ u, o }); return { getContentText: () => JSON.stringify(/twilio/.test(u) ? { sid: 'CAx' } : /pushFlush/.test(String(o && o.payload)) ? { ok: true, sent: true, note: '02/12 19:40' } : portalMe), getResponseCode: () => 201 }; } },
   ContentService: { createTextOutput: s => ({ setMimeType: () => s }), MimeType: { JSON: 1 } }, console };
 const src = fs.readFileSync(path.join(__dirname, '..', 'nuvora-dialler', 'Nuvora.gs'), 'utf8');
 const api = new Function(...Object.keys(G), src + '\nreturn { doPost: doPost, NV_PARTNER_OK: NV_PARTNER_OK };')(...Object.values(G));
@@ -101,4 +102,38 @@ check(harvey('nvAdmin').ok === true, 'Harvey without the preview flag is still f
 // 7. nobody else gets in
 check(rep('nvpBookings', { asPartner: true }).ok === false || !rep('nvpBookings', { asPartner: true }).bookings, 'a rep can\'t reach partner screens (even with the preview flag)');
 check(!mgr('nvpStatement', { asPartner: true }).weeks, 'a limited manager can\'t reach partner screens');
+// 8. instant "someone's calling you" push (Twilio posts form fields; test mode = only Harvey's own non-US number or a TEST lead)
+G.PropertiesService.getScriptProperties = () => ({ getProperty: k => k === 'TW_SID' ? 'ACtest' : k === 'SHEET_ID' ? 'x' : '' });
+const tw = (params) => api.doPost({ parameter: Object.assign({ AccountSid: 'ACtest', CallSid: 'CA' + Math.random().toString(36).slice(2), Direction: 'inbound' }, params), postData: { contents: '' } });
+const pq = sheets['Push queue'], p0 = pq.d.length; fetched.length = 0;
+const x1 = tw({ From: '+447700900123', To: '+12392562260' });
+check(/<Enqueue waitUrl=[^>]*hold=1[^>]*action=[^>]*qdone=1[^>]*>nv\w+<\/Enqueue>/.test(x1) && /connecting you now/.test(x1), 'instant: Harvey ringing from his UK phone is held in a queue with "connecting you now"');
+check(pq.d.length === p0 + 1 && pq.d[p0][1] === 'harvey@maystone.uk' && /is calling you now/.test(pq.d[p0][2]) && pq.d[p0][4] === 'https://maystone.uk/login/#nvcall' && pq.d[p0][5] === true, 'instant: push queued for Harvey, any hour, opens #nvcall');
+check(fetched.some(f => /pushFlush/.test(String(f.o && f.o.payload))), 'instant: asks the portal to send it straight away (not the 1-minute pump)');
+check(fetched.some(f => /twilio/.test(f.u) && /client%3Au|client:u/.test(JSON.stringify(f.o.payload)) && /bridge=nv/.test(JSON.stringify(f.o.payload))), 'instant: also rings Harvey\'s open portal (browser leg that joins the queue)');
+const plog = sheets['Call push log']; check(!!plog && plog.d.length === 2 && /sent/.test(plog.d[1][9]), 'instant: timings written to "Call push log"');
+const qn = (x1.match(/>(nv\w+)<\/Enqueue>/) || [])[1];
+const hold1 = tw({ hold: '1', QueueTime: '10', Direction: 'inbound' }), hold2 = tw({ hold: '1', QueueTime: '46' });
+check(/<Play>https:\/\/maystone\.uk\/push\/hold\.mp3<\/Play>/.test(hold1) && /<Leave\/>/.test(hold2), 'instant: hold music, then leaves the queue after 45s');
+const harvey2 = as({ ok: true, admin: true, user: { email: 'harvey@maystone.uk', name: 'Harvey Matthews', role: 'Admin' } });
+const inc = harvey2('nvIncoming');
+check(inc.ok && inc.waiting && inc.q === qn && /Test call/.test(inc.clinic), 'instant: after tapping the push the portal finds the waiting call');
+const kyle2 = as({ ok: true, admin: false, user: { email: 'kyle.private@example.com', name: 'Kyle Jones', role: 'Rep' } });
+check(!kyle2('nvIncoming').waiting, 'instant: nobody else can see that call');
+const ans = tw({ ApplicationSid: '', From: 'client:u' + Buffer.from('kyle.private@example.com').toString('hex'), q: qn, Direction: 'outbound-api' });
+check(/already ended|Not allowed/.test(ans), 'instant: someone else can\'t answer it');
+G.PropertiesService.getScriptProperties = () => ({ getProperty: k => k === 'TW_SID' ? 'ACtest' : k === 'TW_APP' ? 'APtest' : k === 'SHEET_ID' ? 'x' : '' });
+const ans2 = tw({ ApplicationSid: 'APtest', From: 'client:u' + Buffer.from('harvey@maystone.uk').toString('hex'), q: qn, Direction: 'outbound-api' });
+check(new RegExp('<Dial><Queue>' + qn + '</Queue></Dial>').test(ans2), 'instant: Harvey answering from the push joins the held call');
+check(/already ended/.test(tw({ ApplicationSid: 'APtest', From: 'client:u' + Buffer.from('harvey@maystone.uk').toString('hex'), q: qn, Direction: 'outbound-api' })), 'instant: it can only be answered once');
+// a missed instant call
+const x3 = tw({ From: '+447700900999', To: '+12392562260', CallSid: 'CAmiss1' });
+const miss = tw({ qdone: '1', CallSid: 'CAmiss1', QueueResult: 'leave', QueueTime: '45' });
+const mq = pq.d[pq.d.length - 1];
+check(/Sorry we missed you/.test(miss) && /Missed call-back/.test(mq[2]) && /harvey@maystone\.uk/.test(mq[1]) && sheets['Missed calls'] && sheets['Missed calls'].d.length >= 2, 'instant: not answered -> message, Missed calls tab, missed push');
+// real clinic in TEST mode keeps the old 20-second ring
+const q1 = pq.d.length, x4 = tw({ From: '+14045550101', To: '+14722442850' });
+check(/<Dial timeout="20"[^>]*><Client>/.test(x4) && pq.d.length === q1, 'test mode: a real clinic ringing back still gets the old 20-second ring (reps unchanged)');
+sheets.Settings.d.push(['Instant call push', 'Off', '']); cache['settings'] = undefined; Object.keys(cache).forEach(k => delete cache[k]);
+check(/<Dial timeout="20"/.test(tw({ From: '+447700900123', To: '+12392562260' })) || /Sorry we missed you/.test(tw({ From: '+447700900123', To: '+12392562260' })), 'Off: no instant push at all');
 console.log(fails.length ? '\n' + fails.length + ' check(s) failed' : '\nAll checks passed'); process.exit(fails.length ? 1 : 0);

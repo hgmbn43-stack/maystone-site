@@ -75,6 +75,40 @@ var STATUSES = ['New', 'No answer', 'Voicemail', 'Call back', 'Owner not in – 
 var CB_STATUSES = ['Call back', 'Owner not in – email', 'Call back – decision-maker'];
 var LEAD_HEAD_V4 = ['Ask for', 'Spoke to (front desk)', 'Best time for owner', 'Direct number', 'Owner email', 'Email type', 'Intro email sent', 'Intro emails', 'Do not email'];
 var CLOSED = ['Booked', 'Not interested', 'Wrong number', 'Do not call', 'Duplicate'];
+/* 2 Dec: sections. A lead only sits in "Call now" when it's due. No answer / Voicemail follow Taiwo's 6 touches
+   (Day 1, 2, 3, 5, 8, 10), then park for 30 days. Call-backs are due at their time. */
+var FOLLOW_STATUSES = ['No answer', 'Voicemail'];
+var TOUCH_GAP_DAYS = [1, 1, 2, 3, 2];   // after touch 1 → next day, 2 → +1, 3 → +2, 4 → +3, 5 → +2. After touch 6 → park.
+var PARK_DAYS = 30;
+var LEAD_HEAD_V5 = ['Touches', 'Last touch day', 'Next due'];
+function ukDayStart_(d) { var k = Utilities.formatDate(d, UK, 'yyyy-MM-dd'); return ukToDate_(k, 0); }
+function addDays_(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+/** When a lead next belongs in Call now (ms). 0 = due now. parked = finished the 6 touches. */
+function dueOf_(r) {
+  var st = String(r.Status || 'New');
+  if (CLOSED.indexOf(st) !== -1) return { due: 0, parked: false };
+  if (CB_STATUSES.indexOf(st) !== -1) {
+    if (r['Call back at'] instanceof Date) return { due: r['Call back at'].getTime() - 15 * 60000, parked: false };
+    var lc = r['Last called'] instanceof Date ? r['Last called'] : null;
+    return { due: lc ? ukDayStart_(addDays_(lc, 1)).getTime() : 0, parked: false };
+  }
+  if (FOLLOW_STATUSES.indexOf(st) !== -1) {
+    var touches = Number(r.Touches) || 0;
+    if (r['Next due'] instanceof Date) return { due: r['Next due'].getTime(), parked: touches >= 6 };
+    var last = r['Last called'] instanceof Date ? r['Last called'] : null;   // leads logged before 2 Dec: due the day after their last call
+    return { due: last ? ukDayStart_(addDays_(last, 1)).getTime() : 0, parked: false };
+  }
+  return { due: 0, parked: false };
+}
+/** No answer / Voicemail: count one touch per UK day, set when it's next due. */
+function touch_(lead, now) {
+  var today = Utilities.formatDate(now, UK, 'yyyy-MM-dd'), n = Number(lead.Touches) || 0;
+  if (String(lead['Last touch day'] || '') !== today) n++;
+  var set = { Touches: n, 'Last touch day': today };
+  if (n >= 6) set['Next due'] = ukDayStart_(addDays_(now, PARK_DAYS));
+  else set['Next due'] = ukDayStart_(addDays_(now, TOUCH_GAP_DAYS[n - 1] || 1));
+  return set;
+}
 
 /* US state -> time zone (main zone for states that span two). */
 var STATE_TZ = {
@@ -263,13 +297,14 @@ function leads_(w) {
       last: r['Last called'] instanceof Date ? r['Last called'].getTime() : 0, cb: r['Call back at'] instanceof Date ? r['Call back at'].getTime() : String(r['Call back at'] || ''),
       booked: String(r['Booked for'] || ''), repNotes: r['Rep notes'], block: blocked_(r, s, now, w),
       ask: String(r['Ask for'] || ''), gate: String(r['Spoke to (front desk)'] || ''), bestTime: String(r['Best time for owner'] || ''), direct: String(r['Direct number'] || ''),
-      ownerEmail: String(r['Owner email'] || ''), emailed: r['Intro email sent'] instanceof Date ? r['Intro email sent'].getTime() : 0, noEmail: /^y/i.test(String(r['Do not email'] || '')) };
+      ownerEmail: String(r['Owner email'] || ''), emailed: r['Intro email sent'] instanceof Date ? r['Intro email sent'].getTime() : 0, noEmail: /^y/i.test(String(r['Do not email'] || '')),
+      due: dueOf_(r).due, parked: dueOf_(r).parked, touches: Number(r.Touches) || 0 };
   }) };
 }
 /** "Get leads": up to the batch size of unassigned leads, oldest upload first. */
 function deal_(w, s) {
   var sh = ss_().getSheetByName('Leads'), t = rows_(sh), n = Number(s['Leads per batch']) || 25, now = new Date();
-  var open = t.rows.filter(function (r) { return String(r['Assigned to']).toLowerCase() === w.email && CLOSED.indexOf(String(r.Status)) === -1 && String(r['Lead ID']).trim(); }).length;
+  var open = t.rows.filter(function (r) { return String(r['Assigned to']).toLowerCase() === w.email && CLOSED.indexOf(String(r.Status)) === -1 && String(r['Lead ID']).trim() && dueOf_(r).due <= now.getTime(); }).length;   // 2 Dec: emailed / follow-up / call-back leads that aren't due yet don't block new leads
   var want = Math.max(0, n - open), got = 0;
   t.rows.forEach(function (r) {
     if (got >= want || !String(r['Lead ID']).trim() || String(r['Assigned to']).trim() || CLOSED.indexOf(String(r.Status)) !== -1) return;
@@ -378,6 +413,10 @@ function outcome_(w, req) {
   if (!lead || (String(lead['Assigned to']).toLowerCase() !== w.email && !w.staff)) return { ok: false, error: 'Lead not found.' };
   var set = { Status: st };
   if (req.notes != null) set['Rep notes'] = String(req.notes).slice(0, 1000);
+  if (FOLLOW_STATUSES.indexOf(st) !== -1) {
+    sh = tab_(ss_(), 'Leads', LEAD_HEAD.concat(LEAD_HEAD_V4, LEAD_HEAD_V5)); t = rows_(sh); lead = t.rows.filter(function (r) { return String(r['Lead ID']) === String(req.id); })[0];
+    Object.assign(set, touch_(lead, new Date()));
+  }
   if (CB_STATUSES.indexOf(st) !== -1) {
     var cb = req.at ? new Date(Number(req.at)) : null;
     if (st !== 'Call back' && (!cb || isNaN(cb.getTime()))) return { ok: false, error: 'Pick a time to call back.' };

@@ -68,7 +68,10 @@ async function toNuvora(p) { if (await p.locator('.ms-pick').count() === 0) { aw
       check(await p.locator('[data-nvwhenbox]').isVisible() && /Call back /.test(await p.locator('[data-nvwhenbox] .nv-picked').innerText()), 'call-back pre-filled 2 working days ahead');
       await p.locator('[data-nv="emsend"]').click(); await p.waitForTimeout(3500);
       await p.locator('[data-nv="close"]').click().catch(() => {}); await p.waitForTimeout(400);
-      check(/emailed · ask for Dr Test Example/.test(await p.locator('.nv-list').innerText()), 'emailed lead shows ask-for in the list');
+      check(!/emailed · ask for Dr Test Example/.test(await p.locator('.nv-list').innerText().catch(() => '')), '2 Dec: emailed lead leaves Call now');
+      await p.locator('[data-nvt="cbs"]').click(); await p.waitForTimeout(300);
+      check(/emailed · ask for Dr Test Example/.test(await p.locator('.nv-list').innerText()), 'emailed lead shows ask-for in Call-backs');
+      await p.locator('[data-nvt="now"]').click(); await p.waitForTimeout(300);
       await p.locator('.nv-row').nth(1).click(); await p.waitForTimeout(400);
       await p.locator('[data-nv="dial"]').click(); await p.waitForTimeout(3500); await p.locator('[data-nv="hang"]').click(); await p.waitForTimeout(400);
       await p.locator('[data-nvs="Call back – decision-maker"]').click(); await p.waitForTimeout(900);
@@ -78,7 +81,9 @@ async function toNuvora(p) { if (await p.locator('.ms-pick').count() === 0) { aw
       await p.waitForSelector('[data-cbslot]'); await p.locator('[data-cbslot]').nth(3).click();
       await p.locator('[data-nv="save"]').click(); await p.waitForTimeout(3500);
       await p.locator('[data-nv="close"]').click().catch(() => {}); await p.waitForTimeout(400);
-      check(/ask for Jen Test/.test(await p.locator('.nv-list').innerText()), 'decision-maker call-back shows ask-for in the list');
+      await p.locator('[data-nvt="cbs"]').click(); await p.waitForTimeout(300);
+      check(/ask for Jen Test/.test(await p.locator('.nv-list').innerText()), 'decision-maker call-back shows ask-for in Call-backs');
+      await p.locator('[data-nvt="now"]').click(); await p.waitForTimeout(300);
       check(/0\s*booked/i.test(await p.locator('[data-fun]').innerText()), 'neither new outcome counts as a booking');
     }
     check(/dials/i.test(await p.locator('[data-fun]').innerText()) && await p.locator('.nv-tier').count() >= 1, 'today strip + tier badges show');
@@ -112,7 +117,7 @@ async function toNuvora(p) { if (await p.locator('.ms-pick').count() === 0) { aw
     check(/You/.test(tc) && /(Kyle|Anil)/.test(tc), 'team calendar shows everyone\'s booked slots');
     await p.screenshot({ path: '/tmp/nv_booked.png', fullPage: true });
     await p.locator('[data-nvt="now"]').click(); await p.waitForTimeout(300);
-    await p.locator('.nv-row').first().click(); await p.waitForTimeout(300);
+    await p.locator('.nv-row', { hasText: ', GA' }).first().click(); await p.waitForTimeout(300);   // an Eastern clinic, so Gabriel's 3pm UK slot is in their hours
     await p.locator('[data-nvs="Call back"]').click(); await p.waitForTimeout(500);
     await p.locator('[data-cbday="1"]').click(); await p.waitForTimeout(200);
     check(await p.locator('.nv-hr').count() === 14, 'call-back calendar shows 8am–9pm hour rows (' + await p.locator('.nv-hr').count() + ')');
@@ -124,6 +129,18 @@ async function toNuvora(p) { if (await p.locator('.ms-pick').count() === 0) { aw
     const tags = await p.locator('.nv-list').innerText().catch(() => '');
     const all = tags + await p.locator('#nv-root').innerText();
     check(/🕑 \w{3} \d{2}:\d{2}|Call back/.test(all), 'call-back saved with its time on the lead');
+    // 2 Dec: No answer moves a lead to Follow-ups (next touch tomorrow), so Call now only shows who's due
+    await p.waitForTimeout(3000); await p.locator('[data-nv="close"]').click().catch(() => {}); await p.waitForTimeout(400);
+    await p.locator('[data-nvt="now"]').click(); await p.waitForTimeout(300);
+    const fuName = (await p.locator('.nv-row b').first().innerText()).replace(/^[ABC]/, '').replace('✉️ emailed', '').trim();
+    await p.locator('.nv-row').first().click(); await p.waitForTimeout(300);
+    await p.locator('[data-nvs="No answer"]').click(); await p.locator('[data-nv="save"]').click(); await p.waitForTimeout(3500);
+    await p.locator('[data-nv="close"]').click().catch(() => {}); await p.waitForTimeout(400);
+    check(!(await p.locator('.nv-list').innerText().catch(() => '')).includes(fuName), '2 Dec: no-answer lead leaves Call now (' + fuName + ')');
+    await p.locator('[data-nvt="follow"]').click(); await p.waitForTimeout(300);
+    const fu = await p.locator('.nv-list').innerText().catch(() => '');
+    check(fu.includes(fuName) && /Touch 2/.test(fu), '2 Dec: it waits in Follow-ups for touch 2');
+    await p.screenshot({ path: '/tmp/nv_followups.png', fullPage: true });
     await p.locator('[data-go="board"]').first().click(); await p.waitForTimeout(600);
     check(/points/.test(await p.locator('#ms-main').innerText()), 'leaderboard ranks on points across offers');
     await p.locator('[data-go="tasks"]').first().click(); await p.waitForTimeout(1200);

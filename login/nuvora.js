@@ -50,7 +50,8 @@
     if (a === 'nvGet') return { ok: true, got: 0, message: 'Practice mode: these 6 example clinics are all you get.' };
     if (a === 'nvStart') { var l = D.leads.filter(function (x) { return x.id === q.id; })[0], b = block(l); if (b) return { ok: false, error: b }; l.tries++; return { ok: true, callId: 'P' + (++D.calls), to: l.phone, from: '', line: { id: 'L1', text: 'Example line to try with reception (practice copy)' } }; }
     if (a === 'nvEnd') return { ok: true };
-    if (a === 'nvLines') return { ok: true, lines: [{ id: 'L1', text: 'Example line (practice copy)', active: true, notes: '', stats: { calls: 12, answered: 7, owner: 2, reception: 5, booked: 1, words: 6 } }] };
+    if (a === 'nvLines') return { ok: true, lines: [{ id: 'L1', text: 'Example line (practice copy)', active: true, notes: '', stats: { calls: 12, answered: 7, owner: 2, reception: 5, booked: 1, words: 6 } }],
+      answers: [{ id: 'A2', obj: 'Example objection', text: 'Example answer (practice copy)', active: true, weight: 1, notes: '', stats: { shown: 4, wins: 1 } }], heard: [{ phrase: 'example phrase', calls: 3 }] };
     if (a === 'nvEmailPreview') { var pl = D.leads.filter(function (x) { return x.id === q.id; })[0]; return Object.assign({ ok: true, to: q.to }, mailText(pl, q.name, 'Kyle (example)', '+1 555 0100')); }
     if (a === 'nvSlots') return q.kind === 'cb' ? demoCb(q, now) : demoSlots(q, now);
     if (a === 'nvOutcome') {
@@ -266,7 +267,7 @@
   function load() {
     call('nvMissed').then(function (r) { if (r && r.ok) { var was = JSON.stringify(NV.missed || []); NV.missed = r.missed; if (was !== JSON.stringify(r.missed) && !NV.open) draw(); } });
     call('nvBookings').then(function (r) { if (r.ok) { NV.mine = r.bookings; if (NV.tab === 'booked') draw(); } });
-    return call('nvLeads').then(function (r) { if (!r.ok) { say(r.error); return; } NV.leads = r.leads; NV.free = r.free; funSync(r.today); draw(); });
+    return call('nvLeads').then(function (r) { if (!r.ok) { say(r.error); return; } NV.leads = r.leads; NV.free = r.free; funSync(r.today); if (window.MSLive && MSLive.setAnswers) MSLive.setAnswers(r.answers); draw(); });
   }
   function say(t) { var e = NV.root && NV.root.querySelector('.nv-msg'); if (e) { e.textContent = t || ''; e.hidden = !t; } }
   function hero() {
@@ -362,6 +363,18 @@
   function tierOf(l) { var m = /Tier ([ABC])/.exec(l.notes || ''); return m ? m[1] : ''; }
   /** Learn.gs: the reception line this call is testing, and who the rep got to afterwards. */
   function sayHTML(c) { return '<p class="nv-say" data-nvsay' + (c && c.line ? '><small>Try with reception · ' + esc(c.line.id) + '</small>' + esc(c.line.text) : ' hidden>') + '</p>'; }
+  function answersHTML(x) {
+    var groups = {}; (x.answers || []).forEach(function (a) { (groups[a.obj] = groups[a.obj] || []).push(a); });
+    var h = '<h3 style="margin-top:18px">Objection answers</h3><p style="color:var(--muted);margin:0 0 8px">When the clinic pushes back, Live help shows one version. Every day the dialler checks which version led to the owner or a booking and shows the winners more often. A clear loser is switched off after ' + 40 + ' tries. Add a new version as a new row in the Answers tab (same objection name).</p>';
+    h += Object.keys(groups).map(function (k) {
+      return '<table class="nv-tbl" style="margin-bottom:10px"><tr><th>' + esc(k) + '</th><th>Shown</th><th>Owner / booked after</th><th>Share of pop-ups</th></tr>' + groups[k].map(function (a) {
+        var t = a.stats, pc = t.shown ? Math.round(t.wins / t.shown * 100) + '%' : '–', tot = groups[k].filter(function (v) { return v.active; }).reduce(function (s2, v) { return s2 + (v.weight || 1); }, 0);
+        return '<tr' + (a.active ? '' : ' style="opacity:.55"') + '><td><b>' + esc(a.id) + '</b>' + (a.active ? '' : ' (off)') + '<br><small>' + esc(a.text) + '</small>' + (a.notes ? '<br><small style="color:var(--muted)">' + esc(a.notes) + '</small>' : '') + '</td><td>' + t.shown + '</td><td>' + pc + (t.shown && t.shown < 20 ? '<br><small>too early to tell</small>' : '') + '</td><td>' + (a.active && tot ? Math.round((a.weight || 1) / tot * 100) + '%' : '–') + '</td></tr>';
+      }).join('') + '</table>';
+    }).join('');
+    h += '<h3 style="margin-top:18px">Clinics keep saying (no answer yet)</h3>' + ((x.heard || []).length ? '<p style="color:var(--muted);margin:0 0 8px">Phrases from the last 7 days on calls that got stuck. If one is real pushback, add an answer for it.</p><ul>' + x.heard.map(function (hh) { return '<li>“' + esc(hh.phrase) + '” · ' + hh.calls + ' calls</li>'; }).join('') + '</ul>' : '<p style="color:var(--muted)">Nothing yet. This fills up once calls with Live help on have been saved.</p>');
+    return h;
+  }
   function lastCall(l) { var c = NV.call; return c && c.id === l.id && c.ended && c.answeredAt && !c.sim ? c : null; }
   function reachHTML(l) {
     if (!lastCall(l)) return '';
@@ -628,7 +641,7 @@
       }
       if (st === 'Booked' && !at) { say('Pick a free slot for the call with ' + hostLabel() + '.'); return; }
       if (st === 'Booked' && (!brief.spoke || !brief.room || !brief.why)) { say('Fill in who you spoke to, room for more and what got them interested.'); return; }
-      call('nvOutcome', { id: l.id, status: st, at: at || '', host: st === 'Booked' ? PICK.host : '', late: st === 'Booked' && !!PICK.late, brief: brief, dm: dm, em: em, when: at ? new Date(at).toLocaleString('en-GB', { timeZone: 'Europe/London' }) : '', notes: notes, callId: NV.call && NV.call.id === l.id ? NV.call.callId : '', reached: lc ? NV.reach : '', transcript: lc && window.MSLive && MSLive.transcript ? MSLive.transcript() : '' }).then(function (r) {
+      call('nvOutcome', { id: l.id, status: st, at: at || '', host: st === 'Booked' ? PICK.host : '', late: st === 'Booked' && !!PICK.late, brief: brief, dm: dm, em: em, when: at ? new Date(at).toLocaleString('en-GB', { timeZone: 'Europe/London' }) : '', notes: notes, callId: NV.call && NV.call.id === l.id ? NV.call.callId : '', reached: lc ? NV.reach : '', transcript: lc && window.MSLive && MSLive.transcript ? MSLive.transcript() : '', pops: lc && window.MSLive && MSLive.pops ? MSLive.pops() : '' }).then(function (r) {
         if (!r.ok) { say(r.error); if (r.taken) { if (CBK.indexOf(st) !== -1) { CB.at = 0; loadCb(l.id); } else { PICK.at = 0; loadSlots(l.id); } } return; }
         NV.rebook = null; NV.draft = null;
         NV.preview = null;
@@ -721,6 +734,14 @@
     c.label = c.answeredAt ? 'Call ended · ' + mmss(secs) : 'No answer';
     if (c.callId) call('nvEnd', { callId: c.callId, seconds: secs, answered: !!c.answeredAt, telnyxId: c.tx && c.tx.parameters ? c.tx.parameters.CallSid || '' : '' });
     draw(); say(c.label + '. Tap how it went, then Save.');
+    // Live help heard the call: fill the Notes box for the rep (they can change it) unless they've typed their own
+    try {
+      var an = c.answeredAt && window.MSLive && MSLive.autoNote ? MSLive.autoNote() : '', nt = NV.root && NV.root.querySelector('[data-nvnotes]');
+      if (an && nt && !(NV.draft && NV.draft.id === c.id && NV.draft.notes != null && NV.draft.notes !== (nt.defaultValue || ''))) {
+        nt.value = (nt.value.trim() ? nt.value.trim() + '\n' : '') + an;
+        NV.draft = Object.assign(NV.draft && NV.draft.id === c.id ? NV.draft : { id: c.id }, { notes: nt.value });
+      }
+    } catch (e) {}
   }
   window.addEventListener('beforeunload', function (e) { if (NV.call && !NV.call.ended) { e.preventDefault(); e.returnValue = 'You\'re on a call.'; } });
 
@@ -803,7 +824,7 @@
         el.innerHTML = '<table class="nv-tbl"><tr><th>Line</th><th>Calls</th><th>Got to owner</th><th>Stuck at reception</th><th>Past reception</th><th>Booked</th></tr>' + x.lines.map(function (v) {
           var t = v.stats, tried = t.owner + t.reception, pc = tried ? Math.round(t.owner / tried * 100) + '%' : '–';
           return '<tr' + (v.active ? '' : ' style="opacity:.55"') + '><td><b>' + esc(v.id) + '</b>' + (v.active ? '' : ' (off)') + '<br><small>' + esc(v.text) + '</small></td><td>' + t.calls + '</td><td>' + t.owner + '</td><td>' + t.reception + '</td><td><b>' + pc + '</b>' + (tried && tried < 20 ? '<br><small>too early to tell</small>' : '') + '</td><td>' + t.booked + '</td></tr>';
-        }).join('') + '</table>';
+        }).join('') + '</table>' + answersHTML(x);
       });
       paintLive(); clearInterval(NV.liveT); NV.liveT = setInterval(function () { if (!document.body.contains(root) || !root.offsetParent) { return; } paintLive(); }, 30000);
       if ($('nv-inv-save')) $('nv-inv-save').onclick = function () { call('nvSetSetting', { key: 'Invite emails', value: $('nv-inv').value }).then(function (x) { toast('<b>' + esc(x.ok ? x.message : x.error) + '</b>', x.ok); }); };

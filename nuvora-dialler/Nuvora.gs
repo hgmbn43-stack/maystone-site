@@ -291,7 +291,9 @@ function leads_(w) {
   var t = rows_(ss_().getSheetByName('Leads')), s = settings_(), now = new Date();
   var mine = t.rows.filter(function (r) { return String(r['Assigned to']).toLowerCase() === w.email && String(r['Lead ID']).trim(); });
   var free = t.rows.filter(function (r) { return String(r['Lead ID']).trim() && !String(r['Assigned to']).trim() && CLOSED.indexOf(String(r.Status)) === -1; }).length;
-  return { ok: true, free: free, today: myDay_(w), leads: mine.map(function (r) {
+  if (typeof learnMaybe_ === 'function') learnMaybe_();   // Learn.gs: once a day, score lines + answers on real results
+  var answers = []; try { answers = answersFor_(); } catch (e) {}
+  return { ok: true, free: free, today: myDay_(w), answers: answers, leads: mine.map(function (r) {
     var tz = tzOf_(r);
     return { id: String(r['Lead ID']), clinic: r.Clinic, owner: r.Owner, phone: String(r.Phone), email: r.Email, website: r.Website, city: r.City, state: r.State,
       tz: tz, local: tz ? Utilities.formatDate(now, tz, 'h:mm a') : '', notes: r['Nuvora notes'], status: r.Status || 'New', tries: Number(r.Tries) || 0,

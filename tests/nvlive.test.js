@@ -14,7 +14,7 @@ const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (
     await pg.evaluate(() => {   // fake speech model: says whatever window.SAY holds
       window.SENT = 0; window.SAY = '';
       window.Worker = function () { const w = this; setTimeout(() => w.onmessage({ data: { type: 'ready' } }), 50);
-        this.postMessage = (m) => { if (m.type === 'asr') { window.SENT++; window.LEN = m.audio.length; setTimeout(() => w.onmessage({ data: { type: 'text', text: window.SAY, ms: 300 } }), 30); } };
+        this.postMessage = (m) => { if (m.type === 'asr') { window.SENT++; window.LEN = m.audio.length; window.WHO = (window.WHO || []).concat(m.who); setTimeout(() => w.onmessage({ data: { type: 'text', who: m.who, text: m.who === 'rep' ? (window.REPSAY || '') : window.SAY, ms: 300 } }), 30); } };
         this.terminate = () => {}; };
       try { localStorage.setItem('maystone.nvlive', 'on'); } catch (e) {}
     });
@@ -28,13 +28,19 @@ const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (
     check((await m("Hi, thanks for calling Glow Med Spa, how can I help you today?")).length === 0, dir + ': normal greeting pops nothing');
     check((await m("Yes, we are taking new patients")).length === 0, dir + ': "taking new patients" pops nothing');
     check((await m("Is that a business email you need?")).length === 0, dir + ': the word email alone pops nothing');
+    const nt = l => pg.evaluate(l => MSLive.note(l), l);
+    const n1 = await nt([{ who: 'clinic', text: "Hi, this is Jessica. We're pretty much fully booked." }, { who: 'rep', text: 'No worries, is the owner around?' }, { who: 'clinic', text: 'Call back Thursday after 3pm and ask for Sarah.' }]);
+    check(/Pushback: They say they're full/.test(n1) && /thursday after 3pm/.test(n1) && /Sarah/.test(n1) && /Jessica/.test(n1), dir + ': auto-note has pushback, the time and names (' + n1 + ')');
+    check(!/Pushback/.test(await nt([{ who: 'rep', text: 'Are you fully booked at the moment?' }])), dir + ': the rep saying an objection word is not counted as pushback');
+    check((await nt([{ who: 'clinic', text: 'Sure, one moment.' }])) === '[auto] No pushback heard.', dir + ': no pushback says so');
+    check((await nt([])) === '', dir + ': nothing heard = no note');
     // switch + status on the call screen
     await pg.evaluate(() => { document.getElementById('x').innerHTML = MSLive.html(); });
     check(await pg.locator('[data-nvl-on]').isChecked(), dir + ': switch shows on (remembered on this laptop)');
     await pg.waitForTimeout(200);
     // a connected call: a tone stands in for the clinic's audio
     await pg.evaluate(() => { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(), d = c.createMediaStreamDestination(); g.gain.value = 0.3; o.connect(g); g.connect(d); o.start(); window.TONE = { c, d, g };
-      window.SAY = 'we already have a marketing team'; MSLive.onCall({ getRemoteStream: () => d.stream }); });
+      window.SAY = 'we already have a marketing team'; window.REPSAY = 'hi is the owner around'; MSLive.onCall({ getRemoteStream: () => d.stream, getLocalStream: () => d.stream }); });
     await pg.waitForTimeout(4200);
     check(await pg.evaluate(() => SENT) >= 1, dir + ': call audio reaches the speech model');
     check(await pg.evaluate(() => LEN) >= 16000, dir + ': sends at least a second of 16 kHz audio');
@@ -48,7 +54,10 @@ const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (
     await pg.waitForTimeout(3500);
     check(/easier to see it for your clinic/.test(await pg.locator('[data-nvhint]').innerText().catch(() => '')) && await pg.locator('[data-nvhint]').isVisible(), dir + ': on the dialler the answer shows in the dialling panel, not a box');
     await pg.evaluate(() => MSLive.stop());
-    check(await pg.evaluate(() => /marketing team/.test(MSLive.transcript())), dir + ': what the clinic said is kept after hang-up for the Save');
+    check(await pg.evaluate(() => /Clinic: we already have a marketing team/.test(MSLive.transcript()) && /Rep: hi is the owner around/.test(MSLive.transcript())), dir + ': transcript has both sides, labelled, kept after hang-up for the Save');
+    check(await pg.evaluate(() => WHO.indexOf('clinic') > -1 && WHO.indexOf('rep') > -1), dir + ': both sides are sent to the speech model');
+    check(await pg.evaluate(() => /We've already got a marketing agency|A2/.test(MSLive.pops())), dir + ': which answer popped up is kept for the Save');
+    check(await pg.evaluate(() => /Pushback: We've already got a marketing agency/.test(MSLive.autoNote())), dir + ': auto-note written from the call');
     await pg.evaluate(() => MSLive.clear()); check(await pg.evaluate(() => MSLive.transcript() === ''), dir + ': cleared after Save');
     check(await pg.evaluate(() => MSLive.state.ctx === null && MSLive.state.timer === null && MSLive.state.heard === ''), dir + ': hang-up stops listening and clears the text');
     const nv = fs.readFileSync(path.join(ROOT, dir, 'nuvora.js'), 'utf8'), html = fs.readFileSync(path.join(ROOT, dir, 'index.html'), 'utf8');

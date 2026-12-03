@@ -8,7 +8,7 @@ function sheet(name, rows) {
   return { name, d,
     getLastRow: () => d.length, getLastColumn: () => d.reduce((m, r) => Math.max(m, r.length), 0),
     getRange(r, c, nr, nc) { nr = nr || 1; nc = nc || 1; pad(r + nr - 1, c + nc - 1);
-      const R = { getValue: () => d[r - 1][c - 1], getValues: () => d.slice(r - 1, r - 1 + nr).map(x => x.slice(c - 1, c - 1 + nc)), setValues: v => { v.forEach((row, i) => row.forEach((val, j) => { d[r - 1 + i][c - 1 + j] = val; })); return R; },
+      const R = { clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) { if (d[r - 1 + i]) d[r - 1 + i][c - 1 + j] = ''; } return R; }, getValue: () => d[r - 1][c - 1], getValues: () => d.slice(r - 1, r - 1 + nr).map(x => x.slice(c - 1, c - 1 + nc)), setValues: v => { v.forEach((row, i) => row.forEach((val, j) => { d[r - 1 + i][c - 1 + j] = val; })); return R; },
         setValue: v => { d[r - 1][c - 1] = v; return R; }, setNumberFormat: () => R, setFontWeight: () => R }; return R; },
     appendRow: r => { d.push(r.slice()); }, setFrozenRows: () => {}, clear: () => { d.length = 0; } };
 }
@@ -33,15 +33,15 @@ const ss = { getUrl: () => 'x', getSheetByName: n => sheets[n] || null, insertSh
 const fmt = (d, tz, f) => { const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short' }).formatToParts(d).forEach(x => { p[x.type] = x.value; });
   const mon = new Intl.DateTimeFormat('en-GB', { timeZone: tz, month: 'short' }).format(d), monL = new Intl.DateTimeFormat('en-GB', { timeZone: tz, month: 'long' }).format(d);
   return f.replace(/yyyy|yy|MMMM|MMM|MM|dd|d|HH|H|mm|m|EEE|h|a/g, t => ({ yyyy: p.year, yy: p.year.slice(2), MMMM: monL, MMM: mon, MM: p.month, dd: p.day, d: String(+p.day), HH: p.hour, H: String(+p.hour), mm: p.minute, m: String(+p.minute), EEE: p.weekday, h: String((+p.hour % 12) || 12), a: +p.hour < 12 ? 'AM' : 'PM' }[t])); };
-const cache = {}; let portalMe = null; const fetched = [];
-const G = { SpreadsheetApp: { openById: () => ss }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => k === 'SHEET_ID' ? 'x' : '' }) },
-  CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) },
+const cache = {}, props = {}; let portalMe = null; const fetched = [];
+const G = { SpreadsheetApp: { openById: () => ss }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => k === 'SHEET_ID' ? 'x' : (props[k] || null), setProperty: (k, v) => { props[k] = v; } }) },
+  CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; }, removeAll: ks => ks.forEach(k => { delete cache[k]; }) }) },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
   Utilities: { formatDate: fmt, base64EncodeWebSafe: b => Buffer.from(b).toString('base64'), computeDigest: (a, s) => Array.from(require('crypto').createHash('sha256').update(s).digest()), DigestAlgorithm: { SHA_256: 1 }, newBlob: s => ({ getBytes: () => Array.from(Buffer.from(s)), getDataAsString: () => Buffer.from(s).toString() }), base64Encode: x => Buffer.from(String(x)).toString('base64') },
   UrlFetchApp: { fetch: (u, o) => { fetched.push({ u, o }); return { getContentText: () => JSON.stringify(/twilio/.test(u) ? { sid: 'CAx' } : /pushFlush/.test(String(o && o.payload)) ? { ok: true, sent: true, note: '02/12 19:40' } : portalMe), getResponseCode: () => 201 }; } },
   ContentService: { createTextOutput: s => ({ setMimeType: () => s }), MimeType: { JSON: 1 } }, console };
 const src = ['Nuvora.gs', 'Learn.gs'].map(f => fs.readFileSync(path.join(__dirname, '..', 'nuvora-dialler', f), 'utf8')).join('\n');
-const api = new Function(...Object.keys(G), src + '\nreturn { doPost: doPost, learnStart_: learnStart_, learnOutcome_: learnOutcome_, linesStats_: linesStats_, lineFor_: lineFor_ };')(...Object.values(G));
+const api = new Function(...Object.keys(G), src + '\nreturn { doPost: doPost, learnStart_: learnStart_, learnOutcome_: learnOutcome_, linesStats_: linesStats_, lineFor_: lineFor_, answersFor_: answersFor_, learnDaily_: learnDaily_, learnMaybe_: learnMaybe_ };')(...Object.values(G));
 let sess = 0;
 const as = (me) => { const session = 's' + (++sess); return (action, extra) => { portalMe = me; return JSON.parse(api.doPost({ postData: { contents: JSON.stringify(Object.assign({ action, session }, extra || {})) } })); }; };
 const partner = as({ ok: true, admin: false, user: { email: 'tawio@example.com', name: 'Tawio Example', role: 'Partner – Nuvora' } });
@@ -61,8 +61,9 @@ check(['Line ID', 'Reached', 'Transcript'].every(h => col(sheets.Calls, h) > -1)
 check(sheets.Calls.d[sheets.Calls.d.length - 1][col(sheets.Calls, 'Line ID')] === 'L1', 'the call row is stamped with its line');
 // 2. two active lines take turns
 sheets.Lines.d.push(['L2', 'Test line two', 'Yes', new Date(), '']); delete cache.lines;
-add('c11'); const a = api.learnStart_('c11').id; add('c12'); const b = api.learnStart_('c12').id;
-check(a !== b && [a, b].sort().join() === 'L1,L2', 'two active lines take turns (' + a + ', ' + b + ')');
+add('c11'); api.learnStart_('c11'); add('c12'); api.learnStart_('c12');
+const picks = {}; for (let i = 0; i < 60; i++) { const x = api.lineFor_().id; picks[x] = (picks[x] || 0) + 1; }
+check(picks.L1 > 10 && picks.L2 > 10, 'two active lines both get calls (' + JSON.stringify(picks) + ')');
 // 3. a switched-off line is never handed out
 sheets.Lines.d[2][2] = 'No'; delete cache.lines; const got = [1, 2, 3].map(i => { add('d' + i); return api.learnStart_('d' + i).id; });
 check(got.every(x => x === 'L1'), 'a line switched off is not used');
@@ -88,4 +89,38 @@ check(api.linesStats_({ staff: false }).ok === false, 'stats are staff only');
 const kyle = as({ ok: true, admin: false, user: { email: KYLE.email, name: 'Kyle Jones', role: 'Rep' } });
 check(harvey('nvLines').ok === true, 'Harvey can open nvLines');
 check(kyle('nvLines').ok === false, 'a rep cannot open nvLines');
+
+// 7. answers: seeded from the setter guide, sent with nvLeads, pops saved
+delete cache.answers; const ans = api.answersFor_();
+check(ans.length === 6 && ans.some(a => a.obj === "We've already got a marketing agency" && /within 5 minutes/.test(a.text)), 'Answers tab starts with the 6 setter-guide answers');
+api.learnOutcome_(KYLE, { callId: 'c13', reached: 'Reception only', pops: 'A2,A5<script>' });
+check(sheets.Calls.d.find(r => r[0] === 'c13')[col(sheets.Calls, 'Pops')] === 'A2,A5script', 'which answers popped up is saved (cleaned)');
+// 8. the daily check on real results
+const T0 = Date.now(); let k = 0;
+const call = (line, reached, pops, result, transcript) => { const id = 'z' + (k++); const row = new Array(sheets.Calls.d[0].length).fill('');
+  const set = (h, v) => { row[col(sheets.Calls, h)] = v; };
+  set('Call ID', id); set('Rep email', KYLE.email); set('Lead ID', 'GA0' + k); set('Started', new Date(T0 - 3600e3)); set('Answered', true); set('Practice', false);
+  set('Line ID', line); set('Reached', reached); set('Pops', pops || ''); set('Result', result || ''); set('Transcript', transcript || ''); sheets.Calls.d.push(row); };
+sheets.Lines.d[2][2] = 'Yes'; sheets.Lines.d.push(['L3', 'Test line three', 'Yes', new Date(), '']);
+for (let i = 0; i < 50; i++) call('L2', i < 30 ? 'Owner or manager' : 'Reception only');   // 60% past reception
+for (let i = 0; i < 50; i++) call('L3', i < 5 ? 'Owner or manager' : 'Reception only');    // 10%
+for (let i = 0; i < 10; i++) call('L1', i < 4 ? 'Owner or manager' : 'Reception only');    // too few to judge
+for (let i = 0; i < 4; i++) call('L3', 'Reception only', 'A5', '', 'Clinic: we use podium for all that\nRep: ok');
+const res = api.learnDaily_();
+const LN = id => sheets.Lines.d.find(r => r[0] === id), lc = h => col(sheets.Lines, h);
+check(res.ok && res.switchedOff.indexOf('L3') > -1 && LN('L3')[lc('Active')] === 'No' && /Switched off/.test(LN('L3')[lc('Notes')]), 'a clear loser after 40+ real tries is switched off, with the reason');
+check(LN('L2')[lc('Active')] === 'Yes' && LN('L1')[lc('Active')] === 'Yes', 'the winner and the too-early line stay on');
+check(LN('L2')[lc('Weight')] === 1 && LN('L1')[lc('Weight')] < 1 && LN('L1')[lc('Weight')] >= 0.1, 'the winner gets the most calls, others keep at least a few (L1 weight ' + LN('L1')[lc('Weight')] + ')');
+const HRD = sheets.Heard ? sheets.Heard.d.slice(1).map(r => r[0]) : [];
+check(HRD.some(p => /podium/.test(p)), 'pushback said on 3+ stuck calls shows in the Heard tab (' + HRD.slice(0, 3).join(' | ') + ')');
+// the last active line is never switched off
+sheets.Lines.d.forEach((r, i) => { if (i && r[0] !== 'L3') r[2] = 'No'; }); sheets.Lines.d.find(r => r[0] === 'L3')[2] = 'Yes'; api.learnDaily_();
+check(LN('L3')[lc('Active')] === 'Yes', 'never switches off the only line left');
+// 9. once a day, from nvLeads
+sheets.Lines.d.forEach((r, i) => { if (i) r[2] = 'Yes'; });
+let runs = 0; const orig = api.learnDaily_; props.LEARN_DAY = '';
+api.learnMaybe_(); const first = props.LEARN_DAY; api.learnMaybe_();
+check(first && props.LEARN_DAY === first && JSON.parse(props.LEARN_LAST).ok === true, 'daily check runs once a day and records the result');
+const lr = kyle('nvLeads');
+check(lr.ok && Array.isArray(lr.answers) && lr.answers.length >= 6, 'nvLeads sends the answer versions to the rep');
 process.exit(fails.length ? 1 : 0);

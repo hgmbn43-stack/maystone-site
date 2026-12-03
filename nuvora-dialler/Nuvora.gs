@@ -167,7 +167,7 @@ function rows_(sh) {
   var v = sh.getRange(1, 1, lr, lc).getValues(), head = v[0].map(String);
   return { head: head, rows: v.slice(1).map(function (r, i) { var o = { _row: i + 2 }; head.forEach(function (h, c) { if (h) o[h] = r[c]; }); return o; }) };
 }
-function setCells_(sh, head, row, obj) { Object.keys(obj).forEach(function (k) { var c = head.indexOf(k); if (c !== -1) sh.getRange(row, c + 1).setValue(obj[k]); }); }
+function setCells_(sh, head, row, obj) { Object.keys(obj).forEach(function (k) { var c = head.indexOf(k); if (c !== -1) sh.getRange(row, c + 1).setValue(obj[k]); });  if (typeof nvxNote_ === 'function') nvxNote_(sh, head, row); }
 
 /* ---------------- who is calling ---------------- */
 function who_(session) {
@@ -272,7 +272,7 @@ function doPost(e) {
     return out_({ ok: false, error: 'Unknown action.' });
   } catch (err) { console.error(err); return out_({ ok: false, error: 'Something went wrong: ' + err.message }); }
 }
-function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function out_(o) { if (typeof nvxFlush_ === 'function') nvxFlush_(); return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function withLock_(fn) { var l = LockService.getScriptLock(); if (!l.tryLock(20000)) return { ok: false, error: 'Busy, try again.' }; try { return fn(); } finally { l.releaseLock(); } }
 
 function me_(w) {

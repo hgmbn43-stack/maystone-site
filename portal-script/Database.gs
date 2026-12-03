@@ -224,7 +224,7 @@ function dbLogToEvents_(rows, ids, pid, after) {
 /** Log tab -> lead_events. First run copies everything; later runs only lines newer than the last copied one. */
 function dbImportLogEvents() {
   var sh = sheet_('Log'); if (!sh || sh.getLastRow() < 2) return;
-  var last = sbFetch_('GET', 'lead_events?select=at&details->>src=eq.log&order=at.desc&limit=1');
+  var last = sbFetch_('GET', 'lead_events?select=at&details-%3E%3Esrc=eq.log&order=at.desc&limit=1');
   if (last.code !== 200) throw new Error('lead_events read ' + last.code + ' ' + String(last.text || '').slice(0, 120));
   var after = last.json[0] ? new Date(last.json[0].at).getTime() : 0;
   var pr = sbFetch_('GET', 'people?select=id,email&limit=2000'), pid = {};

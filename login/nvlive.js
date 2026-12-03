@@ -11,14 +11,29 @@
   var LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js';
   var MODEL = 'Xenova/whisper-tiny.en';
   var KEY = 'maystone.nvlive';
-  // What the clinic might say -> which answer to show. Names must match objections.js (NUVORA) and the Answers tab.
+  // What the clinic might say -> which answer to show (reception sidesteps + owner overturns, 3 Dec). Names must match objections.js (NUVORA) and the Answers tab.
   var TRIG = [
-    ['Just send me an email', ['send me an email', 'send an email', 'email me', 'send it over', 'send me some info', 'send me information', 'send me something', 'email it', 'send me the info']],
-    ['We\'ve already got a marketing agency', ['agency', 'marketing team', 'marketing company', 'marketing person', 'marketing guy', 'in house', 'in-house', 'our own marketing', 'someone does our marketing']],
-    ['They say they\'re full', ['fully booked', 'booked up', 'we\'re full', 'we are full', 'no availability', 'no space', 'no room', 'at capacity', 'pretty full']],
-    ['Not interested', ['not interested', 'no thank you', 'no thanks', 'we\'re good', 'we are good', 'we\'re okay', 'we\'re fine']],
-    ['Too busy', ['busy', 'with a patient', 'bad time', 'not a good time', 'call back later', 'call me back', 'in a meeting', 'in the middle of']],
-    ['How much is it?', ['how much', 'what does it cost', 'what\'s it cost', 'the cost', 'price', 'pricing', 'what do you charge', 'your fee', 'how expensive']]
+    ["What's it regarding?", ["what's it regarding", "what is it regarding", "what's this regarding", "what's this about", "what is this about", "what's it about", "in regards to", "what's this in reference to", "what is this in reference", "what's the nature of", "what are you calling about", "what's the call about"]],
+    ["Is she expecting your call?", ["expecting your call", "expecting you", "is she expecting", "is he expecting", "do they know you", "does she know you", "does he know you", "have you spoken before", "have you worked with us"]],
+    ["Who's calling?", ["who's calling", "who is calling", "who is this", "who's this", "where are you calling from", "what company", "who are you with", "who do you work for", "may i ask who"]],
+    ["Can I take a message?", ["take a message", "leave a message", "pass it on", "pass on a message", "i'll let her know", "i'll let him know", "give her a message", "give him a message", "i'll tell her you called"]],
+    ["She's not in / with a patient", ["she's not in", "he's not in", "not in today", "not in at the moment", "she's out", "he's out", "with a patient", "with a client", "in treatment", "in a treatment", "in a procedure", "not available", "unavailable", "she's off", "he's off", "on holiday", "not here"]],
+    ["We don't take sales calls", ["sales calls", "solicitation", "soliciting", "solicitors", "vendors", "we don't accept", "no sales", "not taking", "don't do cold calls", "do not call", "take us off", "remove us", "don't call again", "do not call us"]],
+    ["I handle that / I'm the manager", ["i handle", "i'm the manager", "i am the manager", "office manager", "practice manager", "clinic manager", "you can talk to me", "i deal with", "i make those decisions", "i look after", "i'm in charge"]],
+    ["She won't be interested", ["won't be interested", "wouldn't be interested", "she's not interested", "he's not interested", "doesn't deal with", "not something she", "not something he", "she wouldn't", "he wouldn't"]],
+    ["How much is it?", ["how much", "what does it cost", "what's it cost", "the cost", "price", "pricing", "what do you charge", "your fee", "how expensive"]],
+    ["We've already got a marketing agency", ["agency", "marketing team", "marketing company", "marketing person", "marketing guy", "in house", "in-house", "our own marketing", "someone does our marketing"]],
+    ["We already use software / Podium", ["podium", "crm", "software", "automated", "automation", "we have a system", "booking system", "text back", "chatbot", "boulevard", "mindbody", "vagaro", "zenoti"]],
+    ["Just send me an email", ["send me an email", "send an email", "email me", "send it over", "send me some info", "send me information", "send me something", "email it", "send me the info", "send it to our email", "info email", "general email"]],
+    ["Can you text me?", ["text me", "send me a text", "send a text", "can you text"]],
+    ["Not interested", ["not interested", "no thank you", "no thanks", "we're good", "we are good", "we're okay", "we're fine", "not for us", "we're all set", "we're set"]],
+    ["Too busy", ["busy", "bad time", "not a good time", "call back later", "call me back", "in a meeting", "in the middle of", "no time", "swamped", "slammed"]],
+    ["They say they're full", ["fully booked", "booked up", "we're full", "we are full", "no availability", "no space", "no room", "at capacity", "pretty full", "booked out"]],
+    ["Tried it before / burned by agencies", ["tried that", "tried this before", "tried it before", "didn't work", "doesn't work", "been burned", "got burned", "waste of money", "bad experience", "never works", "heard it all before"]],
+    ["No budget / too expensive", ["no budget", "can't afford", "too expensive", "money's tight", "money is tight", "tight right now", "not in the budget", "can't spend"]],
+    ["Need to check with my partner", ["talk to my partner", "business partner", "run it by", "my husband", "my wife", "co-owner", "other owner"]],
+    ["How did you get my number?", ["how did you get my number", "where did you get my number", "how did you get this number", "where'd you get"]],
+    ["Is this a sales call?", ["is this a sales call", "are you selling", "what are you selling", "is this sales", "telemarketing", "are you a salesperson"]]
   ];
   var S = { lines: [], pops: [], answers: null, on: false, worker: null, ready: false, loading: false, pct: 0, ctx: null, src: {}, mic: null, timer: null, last: {}, heard: '', err: '', busy: false, queue: [], prev: '' };
   try { S.on = localStorage.getItem(KEY) === 'on'; } catch (e) {}
@@ -27,10 +42,15 @@
 
   // ---- matching + note writing (kept separate so they can be tested on their own) ----
   function norm(t) { return ' ' + String(t || '').toLowerCase().replace(/[’`]/g, '\'').replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim() + ' '; }
+  // Every objection heard, best (longest phrase matched) first, so "she's not interested" beats plain "not interested".
   function match(text) {
     var t = norm(text), hits = [];
-    TRIG.forEach(function (tr) { if (tr[1].some(function (p) { return t.indexOf(' ' + p + ' ') > -1 || (p.indexOf(' ') > -1 && t.indexOf(p) > -1); })) hits.push(tr[0]); });
-    return hits;
+    TRIG.forEach(function (tr) {
+      var best = 0; tr[1].forEach(function (p) { if ((t.indexOf(' ' + p + ' ') > -1 || (p.indexOf(' ') > -1 && t.indexOf(p) > -1)) && p.length > best) best = p.length; });
+      if (best) hits.push([tr[0], best]);
+    });
+    hits.sort(function (x, y) { return y[1] - x[1]; });
+    return hits.map(function (h) { return h[0]; });
   }
   var DAY = '(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|tonight|this afternoon|this morning|next week|later today)';
   var TIME_RE = new RegExp('\\b(?:' + DAY + '(?:\\s+(?:morning|afternoon|evening))?(?:\\s+(?:after|before|at|around|about|from)\\s+\\d{1,2}(?::\\d{2})?\\s*(?:am|pm|a\\.m\\.|p\\.m\\.|o\'clock)?)?|(?:after|before|at|around|about)\\s+\\d{1,2}(?::\\d{2})?\\s*(?:am|pm|a\\.m\\.|p\\.m\\.|o\'clock))', 'gi');
@@ -142,7 +162,8 @@
     S.heard = (S.heard + ' ' + text).slice(-300); paint();
     var now = Date.now(), both = S.prev + ' ' + text;   // the end of the last bit too, so a phrase cut in half still counts
     S.prev = text.split(/\s+/).slice(-6).join(' ');
-    match(both).forEach(function (name) { if (!S.last[name] || now - S.last[name] > 25000) { S.last[name] = now; pop(name); } });
+    var fresh = match(both).filter(function (name) { return !S.last[name] || now - S.last[name] > 25000; });
+    if (fresh.length) { S.last[fresh[0]] = now; pop(fresh[0]); }   // one answer at a time: the best match
   }
 
   // ---- audio: 16 kHz mono per side, sent in pieces of up to 6 s every 2.5 s, quiet bits skipped, clinic first ----

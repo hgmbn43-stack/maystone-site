@@ -92,7 +92,9 @@ check(kyle('nvLines').ok === false, 'a rep cannot open nvLines');
 
 // 7. answers: seeded from the setter guide, sent with nvLeads, pops saved
 delete cache.answers; const ans = api.answersFor_();
-check(ans.length === 6 && ans.some(a => a.obj === "We've already got a marketing agency" && /within 5 minutes/.test(a.text)), 'Answers tab starts with the 6 setter-guide answers');
+check(ans.length === 42 && ans.some(a => a.obj === "We've already got a marketing agency" && /within 5 minutes/.test(a.text)) && ans.some(a => a.obj === "What's it regarding?"), 'Answers tab starts with 2 versions of all 21 sidesteps + overturns');
+const objs = {}; ans.forEach(a => { objs[a.obj] = (objs[a.obj] || 0) + 1; }); check(Object.values(objs).every(n => n === 2), 'every objection has exactly two versions to test');
+check(!ans.some(a => /you pay nothing/i.test(a.text)), "never says 'you pay nothing' (Taiwo's never-say list)");
 api.learnOutcome_(KYLE, { callId: 'c13', reached: 'Reception only', pops: 'A2,A5<script>' });
 check(sheets.Calls.d.find(r => r[0] === 'c13')[col(sheets.Calls, 'Pops')] === 'A2,A5script', 'which answers popped up is saved (cleaned)');
 // 8. the daily check on real results
@@ -105,14 +107,14 @@ sheets.Lines.d[2][2] = 'Yes'; sheets.Lines.d.push(['L3', 'Test line three', 'Yes
 for (let i = 0; i < 50; i++) call('L2', i < 30 ? 'Owner or manager' : 'Reception only');   // 60% past reception
 for (let i = 0; i < 50; i++) call('L3', i < 5 ? 'Owner or manager' : 'Reception only');    // 10%
 for (let i = 0; i < 10; i++) call('L1', i < 4 ? 'Owner or manager' : 'Reception only');    // too few to judge
-for (let i = 0; i < 4; i++) call('L3', 'Reception only', 'A5', '', 'Clinic: we use podium for all that\nRep: ok');
+for (let i = 0; i < 4; i++) call('L3', 'Reception only', 'A5', '', 'Clinic: we only take patients by referral\nRep: ok');
 const res = api.learnDaily_();
 const LN = id => sheets.Lines.d.find(r => r[0] === id), lc = h => col(sheets.Lines, h);
 check(res.ok && res.switchedOff.indexOf('L3') > -1 && LN('L3')[lc('Active')] === 'No' && /Switched off/.test(LN('L3')[lc('Notes')]), 'a clear loser after 40+ real tries is switched off, with the reason');
 check(LN('L2')[lc('Active')] === 'Yes' && LN('L1')[lc('Active')] === 'Yes', 'the winner and the too-early line stay on');
 check(LN('L2')[lc('Weight')] === 1 && LN('L1')[lc('Weight')] < 1 && LN('L1')[lc('Weight')] >= 0.1, 'the winner gets the most calls, others keep at least a few (L1 weight ' + LN('L1')[lc('Weight')] + ')');
 const HRD = sheets.Heard ? sheets.Heard.d.slice(1).map(r => r[0]) : [];
-check(HRD.some(p => /podium/.test(p)), 'pushback said on 3+ stuck calls shows in the Heard tab (' + HRD.slice(0, 3).join(' | ') + ')');
+check(HRD.some(p => /by referral/.test(p)), 'pushback said on 3+ stuck calls shows in the Heard tab (' + HRD.slice(0, 3).join(' | ') + ')');
 // the last active line is never switched off
 sheets.Lines.d.forEach((r, i) => { if (i && r[0] !== 'L3') r[2] = 'No'; }); sheets.Lines.d.find(r => r[0] === 'L3')[2] = 'Yes'; api.learnDaily_();
 check(LN('L3')[lc('Active')] === 'Yes', 'never switches off the only line left');
@@ -122,5 +124,5 @@ let runs = 0; const orig = api.learnDaily_; props.LEARN_DAY = '';
 api.learnMaybe_(); const first = props.LEARN_DAY; api.learnMaybe_();
 check(first && props.LEARN_DAY === first && JSON.parse(props.LEARN_LAST).ok === true, 'daily check runs once a day and records the result');
 const lr = kyle('nvLeads');
-check(lr.ok && Array.isArray(lr.answers) && lr.answers.length >= 6, 'nvLeads sends the answer versions to the rep');
+check(lr.ok && Array.isArray(lr.answers) && lr.answers.length >= 40, 'nvLeads sends the answer versions to the rep');
 process.exit(fails.length ? 1 : 0);

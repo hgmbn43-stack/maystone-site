@@ -24,7 +24,14 @@ const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (
     check((await m("We already have an agency that does all that")).includes("We've already got a marketing agency"), dir + ': agency heard');
     check((await m("Honestly we're pretty much fully booked right now")).includes("They say they're full"), dir + ': fully booked heard');
     check((await m("How much does something like that cost?")).includes('How much is it?'), dir + ': price heard');
-    check((await m("I'm with a patient at the moment")).includes('Too busy'), dir + ': with a patient heard');
+    check((await m("She's with a patient at the moment")).indexOf("She's not in / with a patient") === 0, dir + ': with a patient -> the reception sidestep');
+    check((await m("Sorry, what's this regarding?"))[0] === "What's it regarding?", dir + ': what is this regarding heard');
+    check((await m("Can I ask who's calling?"))[0] === "Who's calling?", dir + ': who is calling heard');
+    check((await m("Honestly she's not interested in that"))[0] === "She won't be interested", dir + ': the more exact match wins ("she\'s not interested" over "not interested")');
+    check((await m("We use Podium for all our texting"))[0] === "We already use software / Podium", dir + ': software heard');
+    check((await m("I'm the office manager, you can talk to me"))[0] === "I handle that / I'm the manager", dir + ': manager heard');
+    check((await m("We don't accept sales calls")).indexOf("We don't take sales calls") === 0, dir + ': no sales calls heard');
+    check((await m("We tried something like this before and it didn't work")).indexOf("Tried it before / burned by agencies") > -1, dir + ': tried before heard');
     check((await m("Hi, thanks for calling Glow Med Spa, how can I help you today?")).length === 0, dir + ': normal greeting pops nothing');
     check((await m("Yes, we are taking new patients")).length === 0, dir + ': "taking new patients" pops nothing');
     check((await m("Is that a business email you need?")).length === 0, dir + ': the word email alone pops nothing');

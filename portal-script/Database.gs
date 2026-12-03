@@ -190,6 +190,7 @@ function dbLeadsMirror() {
     var b = sbBuildLeads_(), d = dbLeadsDrift_(b.rows);
     for (var i = 0; i < b.rows.length; i += 300) { var r = sbFetch_('POST', 'leads?on_conflict=lead_id', b.rows.slice(i, i + 300), { Prefer: 'resolution=merge-duplicates,return=minimal' }); if (r.code >= 300) throw new Error('leads copy ' + r.code + ' ' + String(r.text || '').slice(0, 160)); }
     sbImportNuvoraGo(); dbImportLogEvents();
+    try { dbCopyExtras(); } catch (e2) { dbWarn_('extras copy', e2); }
     dbDriftNote_(d);
   } catch (e) { dbWarn_('leads mirror', e); }
   finally { lock.releaseLock(); }
@@ -332,4 +333,59 @@ function dbDriftReport() {
   var all = {}; try { all = JSON.parse(PropertiesService.getScriptProperties().getProperty('DB_DRIFT') || '{}'); } catch (e) {}
   Object.keys(all).sort().forEach(function (k) { var t = all[k], top = Object.keys(t.cols).sort(function (a, b) { return t.cols[b] - t.cols[a]; }).slice(0, 12).map(function (c) { return c + ' ' + t.cols[c]; });
     Logger.log(k + ': ' + t.runs + ' copies, ' + t.leads + ' leads the instant copy missed, ' + t.fresh + ' new · by column: ' + (top.join(', ') || 'none')); });
+}
+
+/* ---- extras copied every 10 minutes (3 Dec): team tree, Nuvora dialler setup, notification queue, deal terms ----
+   Sheets stay the source; these tables are replaced with the sheet's current rows each run (people.parent_id is only
+   changed where the team map says something different). Tables: db-sql/2026-12-03-extras.sql. */
+function dbTabRows_(ss, name) {
+  var sh = ss.getSheetByName(name); if (!sh || sh.getLastRow() < 2) return [];
+  var v = sh.getDataRange().getValues(), hd = v[0].map(function (x) { return String(x).trim(); });
+  return v.slice(1).filter(function (r) { return r.join('') !== ''; }).map(function (r, i) { var o = { _row: i + 2 }; hd.forEach(function (h, j) { if (h) o[h] = r[j]; }); return o; });
+}
+function dbJson_(o) { var d = {}; Object.keys(o).forEach(function (k) { if (k.charAt(0) === '_' || o[k] === '' || o[k] === null || o[k] === undefined) return; d[k] = sbIso_(o[k]); }); return d; }
+function dbReplace_(table, keyCol, rows) {
+  var d = sbFetch_('DELETE', table + '?' + keyCol + '=not.is.null'); if (d.code >= 300) throw new Error(table + ' clear ' + d.code + ' ' + String(d.text || '').slice(0, 120));
+  for (var i = 0; i < rows.length; i += 300) { var p = sbFetch_('POST', table, rows.slice(i, i + 300), { Prefer: 'return=minimal' }); if (p.code >= 300) throw new Error(table + ' add ' + p.code + ' ' + String(p.text || '').slice(0, 160)); }
+  return rows.length;
+}
+/** Pure: team map rows + people -> { rows for team_map, parent changes { personId: parentId|null } }. */
+function dbTeamTree_(tm, people) {
+  var byName = {}, byFirst = {};
+  people.forEach(function (p) { var n = String(p.name || '').trim().toLowerCase(); if (n) byName[n] = p.id; var f = n.split(/\s+/)[0]; if (f) (byFirst[f] = byFirst[f] || []).push(p.id); });
+  var find = function (n) { n = String(n || '').trim().toLowerCase(); if (!n) return null; if (byName[n]) return byName[n]; var c = byFirst[n.split(/\s+/)[0]]; return c && c.length === 1 && n.split(/\s+/).length === 1 ? c[0] : null; };
+  var rows = [], parents = {};
+  tm.forEach(function (r) {
+    var name = String(r['Name'] || '').trim(); if (!name) return;
+    var pid = find(name), up = String(r['Sits under'] || '').trim(), par = up ? find(up) : null;
+    rows.push({ name: name, sits_under: up || null, person_id: pid, parent_id: par, data: dbJson_(r) });
+    if (pid && pid !== par) parents[pid] = par;
+  });
+  return { rows: rows, parents: parents };
+}
+function dbCopyExtras() {
+  var out = {}, portal = SpreadsheetApp.getActive(), nv = SpreadsheetApp.openById(DIALLER_SHEET_ID), t = function (x) { x = String(x == null ? '' : x).trim(); return x || null; };
+  // team tree
+  var pr = sbFetch_('GET', 'people?select=id,name,parent_id&limit=2000'); if (pr.code !== 200) throw new Error('people ' + pr.code);
+  var tree = dbTeamTree_(dbTabRows_(portal, 'Team map'), pr.json), cur = {}; pr.json.forEach(function (p) { cur[p.id] = p.parent_id || null; });
+  out.team = dbReplace_('team_map', 'name', tree.rows); out.parentsChanged = 0;
+  Object.keys(tree.parents).forEach(function (id) { if (cur[id] === tree.parents[id]) return; var r = sbFetch_('PATCH', 'people?id=eq.' + id, { parent_id: tree.parents[id] }, { Prefer: 'return=minimal' }); if (r.code < 300) out.parentsChanged++; });
+  // Nuvora dialler setup
+  out.dialers = dbReplace_('dialers', 'name', dbTabRows_(nv, 'Dialers').filter(function (r) { return t(r['Name']); }).map(function (r) {
+    return { name: t(r['Name']), email: t(String(r['Email'] || '').toLowerCase()), on_trial: r['On trial'] === true || /^(true|yes)$/i.test(String(r['On trial'])), us_number: t(r['US number']), data: dbJson_(r) }; }));
+  out.numbers = dbReplace_('phone_numbers', 'number', dbTabRows_(nv, 'Numbers').filter(function (r) { return t(r['Number']); }).map(function (r) {
+    return { number: t(r['Number']), state: t(r['State']), use: t(r['Use']), data: dbJson_(r) }; }));
+  var st = dbTabRows_(nv, 'Settings').filter(function (r) { var k = t(r['Setting']); return k && !/key|token|secret|password/i.test(k); }).map(function (r) { return { key: 'nuvora: ' + t(r['Setting']), value: String(r['Value'] == null ? '' : sbIso_(r['Value'])) }; });
+  if (st.length) { var sp = sbFetch_('POST', 'settings?on_conflict=key', st, { Prefer: 'resolution=merge-duplicates,return=minimal' }); if (sp.code >= 300) throw new Error('settings ' + sp.code); }
+  out.settings = st.length;
+  // notification queue
+  out.push = dbReplace_('push_queue', 'id', dbTabRows_(portal, 'Push queue').map(function (r) {
+    var w = r['When'] instanceof Date ? r['When'].toISOString() : null;
+    return { sheet_row: r._row, queued_at: w, recipient: t(r['To']), title: t(r['Title']), body: t(r['Body']), url: t(r['URL']), any_hour: r['Any hour'] === true, sent: t(r['Sent'] instanceof Date ? r['Sent'].toISOString() : r['Sent']) }; }));
+  // deal terms (Harvey-only columns on Partners; empty until he OKs the wording)
+  var terms = dbTabRows_(portal, 'Partners').map(function (r) { var id = DB_OFFER_ID[String(r['Name'] || '').trim().toLowerCase()]; return id ? { offer_id: id, rep_pay: t(r['Rep pay']), maystone_gets: t(r['Maystone gets']), agreement_signed: t(r['Agreement signed']) } : null; }).filter(Boolean);
+  if (terms.length) { var tp = sbFetch_('POST', 'offer_terms?on_conflict=offer_id', terms, { Prefer: 'resolution=merge-duplicates,return=minimal' }); if (tp.code >= 300) throw new Error('offer_terms ' + tp.code + ' ' + String(tp.text || '').slice(0, 120)); }
+  out.terms = terms.length;
+  if (!SB_QUIET) Logger.log('extras copied: ' + JSON.stringify(out));
+  return out;
 }

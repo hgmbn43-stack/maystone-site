@@ -58,7 +58,7 @@ function setup(opts) {
   const api = new Function(...Object.keys(G), src + `
     function table_(name) { if (name === 'Users' && dbMode_()) return dbUsers_(tableRaw_(name)); return tableRaw_(name); }
     function findUser_(email) { email = cleanEmail_(email); var t = table_('Users'); for (var i = 0; i < t.length; i++) if (cleanEmail_(t[i].Email) === email) return t[i]; return null; }
-    return { dbLogToEvents_, dbLeadRow_, dbDriftCount_, dbAfterAction_, dbSyncLeads_, setLast: function (q, me) { DB_LASTREQ = q; DB_ME = me; }, table_, findUser_, dbAfterUserSet_, dbAfterUserAdd_, dbAudit_, dbCompare, dbSwitchOn, dbSwitchOff, setReq: function (v) { DB_REQ = v; DB_MEMO = null; }, reset: function () { DB_MEMO = null; } };`)(...Object.values(G));
+    return { dbTeamTree_, dbLogToEvents_, dbLeadRow_, dbDriftCount_, dbAfterAction_, dbSyncLeads_, setLast: function (q, me) { DB_LASTREQ = q; DB_ME = me; }, table_, findUser_, dbAfterUserSet_, dbAfterUserAdd_, dbAudit_, dbCompare, dbSwitchOn, dbSwitchOff, setReq: function (v) { DB_REQ = v; DB_MEMO = null; }, reset: function () { DB_MEMO = null; } };`)(...Object.values(G));
   return { api, sheet, people, po, audit, calls, props, log, cache, leads };
 }
 const offersOf = u => { const raw = String(u.Offers || '').trim(); if (!raw) return ['HGM Leads']; if (/^none$/i.test(raw)) return []; return raw.split(',').map(x => x.trim()); };
@@ -193,6 +193,13 @@ const sheetRows = [{ lead_id: 'L1', tab: 'Rep A', owner_id: 'p1', data: { 'Lead 
 const dbRows = [{ lead_id: 'L1', tab: 'Rep A', owner_id: 'p1', data: { Views: 2, Outcome: 'Yes', 'Lead ID': 'L1' } }, { lead_id: 'L2', tab: 'Lead pool', owner_id: null, data: { 'Lead ID': 'L2', _also_in: 'x' } }];
 const dr = t.api.dbDriftCount_(sheetRows, dbRows);
 check(dr.leads === 2 && dr.fresh === 1 && dr.cols.Views === 1 && dr.cols['(tab)'] === 1 && dr.cols['(owner)'] === 1 && !dr.cols.Outcome && !dr.cols._also_in, 'drift: counts leads and columns the instant copy missed (key order and _also_in ignored)');
+
+// 11. team tree
+t = setup();
+const ppl = [{ id: 'h', name: 'Harvey Matthews' }, { id: 'f', name: 'Fin Johnson' }, { id: 'k', name: 'Kyle Jones' }, { id: 'a1', name: 'Alex One' }, { id: 'a2', name: 'Alex Two' }];
+const tt = t.api.dbTeamTree_([{ Name: 'Harvey Matthews', 'Sits under': '' }, { Name: 'Fin Johnson', 'Sits under': 'Harvey Matthews' }, { Name: 'Kyle', 'Sits under': 'Fin' }, { Name: 'Alex', 'Sits under': 'Harvey Matthews' }, { Name: '', 'Sits under': 'x' }], ppl);
+check(tt.rows.length === 4 && tt.parents.f === 'h' && tt.parents.k === 'f' && tt.parents.h === null, 'team tree: names and first names matched, top of tree has no parent');
+check(tt.rows.find(r => r.name === 'Alex').person_id === null && !('a1' in tt.parents) && !('a2' in tt.parents), 'team tree: an ambiguous first name is left alone, not guessed');
 
 console.log(fails.length ? '\n' + fails.length + ' FAILED' : '\nALL PASSED');
 process.exit(fails.length ? 1 : 0);

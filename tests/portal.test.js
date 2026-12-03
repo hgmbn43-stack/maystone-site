@@ -103,6 +103,12 @@ async function openLead(p) {
   });
   await session(b, true, async (p, calls) => {          // admin: own queue + Team view with Give to
     await p.goto('http://localhost:' + PORT + '/' + (process.env.COPY || 'login') + '/#closer'); await p.waitForTimeout(3000);
+    const nm = await p.locator('#a-closer').innerText();
+    check(/By name/.test(nm) && /Harvey Own Ltd/.test(nm) && /Kyles Lead Ltd/.test(nm) && nm.indexOf('Harvey Own Ltd') < nm.indexOf('Kyles Lead Ltd'), 'Closer opens on By name: A-Z, Harvey sees everyone\'s');
+    await p.locator('#a-closer [data-czq]').fill('kyles'); await p.waitForTimeout(300);
+    const nm2 = await p.locator('#a-closer').innerText();
+    check(/Kyles Lead Ltd/.test(nm2) && !/Harvey Own Ltd/.test(nm2), 'By name search filters the list');
+    await p.locator('#a-closer [data-czv=next]').click(); await p.waitForTimeout(300);
     const t = await p.locator('#r-closer, #v-admin:not([hidden]) #a-closer').first().innerText();
     check(/Harvey Own Ltd/.test(t) && !/Kyles Lead Ltd/.test(t), 'Admin Next call shows own lead, not Kyle\'s');
     await p.locator('#a-closer [data-czv=stats]').click(); await p.waitForTimeout(900);
@@ -118,6 +124,7 @@ async function openLead(p) {
     const nav = p.locator('.ms-nav[data-go=closer]').first();
     check(await nav.count() > 0, 'Closer tab shows for a rep who is a closer');
     await nav.click(); await p.waitForTimeout(1500);
+    await p.locator('#r-closer [data-czv=next]').click(); await p.waitForTimeout(300);
     const t = await p.locator('#r-closer, #v-admin:not([hidden]) #a-closer').first().innerText();
     check(/Kyle Own Ltd/.test(t) && !/Grab Me Ltd/.test(t), 'Rep closer Next call shows only their own lead');
     await p.locator('#r-closer [data-czv=cbs]').click(); await p.waitForTimeout(300);
@@ -140,6 +147,7 @@ async function openLead(p) {
     check(calls.some(c => c.action === 'cz2Reply' && c.id === 'T0002') && /Replied on WhatsApp/.test(await p.locator('#r-closer').innerText()), 'They replied puts the lead at the top of Next call');
     REPLIED = false; WA_SENT = 0;
     await p.reload(); await p.waitForTimeout(3000); await p.locator('.ms-nav[data-go=closer]').first().click(); await p.waitForTimeout(1200);
+    await p.locator('#r-closer [data-czv=next]').click(); await p.waitForTimeout(300);
     await p.locator('#r-closer .cz-nx-card [data-act=na]').first().click(); await p.waitForTimeout(900);
     const pr = await p.locator('#r-closer').innerText();
     check(/Send the WhatsApp too/.test(pr) && await p.locator('#r-closer .cz-nx-card.hot [data-wa]').count() === 1, 'No answer offers the drafted WhatsApp straight away');
@@ -173,6 +181,7 @@ async function openLead(p) {
     check(await p.evaluate(() => document.body.classList.contains('lim')), 'Limited manager: page is in limited mode');
     check(await p.locator('#lim-note').isVisible(), 'Limited manager: sees the note saying what he can do');
     check(await p.locator('[data-act]:visible').count() === 0, 'Limited manager: no closer outcome buttons');
+    await p.locator('#a-closer [data-czv=next]').click().catch(() => {}); await p.waitForTimeout(300);
     await p.locator('#a-closer [data-open]').first().click().catch(() => {}); await p.waitForTimeout(500);
     check(await p.locator('[data-approve]:visible').count() > 0, 'Limited manager: can still approve a preview');
     check(!calls.some(c => c.action === 'cz2Lock'), 'Limited manager: opening a lead doesn\'t lock it for the closers');

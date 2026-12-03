@@ -1421,7 +1421,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     };
   }
   /* ---------- Closer page (second calls): Admin and Managers ---------- */
-  var CZ = { data: null, view: 'next', open: null, cbFor: null, mail: {}, busy: false, skip: {}, flags: { vm: false, text: false }, lockSent: {} };
+  var CZ = { data: null, view: 'name', nameQ: '', open: null, cbFor: null, mail: {}, busy: false, skip: {}, flags: { vm: false, text: false }, lockSent: {} };
   var CZ_TEXT = 'alright mate, {me} from maystone. tried giving you a ring about the website preview we put together for {business}, it\'s here if you\'ve not had a look yet: {link} . give us a shout when you\'re free and i\'ll run you through it. (reply stop if you don\'t want any more texts)';
   var CZ_TEXT_CHASE = 'alright mate, {me} from maystone. just checking you got the payment link i sent over to get the {business} website live. any questions give us a shout. (reply stop if you don\'t want any more texts)';
   /* 2 Dec: WhatsApp follow-ups for people who haven't opened their preview. One message at a time: tap WhatsApp (opens with the text ready),
@@ -1618,10 +1618,10 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     var el = czEl(), r = CZ.data; if (!el || !r) return;
     var gN = (r.grabs || []).length, tN = (r.others || []).length;
     var cbN = czCbRows().length, waN = czWaRows().filter(czWaTodo).length;
-    var nav = '<div class="cz-seg"><button type="button" data-czv="next" class="' + (CZ.view === 'next' ? 'on' : '') + '">Next call</button>' +
+    var nav = '<div class="cz-seg"><button type="button" data-czv="name" class="' + (CZ.view === 'name' ? 'on' : '') + '">By name</button><button type="button" data-czv="next" class="' + (CZ.view === 'next' ? 'on' : '') + '">Next call</button>' +
       '<button type="button" data-czv="cbs" class="' + (CZ.view === 'cbs' ? 'on' : '') + '">Call-backs' + (cbN ? '<small>' + cbN + '</small>' : '') + '</button>' +
       '<button type="button" data-czv="wa" class="' + (CZ.view === 'wa' ? 'on' : '') + '">WhatsApp' + (waN ? '<small>' + waN + '</small>' : '') + '</button>' +
-      '<button type="button" data-czv="now" class="' + (['next', 'grabs', 'team', 'cbs', 'wa', 'stats'].indexOf(CZ.view) === -1 ? 'on' : '') + '">Everything</button>' +
+      '<button type="button" data-czv="now" class="' + (['name', 'next', 'grabs', 'team', 'cbs', 'wa', 'stats'].indexOf(CZ.view) === -1 ? 'on' : '') + '">Everything</button>' +
       (gN ? '<button type="button" data-czv="grabs" class="' + (CZ.view === 'grabs' ? 'on' : '') + '">Up for grabs (' + gN + ')</button>' : '') +
       (tN ? '<button type="button" data-czv="team" class="' + (CZ.view === 'team' ? 'on' : '') + '">Team (' + tN + ')</button>' : '') +
       (r.admin ? '<button type="button" data-czv="stats" class="' + (CZ.view === 'stats' ? 'on' : '') + '">What\'s working</button>' : '') + '</div>';
@@ -1631,6 +1631,20 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     if (CZ.view === 'next') {
       var po = CZ.waPrompt ? czFind(CZ.waPrompt) : null; if (po && !czWaTodo(po)) po = null; if (!po) CZ.waPrompt = null;
       el.innerHTML = nav + (po ? '<div class="cz-h">No answer logged. Send the WhatsApp too? <small>one tap</small></div>' + czWaCard(po, true) + '<div class="cz-h" style="margin-top:18px">Then your next call</div>' : '') + czNextHTML(); return;
+    }
+    if (CZ.view === 'name') {   // 3 Dec: every booked preview A-Z by business, not by time (Harvey)
+      var hadF = document.activeElement && document.activeElement.matches && document.activeElement.matches('[data-czq]');
+      var q = String(CZ.nameQ || '').toLowerCase().trim();
+      var allN = r.rows.concat(r.admin ? (r.others || []) : []);
+      allN.sort(function (a, b) { return String(a.business || '').localeCompare(String(b.business || ''), 'en', { sensitivity: 'base' }); });
+      var shownN = allN.filter(function (o) { return !q || [o.business, o.town, o.trade, o.phone, o.ownerName, o.bookedBy].join(' ').toLowerCase().indexOf(q) !== -1; });
+      var grp = {}, ord = [];
+      shownN.forEach(function (o) { var L = String(o.business || '').trim().charAt(0).toUpperCase(); if (!/[A-Z]/.test(L)) L = '#'; if (!grp[L]) { grp[L] = []; ord.push(L); } grp[L].push(o); });
+      el.innerHTML = nav + '<div class="cz-top"><input type="search" data-czq placeholder="Search a name, town or number" value="' + esc(CZ.nameQ || '') + '" style="flex:1;min-width:0;padding:10px 12px;border:1px solid #d9d3c8;border-radius:10px;font:inherit;font-size:16px"><button class="btn out sm" type="button" data-czr>Refresh</button></div>' +
+        '<p class="note" style="margin:8px 0">' + shownN.length + ' preview' + (shownN.length === 1 ? '' : 's') + ', A–Z by business. Call-back times show on each card.</p>' +
+        (ord.length ? ord.map(function (L) { return '<div class="cz-h">' + L + ' <small>' + grp[L].length + '</small></div><div class="cz-list">' + grp[L].map(czCard).join('') + '</div>'; }).join('') : '<div class="cz-empty">' + (q ? 'No one matches that.' : 'No previews to call yet.') + '</div>');
+      if (hadF) { var qi = el.querySelector('[data-czq]'); if (qi) { qi.focus(); var n = qi.value.length; try { qi.setSelectionRange(n, n); } catch (e5) {} } }
+      return;
     }
     if (CZ.view === 'stats') {
       el.innerHTML = nav + (CZ.stats ? czStatsHTML() : '<div class="empty">Working it out…</div>');
@@ -1684,6 +1698,10 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       drawCloser(); msToast('<b>' + esc(o.business) + '</b><span>' + esc(said) + '</span>');
     });
   }
+  document.addEventListener('input', function (e) {
+    if (!e.target.matches || !e.target.matches('[data-czq]')) return;
+    CZ.nameQ = e.target.value; if (CZ.data && CZ.view === 'name') drawCloser();
+  });
   document.addEventListener('click', function (e) {
     var el = czEl(); if (!el || !el.contains(e.target) || !CZ.data) return;
     var v = e.target.closest('[data-czv]'); if (v) { CZ.view = v.dataset.czv; CZ.open = null; CZ.cbFor = null; drawCloser(); return; }

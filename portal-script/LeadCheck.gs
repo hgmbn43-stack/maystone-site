@@ -71,7 +71,7 @@ function lcCheck_(website) {
   var url = String(website || '').trim(); if (!url) return { error: 'no website', ads: [], tools: [] };
   if (!/^https?:/i.test(url)) url = 'https://' + url.replace(/^\/+/, '');
   var get = function (u) { try { var r = UrlFetchApp.fetch(u, { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': LC_UA }, validateHttpsCertificates: false }); return r.getResponseCode() < 400 ? r.getContentText().slice(0, 600000) : ''; } catch (e) { return ''; } };
-  var home = get(url); if (!home) return { error: 'site didn\'t load', ads: [], tools: [] };
+  var home = get(url) || (Utilities.sleep(1500), get(url)); if (!home) return { error: 'site didn\'t load', ads: [], tools: [] };   // one retry
   var a = lcAnalyse_(home, url), src = a.owner ? 'homepage' : '';
   if (!a.owner && a.about && a.about.indexOf(url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0]) !== -1) {
     var b = lcAnalyse_(get(a.about), a.about);
@@ -89,7 +89,7 @@ function leadCheckRun_(max, dry) {
   if (!dry && s.miss.length) { sh.getRange(1, head.length + 1, 1, s.miss.length).setValues([s.miss]); head = head.concat(s.miss); }
   var vals = sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), head.length).getValues(), col = function (n) { return head.indexOf(n); };
   var closed = /^(booked|not interested|do not call|wrong number|bad number|closed|held|no-show)/i, todo = [];
-  vals.forEach(function (r) { var id = String(r[col('Lead ID')] || '').trim(); if (!id || /^TEST/.test(id)) return; if (col('Checked at') > -1 && r[col('Checked at')]) return; if (closed.test(String(r[col('Status')] || ''))) return; todo.push({ id: id, site: r[col('Website')], clinic: r[col('Clinic')] }); });
+  vals.forEach(function (r) { var id = String(r[col('Lead ID')] || '').trim(); if (!id || /^TEST/.test(id)) return; var ck = col('Checked at') > -1 ? r[col('Checked at')] : ''; if (ck && !(String(r[col('Lead tag')] || '') === 'Couldn\'t check' && ck instanceof Date && Date.now() - ck.getTime() > 3 * 864e5)) return; /* sites that didn't load: try again after 3 days */ if (closed.test(String(r[col('Status')] || ''))) return; todo.push({ id: id, site: r[col('Website')], clinic: r[col('Clinic')] }); });
   var done = [], out = [];
   for (var i = 0; i < todo.length && done.length < max && Date.now() - t0 < 270000; i++) {
     var c = lcCheck_(todo[i].site), tag = lcTag_(c);

@@ -135,7 +135,7 @@ function dbCompare() {
     });
     var so = norm(u.Offers);
     if (so && norm(u.Status) !== 'Left') {
-      var want = /^none$/i.test(so) ? [] : so.split(',').map(function (n) { return DB_OFFER_ID[n.trim().toLowerCase()]; }).filter(String).sort().join(','), got = p.offers.slice().sort().join(',');
+      var want = (/^none$/i.test(so) ? [] : so.split(',').map(function (n) { return DB_OFFER_ID[n.trim().toLowerCase()]; }).filter(String)).sort().join(','), got = p.offers.slice().sort().join(',');
       if (want !== got) diffs.push(e + ': Offers sheet "' + so + '" / db "' + got + '"');
     }
     if (norm(u.Status) === 'Left' && p.offers.length) diffs.push(e + ': Left but still on ' + p.offers.join(','));

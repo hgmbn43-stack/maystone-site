@@ -11,6 +11,7 @@ function setup(opts) {
     ['rep.a@example.com', 'Rep A', 'Rep', 'HGM Leads', 'Active', 'Rep A', 25, '07700900002', '', '', 'note a', '', ''],
     ['rep.b@example.com', 'Rep B', 'Rep', 'HGM Leads', 'Active', 'Rep B', 25, '', '', '', '', 'HGM Leads, Nuvora Scaling', ''],
     ['gone@example.com', 'Gone Rep', 'Rep', 'HGM Leads', 'Left', 'Gone', 25, '', '', '', '', 'None', ''],
+    ['off@example.com', 'Off Rep', 'Rep', 'HGM Leads', 'Active', 'Off', 25, '', '', '', '', 'None', ''],
     ['partner@example.com', 'Partner X', 'Partner – Nuvora', 'Nuvora Scaling', 'Active', '', '', '', '', '', '', '', '']];
   let nid = 0; const people = [], po = [], audit = [], calls = [];
   const add = (e, n, r, s, tab, ph, notes, offs) => { const id = ++nid; people.push({ id, email: e, name: n, role: r, status: s, call_list_tab: tab, phone: ph, notes, left_at: null }); offs.forEach(o => po.push({ person_id: id, offer_id: o })); };
@@ -18,6 +19,7 @@ function setup(opts) {
   add('rep.a@example.com', 'Rep A', 'Rep', 'Active', 'Rep A', '07700900002', 'note a', ['hgm', 'nuvora']);   // Nuvora from the dialler switch
   add('rep.b@example.com', 'Rep B', 'Rep', 'Active', 'Rep B', null, null, ['hgm', 'nuvora']);
   add('gone@example.com', 'Gone Rep', 'Rep', 'Left', 'Gone', null, null, []);
+  add('off@example.com', 'Off Rep', 'Rep', 'Active', 'Off', null, null, []);
   add('partner@example.com', 'Partner X', 'Partner – Nuvora', 'Active', null, null, null, ['nuvora']);
   const q = s => { const o = {}; String(s || '').split('&').forEach(p => { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); }); return o; };
   const sbFetch_ = (method, p, body, extra) => {
@@ -60,7 +62,7 @@ const offersOf = u => { const raw = String(u.Offers || '').trim(); if (!raw) ret
 // 1. switch off, no test flag: the sheet, untouched, and no database calls
 let t = setup();
 let u = t.api.table_('Users');
-check(u.length === 5 && t.calls.length === 0, 'switch off: reads the sheet, never calls the database');
+check(u.length === 6 && t.calls.length === 0, 'switch off: reads the sheet, never calls the database');
 
 // 2. test copy (db: 1): the database's values, offers rules
 t = setup(); t.api.setReq(true);
@@ -72,6 +74,7 @@ check(a.Status === 'Paused' && a['Call list tab'] === 'Rep A 2', 'database mode:
 check(a.Offers === '' && offersOf(a).join() === 'HGM Leads', 'database mode: a blank Offers cell stays blank (Nuvora still from the dialler switch)');
 check(offersOf(u.find(x => x.Email === 'rep.b@example.com')).join() === 'HGM Leads,Nuvora Scaling', 'database mode: an explicit offers list comes from the database');
 check(offersOf(u.find(x => x.Email === 'gone@example.com')).length === 0, 'database mode: a leaver is on no offers');
+check(offersOf(u.find(x => x.Email === 'off@example.com')).length === 0, 'database mode: an active rep set to None stays on no offers');
 check(a['Commission per sale'] === 25 && a.Partner === 'HGM Leads', 'database mode: sheet-only columns (commission, partner) kept');
 const before = t.calls.length; t.api.table_('Users'); t.api.findUser_('rep.a@example.com');
 check(t.calls.length === before, 'database mode: one database read per minute, not one per table_ call');
@@ -79,7 +82,7 @@ check(t.calls.length === before, 'database mode: one database read per minute, n
 // 3. database down: falls back to the sheet + one warning
 t = setup({ down: true }); t.api.setReq(true);
 u = t.api.table_('Users');
-check(u.length === 5 && u.find(x => x.Email === 'rep.a@example.com').Status === 'Active', 'database down: portal carries on with the sheet');
+check(u.length === 6 && u.find(x => x.Email === 'rep.a@example.com').Status === 'Active', 'database down: portal carries on with the sheet');
 check(t.log.filter(r => r[2] === 'db problem').length === 1, 'database down: one "db problem" line in the Log');
 
 // 4. switch on (script property): everyone reads the database

@@ -149,7 +149,7 @@ function dbSelfTest() {
   DB_REQ = true; DB_MEMO = null;
   var a = tableRaw_('Users'), b = table_('Users'), act = function (x) { return x.filter(function (u) { return u.Status === 'Active'; }).length; };
   var me = findUser_(ADMIN_EMAIL);
-  Logger.log('sheet: ' + a.length + ' logins, ' + act(a) + ' active · database mode: ' + b.length + ' logins, ' + act(b) + ' active · admin found: ' + !!me + ' · switch: ' + (PropertiesService.getScriptProperties().getProperty('DB_PEOPLE') || 'off') + ' · mirror triggers: ' + ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'sbMirror'; }).length);
+  Logger.log('sheet: ' + a.length + ' logins, ' + act(a) + ' active · database mode: ' + b.length + ' logins, ' + act(b) + ' active · admin found: ' + !!me + ' · switch: ' + (PropertiesService.getScriptProperties().getProperty('DB_PEOPLE') || 'off') + ' · mirror triggers: ' + ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'sbMirror'; }).length + ' · left_at column: ' + (sbFetch_('GET', 'people?select=left_at&limit=1').code === 200 ? 'yes' : 'NO'));
   DB_REQ = false;
 }
 /** THE SWITCH (Harvey's OK): the database becomes the source for people/offers, and the 10-minute sheet mirror stops. */

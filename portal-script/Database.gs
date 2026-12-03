@@ -169,3 +169,13 @@ function dbSwitchOff() {
   log_('claude', 'database switch', 'OFF: reading the sheet again; mirror back on');
   Logger.log('SWITCHED OFF.');
 }
+
+/* ---- step 3 groundwork (3 Dec, Harvey: "safe first chunk") ---- */
+/** Read-only: the columns of the database tables used by the leads step. */
+function dbSchema() {
+  var r = sbFetch_('GET', '');
+  var d = (r.json && (r.json.definitions || (r.json.components && r.json.components.schemas))) || {};
+  ['leads', 'lead_events', 'calls', 'people'].forEach(function (t) {
+    var p = d[t] && d[t].properties; Logger.log(t + ': ' + (p ? Object.keys(p).map(function (k) { return k + (p[k].format ? ':' + p[k].format : ''); }).join(', ') : 'not found (' + r.code + ')'));
+  });
+}

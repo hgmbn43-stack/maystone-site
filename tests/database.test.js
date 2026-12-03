@@ -1,0 +1,144 @@
+/* Runs portal-script/Database.gs against a pretend sheet + pretend database (no Google, no Supabase, no real data).
+   node tests/database.test.js */
+const fs = require('fs'), path = require('path');
+const fails = []; const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (!ok) fails.push(what); };
+
+function setup(opts) {
+  opts = opts || {};
+  const H = ['Email', 'Name', 'Role', 'Partner', 'Status', 'Call list tab', 'Commission per sale', 'Phone', 'Joined', 'Last login', 'Notes', 'Offers', 'Push ID'];
+  const sheet = [H,
+    ['boss@example.com', 'Boss Example', 'Admin', 'HGM Leads', 'Active', 'Boss', '', '07700900001', '', '', '', '', ''],
+    ['rep.a@example.com', 'Rep A', 'Rep', 'HGM Leads', 'Active', 'Rep A', 25, '07700900002', '', '', 'note a', '', ''],
+    ['rep.b@example.com', 'Rep B', 'Rep', 'HGM Leads', 'Active', 'Rep B', 25, '', '', '', '', 'HGM Leads, Nuvora Scaling', ''],
+    ['gone@example.com', 'Gone Rep', 'Rep', 'HGM Leads', 'Left', 'Gone', 25, '', '', '', '', 'None', ''],
+    ['partner@example.com', 'Partner X', 'Partner – Nuvora', 'Nuvora Scaling', 'Active', '', '', '', '', '', '', '', '']];
+  let nid = 0; const people = [], po = [], audit = [], calls = [];
+  const add = (e, n, r, s, tab, ph, notes, offs) => { const id = ++nid; people.push({ id, email: e, name: n, role: r, status: s, call_list_tab: tab, phone: ph, notes, left_at: null }); offs.forEach(o => po.push({ person_id: id, offer_id: o })); };
+  add('boss@example.com', 'Boss Example', 'Admin', 'Active', 'Boss', '07700900001', null, ['hgm']);
+  add('rep.a@example.com', 'Rep A', 'Rep', 'Active', 'Rep A', '07700900002', 'note a', ['hgm', 'nuvora']);   // Nuvora from the dialler switch
+  add('rep.b@example.com', 'Rep B', 'Rep', 'Active', 'Rep B', null, null, ['hgm', 'nuvora']);
+  add('gone@example.com', 'Gone Rep', 'Rep', 'Left', 'Gone', null, null, []);
+  add('partner@example.com', 'Partner X', 'Partner – Nuvora', 'Active', null, null, null, ['nuvora']);
+  const q = s => { const o = {}; String(s || '').split('&').forEach(p => { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); }); return o; };
+  const sbFetch_ = (method, p, body, extra) => {
+    calls.push({ method, p, body });
+    if (opts.down) return { code: 503, text: 'down', json: null };
+    const [table, qs] = p.split('?'), Q = q(qs);
+    if (table === 'people' && method === 'GET') {
+      let rows = people.slice(); if (Q.email) rows = rows.filter(r => 'eq.' + r.email === Q.email);
+      if (/person_offers/.test(Q.select)) return { code: 200, json: rows.map(r => Object.assign({}, r, { person_offers: po.filter(x => x.person_id === r.id).map(x => ({ offer_id: x.offer_id })) })) };
+      return { code: 200, json: rows.map(r => ({ id: r.id })) };
+    }
+    if (table === 'people' && method === 'PATCH') { const r = people.find(x => 'eq.' + x.email === Q.email); if (!r) return { code: 200, json: [] };
+      for (const k in body) { if (!(k in r)) return { code: 400, text: 'no column ' + k }; r[k] = body[k]; } return { code: 204, json: null }; }
+    if (table === 'people' && method === 'POST') { body.forEach(b => { const r = people.find(x => x.email === b.email); if (r) Object.assign(r, b); else people.push(Object.assign({ id: ++nid }, b)); }); return { code: 201 }; }
+    if (table === 'person_offers' && method === 'DELETE') { const id = +Q.person_id.slice(3); for (let i = po.length - 1; i >= 0; i--) if (po[i].person_id === id) po.splice(i, 1); return { code: 204 }; }
+    if (table === 'person_offers' && method === 'POST') { body.forEach(b => po.push(b)); return { code: 201 }; }
+    if (table === 'audit_log') { body.forEach(b => audit.push(b)); return { code: 201 }; }
+    return { code: 404, text: 'unknown ' + p };
+  };
+  const cache = {}, props = { DB_PEOPLE: opts.on ? 'on' : '' }, log = [];
+  const G = {
+    sbFetch_, USER_STATUS: ['Active', 'Paused', 'Left'], ADMIN_EMAIL: 'boss@example.com',
+    cleanEmail_: e => { e = String(e || '').trim().toLowerCase(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : ''; },
+    tableRaw_: () => sheet.slice(1).map(r => { const o = {}; H.forEach((h, i) => { o[h] = r[i]; }); return o; }),
+    appendRow_: (n, r) => log.push(r), fastBump_: () => {}, sbMirror: () => {}, removeSbMirror: () => { props.mirror = 'removed'; }, installSbMirror: () => { props.mirror = 'on'; },
+    log_: (w, a, d) => log.push([w, a, d]),
+    CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
+    ScriptApp: { getProjectTriggers: () => [] }, Logger: { log: () => {} }, console: { error: () => {} }
+  };
+  const src = fs.readFileSync(path.join(__dirname, '..', 'portal-script', 'Database.gs'), 'utf8');
+  const api = new Function(...Object.keys(G), src + `
+    function table_(name) { if (name === 'Users' && dbMode_()) return dbUsers_(tableRaw_(name)); return tableRaw_(name); }
+    function findUser_(email) { email = cleanEmail_(email); var t = table_('Users'); for (var i = 0; i < t.length; i++) if (cleanEmail_(t[i].Email) === email) return t[i]; return null; }
+    return { table_, findUser_, dbAfterUserSet_, dbAfterUserAdd_, dbAudit_, dbCompare, dbSwitchOn, dbSwitchOff, setReq: function (v) { DB_REQ = v; DB_MEMO = null; }, reset: function () { DB_MEMO = null; } };`)(...Object.values(G));
+  return { api, sheet, people, po, audit, calls, props, log, cache };
+}
+const offersOf = u => { const raw = String(u.Offers || '').trim(); if (!raw) return ['HGM Leads']; if (/^none$/i.test(raw)) return []; return raw.split(',').map(x => x.trim()); };
+
+// 1. switch off, no test flag: the sheet, untouched, and no database calls
+let t = setup();
+let u = t.api.table_('Users');
+check(u.length === 5 && t.calls.length === 0, 'switch off: reads the sheet, never calls the database');
+
+// 2. test copy (db: 1): the database's values, offers rules
+t = setup(); t.api.setReq(true);
+t.people.find(p => p.email === 'rep.a@example.com').status = 'Paused';
+t.people.find(p => p.email === 'rep.a@example.com').call_list_tab = 'Rep A 2';
+u = t.api.table_('Users');
+const a = u.find(x => x.Email === 'rep.a@example.com');
+check(a.Status === 'Paused' && a['Call list tab'] === 'Rep A 2', 'database mode: Status and Call list tab come from the database');
+check(a.Offers === '' && offersOf(a).join() === 'HGM Leads', 'database mode: a blank Offers cell stays blank (Nuvora still from the dialler switch)');
+check(offersOf(u.find(x => x.Email === 'rep.b@example.com')).join() === 'HGM Leads,Nuvora Scaling', 'database mode: an explicit offers list comes from the database');
+check(offersOf(u.find(x => x.Email === 'gone@example.com')).length === 0, 'database mode: a leaver is on no offers');
+check(a['Commission per sale'] === 25 && a.Partner === 'HGM Leads', 'database mode: sheet-only columns (commission, partner) kept');
+const before = t.calls.length; t.api.table_('Users'); t.api.findUser_('rep.a@example.com');
+check(t.calls.length === before, 'database mode: one database read per minute, not one per table_ call');
+
+// 3. database down: falls back to the sheet + one warning
+t = setup({ down: true }); t.api.setReq(true);
+u = t.api.table_('Users');
+check(u.length === 5 && u.find(x => x.Email === 'rep.a@example.com').Status === 'Active', 'database down: portal carries on with the sheet');
+check(t.log.filter(r => r[2] === 'db problem').length === 1, 'database down: one "db problem" line in the Log');
+
+// 4. switch on (script property): everyone reads the database
+t = setup({ on: true });
+t.people.find(p => p.email === 'rep.b@example.com').name = 'Rep B Renamed';
+check(t.api.findUser_('rep.b@example.com').Name === 'Rep B Renamed', 'switch on: every request reads the database');
+
+// 5. writes go to the database too
+t = setup();
+t.api.dbAfterUserSet_('Rep.A@example.com', 'Status', 'Left');
+let pa = t.people.find(p => p.email === 'rep.a@example.com');
+check(pa.status === 'Left' && !!pa.left_at, 'write: Status Left reaches the database with a left date');
+t.api.dbAfterUserSet_('rep.a@example.com', 'Status', 'Active');
+check(pa.status === 'Active' && pa.left_at === null, 'write: back to Active clears the left date');
+t.api.dbAfterUserSet_('rep.a@example.com', 'Status', 'Sacked');
+check(pa.status === 'Active', 'write: a status that isn\'t Active/Paused/Left is ignored');
+t.api.dbAfterUserSet_('rep.a@example.com', 'Phone', '');
+check(pa.phone === null, 'write: clearing a phone clears it in the database');
+t.api.dbAfterUserSet_('rep.a@example.com', 'Last login', new Date());
+check(!t.calls.some(c => c.body && 'last_login' in c.body), 'write: sheet-only fields (Last login) don\'t touch the database');
+t.api.dbAfterUserSet_('rep.a@example.com', 'Offers', 'None');
+check(t.po.filter(x => x.person_id === pa.id).length === 0, 'write: Offers None clears every offer');
+t.api.dbAfterUserSet_('rep.a@example.com', 'Offers', 'Nuvora Scaling, HGM Leads, Made Up');
+check(t.po.filter(x => x.person_id === pa.id).map(x => x.offer_id).sort().join() === 'hgm,nuvora', 'write: an offers list is saved as its known offers');
+t.api.dbAfterUserSet_('rep.a@example.com', 'Offers', '');
+check(t.po.filter(x => x.person_id === pa.id).length === 2, 'write: a blank offers save leaves the database alone');
+
+// 6. new login
+t = setup();
+t.api.dbAfterUserAdd_({ Email: 'New.Rep@Example.com', Name: 'New Rep', Role: 'Rep', Status: 'Active', 'Call list tab': 'New Rep', Phone: '07700900009' });
+const nr = t.people.find(p => p.email === 'new.rep@example.com');
+check(nr && nr.status === 'Active' && nr.call_list_tab === 'New Rep', 'new login: added to the database');
+check(t.po.filter(x => x.person_id === nr.id).map(x => x.offer_id).join() === 'hgm', 'new login: on HGM Leads by default');
+t.api.dbAfterUserAdd_({ Email: 'p2@example.com', Name: 'P2', Role: 'Partner – Nuvora', Status: 'Active' });
+check(t.po.filter(x => x.person_id === t.people.find(p => p.email === 'p2@example.com').id).length === 0, 'new login: a partner login gets no HGM offer');
+
+// 7. mark as left, the whole chain as leaver_ does it (sheet first, then hooks), then read back in database mode
+t = setup(); t.api.setReq(true);
+t.api.dbAfterUserSet_('rep.b@example.com', 'Status', 'Left'); t.api.dbAfterUserSet_('rep.b@example.com', 'Offers', 'None'); t.api.dbAudit_('boss@example.com', 'marked left', 'rep.b@example.com · trades leads back 3');
+t.api.reset(); const b = t.api.findUser_('rep.b@example.com');
+check(b.Status === 'Left' && offersOf(b).length === 0, 'mark as left: Left and on no offers when read from the database');
+check(t.audit.length === 1 && t.audit[0].action === 'marked left', 'mark as left: one audit_log line');
+t.api.dbAudit_('boss@example.com', 'updated lead', 'x');
+check(t.audit.length === 1, 'audit: everyday actions stay in the sheet Log only');
+
+// 8. compare + switch
+t = setup();
+let c = t.api.dbCompare();
+check(c.ok, 'compare: pretend sheet and database match (blank offers ignored, dialler Nuvora allowed)' + (c.diffs.length ? ' ' + c.diffs.join(' | ') : ''));
+t.people.find(p => p.email === 'rep.a@example.com').call_list_tab = 'Wrong';
+c = t.api.dbCompare();
+check(!c.ok && c.diffs.length === 1 && /Call list tab/.test(c.diffs[0]), 'compare: a difference is reported');
+t.api.dbSwitchOn();
+check(t.props.DB_PEOPLE !== 'on' && t.props.mirror !== 'removed', 'switch: refuses while sheet and database differ');
+t.people.find(p => p.email === 'rep.a@example.com').call_list_tab = 'Rep A';
+t.api.dbSwitchOn();
+check(t.props.DB_PEOPLE === 'on' && t.props.mirror === 'removed', 'switch: on + mirror removed when they match');
+t.api.dbSwitchOff();
+check(t.props.DB_PEOPLE === 'off' && t.props.mirror === 'on', 'switch off: back to the sheet, mirror back on');
+
+console.log(fails.length ? '\n' + fails.length + ' FAILED' : '\nALL PASSED');
+process.exit(fails.length ? 1 : 0);

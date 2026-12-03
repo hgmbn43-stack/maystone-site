@@ -598,7 +598,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 </head>
 <body>
 <script>(function(){var t='dark';try{t=localStorage.getItem('maystone.theme')||'dark'}catch(e){}if(t==='auto')t=window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)})();</script>
-<div id="test-banner" style="background:#5B3FA8;color:#fff;text-align:center;padding:6px 10px;font:600 13px system-ui,sans-serif;position:relative;z-index:99">TEST COPY of the portal (Nuvora dialler, connected to the real dialler; add ?demo for practice data). Real logins, real UK data: try the Nuvora switch in Leads, the Board and the Academy. Trades leads here are real, so don't log test calls on them.</div>
+<div id="test-banner" style="background:#5B3FA8;color:#fff;text-align:center;padding:6px 10px;font:600 13px system-ui,sans-serif;position:relative;z-index:99">TEST COPY of the portal (Nuvora dialler, connected to the real dialler; add ?demo for practice data). Real logins, real UK data: try the Nuvora switch in Leads, the Board and the Academy. Trades leads here are real, so don't log test calls on them. Logins, offers and leavers here are read from the new DATABASE.</div>
 <header class="top"><div class="wrap">
   <a class="brand" href="../" aria-label="Maystone Sales Group website">
     <span class="mark" aria-hidden="true"><span><i></i></span><span><i></i><i></i></span><span><i></i><i></i><i class="a"></i></span></span>
@@ -834,6 +834,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     var body = Object.assign({ action: action }, data || {});
     if (FAST_READS.indexOf(action) === -1 && ['verify', 'requestLink', 'loginPassword', 'logout'].indexOf(action) === -1) fastClear(true);
     if (state.session && !body.session) body.session = state.session;
+    body.db = 1;   // test copy only: people/offers read from the database (3 Dec)
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
       .then(function (res) { if (res && res.auth === false) { logout(true); } return res; })

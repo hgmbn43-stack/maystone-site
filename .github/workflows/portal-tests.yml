@@ -18,3 +18,4 @@ jobs:
           node-version: "20"
       - run: npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium > /dev/null
       - run: node tests/portal.test.js
+      - run: node tests/database.test.js

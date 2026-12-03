@@ -176,7 +176,7 @@ function dbSwitchOff() {
 function dbSchema() {
   var r = sbFetch_('GET', '');
   var d = (r.json && (r.json.definitions || (r.json.components && r.json.components.schemas))) || {};
-  ['leads', 'lead_events', 'calls', 'people'].forEach(function (t) {
+  ['leads', 'lead_events', 'calls', 'people', 'settings', 'offer_terms', 'offers', 'audit_log'].forEach(function (t) {
     var p = d[t] && d[t].properties; Logger.log(t + ': ' + (p ? Object.keys(p).map(function (k) { return k + (p[k].format ? ':' + p[k].format : ''); }).join(', ') : 'not found (' + r.code + ')'));
   });
 }

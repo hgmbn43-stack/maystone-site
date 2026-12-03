@@ -45,10 +45,10 @@ function lcAnalyse_(html, url) {
   var NAME = "((?:Dr\\.?|Doctor)\\s+[A-Z][a-zA-Z'-]+(?:\\s+[A-Z][a-zA-Z'-]+)?|[A-Z][a-z'-]+\\s+(?:[A-Z]\\.\\s+)?[A-Z][a-zA-Z'-]+)";
   var CRED = "(?:,?\\s*(?:MD|M\\.D\\.|DO|D\\.O\\.|NP|NP-C|FNP-C|PA-C|RN|BSN|DNP|MSN|APRN|DDS|FACS)\\b\\.?)*";
   var ROLE = '(founder|co-founder|owner|co-owner|medical director|founding physician)';
-  var r1 = new RegExp(NAME + CRED + '\\s*(?:[,–—-]|\\bis\\b|\\bis the\\b|\\bthe\\b|\\(|\\s)\\s*(?:the\\s+|our\\s+|clinic\\s+|spa\\s+)?' + ROLE, 'i');
   var ROLE2 = '([Ff]ounder|[Cc]o-[Ff]ounder|[Oo]wner|[Cc]o-[Oo]wner|[Mm]edical [Dd]irector|[Ff]ounding [Pp]hysician)';
+  var r1 = new RegExp(NAME + CRED + '\\s*(?:[,–—-]|\\bis\\b|\\bis the\\b|\\bthe\\b|\\(|\\s)\\s*(?:the\\s+|our\\s+|clinic\\s+|spa\\s+)?' + ROLE2, '');
   var r2 = new RegExp(ROLE2 + '(?:\\s+and\\s+[a-z ]{2,30}?)?\\s*(?:[,:–—-]|\\bis\\b|\\bof\\b[^.]{0,40}?,)?\\s*' + NAME, '');
-  var m1 = text.match(r1), m2 = text.match(r2), bad = /^(Our|The|Meet|About|Contact|Book|Call|Home|Skin|Med|Spa|Medical|Aesthetic|Beauty|Laser|Wellness|Learn|Read|View|Welcome)\b/;
+  var m1 = text.match(r1), m2 = text.match(r2), bad = /^(Our|The|Meet|About|Contact|Book|Call|Home|Skin|Med|Spa|Medical|Aesthetic|Beauty|Laser|Wellness|Learn|Read|View|Welcome|And|Co|Its|Their|With|From)\b/i;
   if (m1 && !bad.test(m1[1])) { out.owner = m1[1].trim(); out.role = m1[2].toLowerCase(); }
   else if (m2 && !bad.test(m2[2])) { out.owner = m2[2].trim(); out.role = m2[1].toLowerCase(); }
   var links = html.match(/href=["'][^"'#]*(?:about|team|meet|our-story|providers?|staff|founder|who-we-are)[^"'#]*["']/gi) || [];

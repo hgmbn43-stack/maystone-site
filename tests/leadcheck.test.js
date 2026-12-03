@@ -28,4 +28,8 @@ r = A(`<body><p>Owner and lead injector: Maria Gonzalez, RN</p></body>`);
 check(r.owner === 'Maria Gonzalez' && /owner/.test(r.role), 'owner with a job after it (' + r.owner + ')');
 check(api.lcTag_({ error: 'site didn\'t load', ads: [], tools: [] }) === "Couldn't check", "site down -> Couldn't check");
 check(api.lcAbs_('team.html', 'https://x.com/home') === 'https://x.com/team.html' && api.lcAbs_('//cdn.x.com/a', 'https://x.com') === 'https://cdn.x.com/a', 'relative links made full');
+r = A(`<body><p>Built by a nurse injector and co-founder who cares.</p></body>`);
+check(!r.owner, '"and co-founder" is not read as a name (' + r.owner + ')');
+r = A(`<body><p>Kim Park is the founder and lead injector.</p></body>`);
+check(r.owner === 'Kim Park' && r.role === 'founder', 'name "is the founder" (' + r.owner + ')');
 process.exit(fails.length ? 1 : 0);

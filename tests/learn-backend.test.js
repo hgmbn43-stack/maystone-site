@@ -125,4 +125,18 @@ api.learnMaybe_(); const first = props.LEARN_DAY; api.learnMaybe_();
 check(first && props.LEARN_DAY === first && JSON.parse(props.LEARN_LAST).ok === true, 'daily check runs once a day and records the result');
 const lr = kyle('nvLeads');
 check(lr.ok && Array.isArray(lr.answers) && lr.answers.length >= 40, 'nvLeads sends the answer versions to the rep');
+
+// 10. LeadCheck: clinics with an agency on their website are dealt last; the card gets what the site showed
+{ const LD = sheets.Leads.d, hc = h => LD[0].indexOf(h);
+  ['Lead tag', 'Ad tracking', 'Agency', 'Tools', 'Owner (website)'].forEach(h => { if (hc(h) < 0) { LD[0].push(h); LD.slice(1).forEach(r => r.push('')); } });
+  LD.slice(1).forEach(r => { if (!r[hc('Assigned to')] && r[hc('Status')] !== 'Booked') r[hc('Assigned to')] = 'anil.private@example.com'; });
+  const row = o => LD[0].map(h => o[h] === undefined ? '' : o[h]);
+  LD.push(row({ 'Lead ID': 'GA010', Clinic: 'Agency Example', Phone: '+14045550110', State: 'GA', Status: 'New', 'Lead tag': 'Agency on it', Agency: 'Bright Pixel Studio' }));
+  LD.push(row({ 'Lead ID': 'GA011', Clinic: 'Target Example', Phone: '+14045550111', State: 'GA', Status: 'New', 'Lead tag': 'Good target', 'Owner (website)': 'Dr. Sarah Lee (founder)' }));
+  sheets.Settings.d.push(['Leads per batch', 1, '']); delete cache.settings;
+  const g = kyle('nvGet'), who = id => LD.find(r => r[0] === id)[hc('Assigned to')];
+  check(g.ok && who('GA011') === KYLE.email && !who('GA010'), 'deals the good target before the clinic with an agency (even though it sits lower in the sheet)');
+  const l = kyle('nvLeads'), gl = (l.leads || []).find(x => x.id === 'GA011');
+  check(gl && gl.site && gl.site.tag === 'Good target' && /Sarah Lee/.test(gl.site.owner), 'nvLeads sends what the website showed');
+}
 process.exit(fails.length ? 1 : 0);

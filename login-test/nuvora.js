@@ -38,6 +38,7 @@
       D = { leads: [mk(1, 'Glow Aesthetics (example)', 'Dr Sarah Example', 'Miami', 'FL', 'America/New_York', 'ALREADY EMAILED BY NUVORA · Tier A (#1) · Owner runs the clinic herself. Busy Thursdays.'), mk(2, 'Radiance Med Spa (example)', 'Jen Example', 'Austin', 'TX', 'America/Chicago', 'Tier A (#2) · Example clinic for practice. Not a real business.'),
         mk(3, 'Ageless Skin Studio (example)', 'Maria Example', 'Denver', 'CO', 'America/Denver'), mk(4, 'Pure Glow Clinic (example)', 'Amy Example', 'San Diego', 'CA', 'America/Los_Angeles'),
         mk(5, 'Contour Aesthetics (example)', 'Lisa Example', 'Atlanta', 'GA', 'America/New_York', 'Tier B (#40) · Example clinic for practice. Not a real business.'), mk(6, 'Fresh Face MedSpa (example)', 'Kate Example', 'Chicago', 'IL', 'America/Chicago')], calls: 0, bookings: [] };
+      D.leads[0].site = { tag: 'Ads running', ads: 'Meta Pixel', agency: '', tools: 'Podium', owner: '' };   // practice copy of a website check
     }
     var block = function (l) {
       if (uk >= 22) return 'Calls stop at 22:00 UK.';
@@ -360,6 +361,18 @@
     }, 60000);
   }
   function tipFor(c) { if (c.tip == null) c.tip = Math.floor(Math.random() * TIPS.length); var t = TIPS[c.tip]; return '<div class="nv-tip"><small>💡 Try this on this call · ' + esc(t[0]) + '</small>' + esc(t[1]) + '</div>'; }
+  /** LeadCheck: what the clinic's own website shows (checked by the portal every 15 min). */
+  function siteHTML(l) {
+    var w = l.site || {}; if (!w.tag) return '';
+    var bits = [];
+    if (w.owner && !l.owner) bits.push('Ask for <b>' + esc(w.owner) + '</b> (from their website, check it)');
+    if (w.agency) bits.push('Agency on their site: <b>' + esc(w.agency) + '</b>. Lead with speed of follow-up, not ads.');
+    else if (w.ads) bits.push('Ads running (' + esc(w.ads) + '). They pay for enquiries, so ask how fast they get called back.');
+    if (w.tools) bits.push('Uses ' + esc(w.tools) + '.');
+    if (w.tag === 'Good target') bits.push('No agency or ads found on their site.');
+    if (w.tag === 'Couldn\'t check') bits.push('Their website didn\'t load when we checked.');
+    return '<div class="nv-note nv-site"><small>From their website · ' + esc(w.tag) + '</small>' + bits.join('<br>') + '</div>';
+  }
   function tierOf(l) { var m = /Tier ([ABC])/.exec(l.notes || ''); return m ? m[1] : ''; }
   /** Learn.gs: the reception line this call is testing, and who the rep got to afterwards. */
   function sayHTML(c) { return '<p class="nv-say" data-nvsay' + (c && c.line ? '><small>Try with reception · ' + esc(c.line.id) + '</small>' + esc(c.line.text) : ' hidden>') + '</p>'; }
@@ -408,7 +421,7 @@
     var dueT = Number(l.due) > Date.now() ? new Date(Number(l.due)).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' }) : '';
     var tag = done ? l.status : l.parked ? '💤 Parked till ' + dueT : cbt ? (l.cb <= Date.now() + 15 * 60000 ? '🔔 Call back now' : ico + cbt) : dueT ? '🔁 Touch ' + ((l.touches || 0) + 1) + ' · ' + dueT : l.block ? '🕗 ' + (l.local || 'later') : '📞 ' + (l.local || 'now');
     if (l.parked) { done = true; cls = 'done'; } else if (dueT && !cbt) cls = 'wait';
-    return '<button type="button" class="nv-row" data-nvo="' + esc(l.id) + '"><span class="nv-av">' + esc(initials(l.clinic)) + '</span><span class="nv-mid"><b>' + (tierOf(l) ? '<span class="nv-tier ' + tierOf(l) + '">' + tierOf(l) + '</span>' : '') + esc(l.clinic) + (/ALREADY EMAILED/.test(l.notes || '') ? '<span class="nv-em">✉️ emailed</span>' : '') + '</b><small>' + (l.ask && CBK.indexOf(l.status) !== -1 ? '<b class="nv-askfor">' + (l.status === EMO ? '✉️ emailed · ' : '👤 ') + 'ask for ' + esc(l.ask) + '</b> · ' : '') + esc([l.ask && CBK.indexOf(l.status) !== -1 ? '' : l.owner, [l.city, l.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')) + (l.tries ? ' · tried ' + l.tries + '×' : '') + (l.status !== 'New' && !done ? ' · ' + esc(l.status) : '') + '</small></span><span class="nv-tag ' + cls + '">' + esc(tag) + '</span></button>';
+    return '<button type="button" class="nv-row" data-nvo="' + esc(l.id) + '"><span class="nv-av">' + esc(initials(l.clinic)) + '</span><span class="nv-mid"><b>' + (tierOf(l) ? '<span class="nv-tier ' + tierOf(l) + '">' + tierOf(l) + '</span>' : '') + (l.site && l.site.tag === 'Agency on it' ? '<span class="nv-tier" title="Agency on their website">agency</span>' : '') + esc(l.clinic) + (/ALREADY EMAILED/.test(l.notes || '') ? '<span class="nv-em">✉️ emailed</span>' : '') + '</b><small>' + (l.ask && CBK.indexOf(l.status) !== -1 ? '<b class="nv-askfor">' + (l.status === EMO ? '✉️ emailed · ' : '👤 ') + 'ask for ' + esc(l.ask) + '</b> · ' : '') + esc([l.ask && CBK.indexOf(l.status) !== -1 ? '' : l.owner, [l.city, l.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')) + (l.tries ? ' · tried ' + l.tries + '×' : '') + (l.status !== 'New' && !done ? ' · ' + esc(l.status) : '') + '</small></span><span class="nv-tag ' + cls + '">' + esc(tag) + '</span></button>';
   }
   function leadCard(l) {
     var c = NV.call, mine = c && c.id === l.id, inCall = mine && !c.ended, busy = c && !c.ended && !mine;
@@ -428,7 +441,7 @@
       (l.ask ? '<div class="nv-note nv-ask"><small>' + (l.status === EMO ? '✉️ Owner wasn\'t in, intro email sent' : '👤 Ask for the owner') + '</small><b>Ask for ' + esc(l.ask) + '</b>' + (l.gate ? '<br>You spoke to: ' + esc(l.gate) : '') + (l.bestTime ? '<br>Best time to catch them: ' + esc(l.bestTime) : '') + (l.direct ? '<br>Direct number: ' + esc(l.direct) : '') + (l.emailed ? '<br>Emailed ' + esc(l.ownerEmail || '') + ' on ' + esc(new Date(l.emailed).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })) : '') + '</div>' : '') +
       (l.noEmail ? '<div class="nv-note"><small>⛔ Asked not to be emailed</small>Call only.</div>' : '') +
       (inCall ? tipFor(c) : '') +
-      (l.notes ? '<div class="nv-note"><small>From Nuvora (screened by Nuvora)</small>' + esc(l.notes) + '</div>' : '') +
+      (l.notes ? '<div class="nv-note"><small>From Nuvora (screened by Nuvora)</small>' + esc(l.notes) + '</div>' : '') + siteHTML(l) +
       (l.repNotes && inCall ? '<div class="nv-note"><small>Your notes from last time</small>' + esc(l.repNotes) + '</div>' : '') +
       (l.website && inCall ? '<p style="margin:6px 0"><a target="_blank" rel="noopener" href="' + esc(/^https?:/.test(l.website) ? l.website : 'https://' + l.website) + '">Open their website</a></p>' : '') +
       dial +

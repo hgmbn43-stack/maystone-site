@@ -300,6 +300,7 @@ function leads_(w) {
       last: r['Last called'] instanceof Date ? r['Last called'].getTime() : 0, cb: r['Call back at'] instanceof Date ? r['Call back at'].getTime() : String(r['Call back at'] || ''),
       booked: String(r['Booked for'] || ''), repNotes: r['Rep notes'], block: blocked_(r, s, now, w),
       ask: String(r['Ask for'] || ''), gate: String(r['Spoke to (front desk)'] || ''), bestTime: String(r['Best time for owner'] || ''), direct: String(r['Direct number'] || ''),
+      site: { tag: String(r['Lead tag'] || ''), ads: String(r['Ad tracking'] || ''), agency: String(r.Agency || ''), tools: String(r.Tools || ''), owner: String(r['Owner (website)'] || '') },   // LeadCheck (portal)
       ownerEmail: String(r['Owner email'] || ''), emailed: r['Intro email sent'] instanceof Date ? r['Intro email sent'].getTime() : 0, noEmail: /^y/i.test(String(r['Do not email'] || '')),
       due: dueOf_(r).due, parked: dueOf_(r).parked, touches: Number(r.Touches) || 0 };
   }) };
@@ -309,7 +310,10 @@ function deal_(w, s) {
   var sh = ss_().getSheetByName('Leads'), t = rows_(sh), n = Number(s['Leads per batch']) || 25, now = new Date();
   var open = t.rows.filter(function (r) { return String(r['Assigned to']).toLowerCase() === w.email && CLOSED.indexOf(String(r.Status)) === -1 && String(r['Lead ID']).trim() && dueOf_(r).due <= now.getTime(); }).length;   // 2 Dec: emailed / follow-up / call-back leads that aren't due yet don't block new leads
   var want = Math.max(0, n - open), got = 0;
-  t.rows.forEach(function (r) {
+  // LeadCheck (portal): clinics whose website shows a marketing agency are dealt last; otherwise sheet (rank) order.
+  var last = function (r) { return String(r['Lead tag'] || '') === 'Agency on it' ? 1 : 0; };
+  t.rows.map(function (r, i) { return { r: r, i: i }; }).sort(function (a, b) { return last(a.r) - last(b.r) || a.i - b.i; }).forEach(function (x) {
+    var r = x.r;
     if (got >= want || !String(r['Lead ID']).trim() || String(r['Assigned to']).trim() || CLOSED.indexOf(String(r.Status)) !== -1) return;
     setCells_(sh, t.head, r._row, { 'Assigned to': w.email, 'Assigned at': now, Status: r.Status || 'New' }); got++;
   });

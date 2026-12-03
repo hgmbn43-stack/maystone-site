@@ -44,6 +44,9 @@ const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (
     check((await pg.locator('.nvl-pop').count()) === 1, dir + ': same objection does not pop again straight away');
     await pg.evaluate(() => { TONE.g.gain.value = 0; }); await pg.waitForTimeout(500); const s0 = await pg.evaluate(() => SENT); await pg.waitForTimeout(5500);
     check(await pg.evaluate(s0 => SENT - s0 <= 1, s0), dir + ': silence is not sent to the model');
+    await pg.evaluate(() => { document.getElementById('x').insertAdjacentHTML('beforeend', '<div class="nv-dial"><div data-nvhint hidden></div></div>'); window.SAY = 'can you just send me an email'; TONE.g.gain.value = 0.3; });
+    await pg.waitForTimeout(3500);
+    check(/easier to see it for your clinic/.test(await pg.locator('[data-nvhint]').innerText().catch(() => '')) && await pg.locator('[data-nvhint]').isVisible(), dir + ': on the dialler the answer shows in the dialling panel, not a box');
     await pg.evaluate(() => MSLive.stop());
     check(await pg.evaluate(() => /marketing team/.test(MSLive.transcript())), dir + ': what the clinic said is kept after hang-up for the Save');
     await pg.evaluate(() => MSLive.clear()); check(await pg.evaluate(() => MSLive.transcript() === ''), dir + ': cleared after Save');

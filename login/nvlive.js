@@ -66,6 +66,12 @@
   function pop(name) {
     var o = window.MSObj && MSObj.sets.nuvora.filter(function (x) { return x[0] === name; })[0]; if (!o) return;
     addCss();
+    var slot = document.querySelector('[data-nvhint]');   // the dialling panel, under Ringing / the timer
+    if (slot) {
+      slot.innerHTML = '<b>' + esc(o[0]) + '</b><span class="nvh">' + esc('“' + o[2] + '”') + '</span>' + (o[3] ? '<small>' + esc(o[3]) + '</small>' : '');
+      slot.hidden = false; clearTimeout(S.hintT); S.hintT = setTimeout(function () { slot.hidden = true; }, 25000);
+      return;
+    }
     var old = document.querySelector('.nvl-pop'); if (old) old.remove();
     var d = document.createElement('div'); d.className = 'nvl-pop'; d.setAttribute('role', 'status');
     d.innerHTML = '<b>' + esc(o[0]) + '</b><p>' + esc('“' + o[2] + '”') + '</p>' + (o[3] ? '<small>' + esc(o[3]) + '</small>' : '') + '<button type="button" aria-label="Close">×</button>';

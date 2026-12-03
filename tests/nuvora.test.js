@@ -57,7 +57,8 @@ async function toNuvora(p) { if (await p.locator('.ms-pick').count() === 0) { aw
     if (/login-test/.test(p.url())) {   // 1 Dec: new outcomes (test copy first)
       await p.locator('.nv-row').first().click(); await p.waitForTimeout(400);
       await p.locator('[data-nv="dial"]').click(); await p.waitForTimeout(3500);
-      check(/Line to try with reception/.test(await p.locator('.nv-line').innerText().catch(() => '')), '3 Dec: the reception line to try shows during the call');
+      check(/Try with reception/i.test(await p.locator('.nv-dial [data-nvsay]').innerText().catch(() => '')), '3 Dec: the reception line to try shows in the dialling panel');
+      if (process.env.SHOT) { await p.evaluate(() => { const h = document.querySelector('[data-nvhint]'); h.innerHTML = '<b>We\'ve already got a marketing agency</b><span class="nvh">“makes sense. are they calling enquiries back within 5 minutes? that\'s usually where bookings get lost. worth a look with fred.”</span>'; h.hidden = false; }); await p.evaluate(() => document.querySelector('.nv-dial').scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await p.screenshot({ path: process.env.SHOT }); }
       check(await p.locator('[data-nvl-on]').count() === 1 && await p.locator('details.ob[data-ob="nuvora"]').count() === 1, '3 Dec: Live help switch + objection finder on the call screen');
       await p.locator('[data-nv="hang"]').click(); await p.waitForTimeout(400);
       check(await p.locator('[data-nvreach]').count() === 0, '3 Dec: practice calls do not ask who you got to (not counted)');

@@ -7,3 +7,8 @@ Database.gs is its own file in the portal script. Code.gs got six small hooks (l
 5. doPost: after the JSON.parse of the request, `DB_REQ = req.db === 1;` (only login-test/ sends db: 1)
 6. log_: `try { dbAudit_(who, action, details); } catch (e4) {}` (only 'marked left' and 'offers set' go to audit_log)
 Switch: dbSwitchOn() / dbSwitchOff() in Database.gs (Script property DB_PEOPLE).
+
+## Step 3a hooks (3 Dec 11:30)
+7. json_(o): `dbAfterAction_(o);` first (copies the changed lead row after saveLead, bookNow, closerLog, cz2Log/Take/Give/Wa/Reply/Approve; rep tab + pool after getLeads).
+8. doPost parse line: `DB_LASTREQ = req;` next to DB_REQ.
+9. After `var me = auth_(req.session);`: `DB_ME = me;`

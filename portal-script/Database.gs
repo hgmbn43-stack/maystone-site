@@ -185,8 +185,13 @@ function dbSchema() {
     and new lead lines from the portal Log -> lead_events. People are NOT copied (the database owns them now). */
 function dbLeadsMirror() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
-  try { SB_QUIET = true; sbImportLeadsGo(); sbImportNuvoraGo(); dbImportLogEvents(); }
-  catch (e) { dbWarn_('leads mirror', e); }
+  try {
+    SB_QUIET = true;
+    var b = sbBuildLeads_(), d = dbLeadsDrift_(b.rows);
+    for (var i = 0; i < b.rows.length; i += 300) { var r = sbFetch_('POST', 'leads?on_conflict=lead_id', b.rows.slice(i, i + 300), { Prefer: 'resolution=merge-duplicates,return=minimal' }); if (r.code >= 300) throw new Error('leads copy ' + r.code + ' ' + String(r.text || '').slice(0, 160)); }
+    sbImportNuvoraGo(); dbImportLogEvents();
+    dbDriftNote_(d);
+  } catch (e) { dbWarn_('leads mirror', e); }
   finally { lock.releaseLock(); }
 }
 function installDbLeadsMirror() {
@@ -233,4 +238,98 @@ function dbImportLogEvents() {
   for (var i = 0; i < ev.length; i += 500) { var r = sbFetch_('POST', 'lead_events', ev.slice(i, i + 500), { Prefer: 'return=minimal' }); if (r.code >= 300) throw new Error('lead_events add ' + r.code + ' ' + String(r.text || '').slice(0, 160)); }
   if (!SB_QUIET || ev.length) Logger.log('lead_events from the Log: ' + ev.length + ' new (after ' + (after ? new Date(after).toISOString() : 'start') + ') | DB now: ' + sbCount_('lead_events'));
   return ev.length;
+}
+
+
+/* ---- step 3a: the portal writes a lead to the database the moment it changes (3 Dec) ----
+   json_ (the one exit of every portal request) calls dbAfterAction_: after a successful lead action the changed row(s)
+   are read back from the sheet and copied to the database (same shape as the 10-minute copy). Never stops the reply. */
+var DB_LASTREQ = null, DB_ME = null;
+var DB_LEAD_ACTIONS = ['saveLead', 'bookNow', 'closerLog', 'cz2Log', 'cz2Take', 'cz2Give', 'cz2Wa', 'cz2Reply', 'cz2Approve'];
+function dbAfterAction_(o) {
+  var q = DB_LASTREQ; DB_LASTREQ = null;
+  try {
+    if (!q || !o || o.ok === false) return;
+    var a = String(q.action || '');
+    if (DB_LEAD_ACTIONS.indexOf(a) !== -1 && q.tab && q.id) dbSyncLeads_(q.tab, [q.id]);
+    else if (a === 'getLeads' && DB_ME) { var u = findUser_(DB_ME.Email), t = u && String(u['Call list tab'] || '').trim(); if (t) dbSyncLeads_(t, null); dbSyncLeads_(POOL_TAB, null); }
+  } catch (e) { dbWarn_('lead copy after ' + (q && q.action), e); }
+}
+/** Owner (person id) for a call-list tab: same rules as the 10-minute copy. Cached 10 min. */
+function dbOwnerOf_(tab) {
+  var c = CacheService.getScriptCache(), hit = c.get('dbown'), m;
+  if (hit) m = JSON.parse(hit); else {
+    var pr = sbFetch_('GET', 'people?select=id,name,call_list_tab&limit=2000'); if (pr.code !== 200) throw new Error('people ' + pr.code);
+    m = { tab: {}, first: {} };
+    pr.json.forEach(function (p) { if (p.call_list_tab) m.tab[String(p.call_list_tab).toLowerCase().trim()] = p.id; var f = String(p.name || '').toLowerCase().trim().split(' ')[0]; if (f) (m.first[f] = m.first[f] || []).push(p.id); });
+    try { c.put('dbown', JSON.stringify(m), 600); } catch (e) {}
+  }
+  var low = String(tab).toLowerCase().trim(); if (low === 'lead pool') return null;
+  var base = low.replace(/\s*\d+$/, '').trim(), o = m.tab[low] || m.tab[base] || null;
+  if (!o && m.first[base] && m.first[base].length === 1) o = m.first[base][0];
+  return o;
+}
+/** Pure: one sheet row -> one leads row (same shape as sbBuildLeads_). */
+function dbLeadRow_(hd, r, tab, owner) {
+  var cId = hd.indexOf('Lead ID'), id = String(r[cId] || '').trim(); if (!id) return null;
+  var data = {};
+  for (var j = 0; j < hd.length; j++) { var x = r[j]; if (x === '' || x === null || x === undefined || !hd[j]) continue; x = sbIso_(x); if (typeof x === 'string' && x.length > 5000) x = x.substr(0, 5000); data[hd[j]] = x; }
+  var g = function (k) { var c = hd.indexOf(k); return c >= 0 && r[c] !== '' && r[c] !== null && r[c] !== undefined ? String(r[c]) : null; };
+  return { lead_id: id, offer_id: 'hgm', tab: tab, owner_id: owner, business: g('Business'), trade: g('Trade'), town: g('Town'), phone: g('Phone'), outcome: g('Outcome'), data: data };
+}
+/** Copies these lead ids (or the whole tab when ids is null) from one Call Lists tab to the database. */
+function dbSyncLeads_(tab, ids) {
+  tab = String(tab || '').trim(); if (!tab) return 0;
+  var low = tab.toLowerCase(); if (SB_SKIP_TABS.indexOf(low) >= 0 || low === 'binned') return 0;
+  var sh = SpreadsheetApp.openById(CALL_LISTS_ID).getSheetByName(tab); if (!sh) return 0;
+  var lr = sh.getLastRow(), lc = sh.getLastColumn(); if (lr < 2 || !lc) return 0;
+  var hd = sh.getRange(1, 1, 1, lc).getValues()[0].map(function (x) { return String(x).trim(); }), cId = hd.indexOf('Lead ID'); if (cId < 0) return 0;
+  var owner = dbOwnerOf_(tab), vals = [];
+  if (ids) {
+    var want = {}; ids.forEach(function (x) { want[String(x).trim()] = 1; });
+    sh.getRange(2, cId + 1, lr - 1, 1).getValues().forEach(function (x, i) { if (want[String(x[0]).trim()]) vals.push(sh.getRange(i + 2, 1, 1, lc).getValues()[0]); });
+  } else vals = sh.getRange(2, 1, lr - 1, lc).getValues();
+  var rows = vals.map(function (r) { return dbLeadRow_(hd, r, tab, owner); }).filter(Boolean);
+  for (var i = 0; i < rows.length; i += 300) { var p = sbFetch_('POST', 'leads?on_conflict=lead_id', rows.slice(i, i + 300), { Prefer: 'resolution=merge-duplicates,return=minimal' }); if (p.code >= 300) throw new Error('lead copy ' + p.code + ' ' + String(p.text || '').slice(0, 160)); }
+  return rows.length;
+}
+
+/* ---- drift: what the 10-minute copy finds different = what the instant copies missed (3c evidence) ---- */
+function dbCanon_(o) { if (o === null || o === undefined) return ''; if (typeof o !== 'object') return String(o); return Object.keys(o).sort().map(function (k) { return k + '=' + dbCanon_(o[k]); }).join('|'); }
+/** Pure: sheet rows vs database rows -> { leads: n changed, fresh: n new, cols: { column: n } }. */
+function dbDriftCount_(rows, dbRows) {
+  var by = {}, out = { leads: 0, fresh: 0, cols: {} };
+  dbRows.forEach(function (x) { by[x.lead_id] = x; });
+  rows.forEach(function (r) {
+    var d = by[r.lead_id]; if (!d) { out.fresh++; return; }
+    var diff = [];
+    if (String(d.tab || '') !== String(r.tab || '')) diff.push('(tab)');
+    if (String(d.owner_id || '') !== String(r.owner_id || '')) diff.push('(owner)');
+    var a = r.data || {}, b = d.data || {}, keys = {}; Object.keys(a).forEach(function (k) { keys[k] = 1; }); Object.keys(b).forEach(function (k) { keys[k] = 1; });
+    Object.keys(keys).forEach(function (k) { if (k.charAt(0) === '_') return; if (dbCanon_(a[k]) !== dbCanon_(b[k])) diff.push(k); });
+    if (diff.length) { out.leads++; diff.forEach(function (k) { out.cols[k] = (out.cols[k] || 0) + 1; }); }
+  });
+  return out;
+}
+function dbLeadsDrift_(rows) {
+  var db = [];
+  for (var off = 0; off < 100000; off += 1000) {
+    var r = sbFetch_('GET', 'leads?select=lead_id,tab,owner_id,data&offer_id=eq.hgm&order=lead_id&limit=1000&offset=' + off);
+    if (r.code !== 200) throw new Error('drift read ' + r.code); db = db.concat(r.json); if (r.json.length < 1000) break;
+  }
+  return dbDriftCount_(rows, db);
+}
+/** Keeps a running tally per day in Script property DB_DRIFT (last 14 days). dbDriftReport() shows it. */
+function dbDriftNote_(d) {
+  if (!d) return;
+  var p = PropertiesService.getScriptProperties(), all = {}; try { all = JSON.parse(p.getProperty('DB_DRIFT') || '{}'); } catch (e) {}
+  var day = Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd'), t = all[day] || { runs: 0, leads: 0, fresh: 0, cols: {} };
+  t.runs++; t.leads += d.leads; t.fresh += d.fresh; Object.keys(d.cols).forEach(function (k) { t.cols[k] = (t.cols[k] || 0) + d.cols[k]; });
+  all[day] = t; Object.keys(all).sort().slice(0, -14).forEach(function (k) { delete all[k]; });
+  p.setProperty('DB_DRIFT', JSON.stringify(all));
+}
+function dbDriftReport() {
+  var all = {}; try { all = JSON.parse(PropertiesService.getScriptProperties().getProperty('DB_DRIFT') || '{}'); } catch (e) {}
+  Object.keys(all).sort().forEach(function (k) { var t = all[k], top = Object.keys(t.cols).sort(function (a, b) { return t.cols[b] - t.cols[a]; }).slice(0, 12).map(function (c) { return c + ' ' + t.cols[c]; });
+    Logger.log(k + ': ' + t.runs + ' copies, ' + t.leads + ' leads the instant copy missed, ' + t.fresh + ' new · by column: ' + (top.join(', ') || 'none')); });
 }

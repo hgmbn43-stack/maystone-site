@@ -69,7 +69,7 @@
     var slot = document.querySelector('[data-nvhint]');   // the dialling panel, under Ringing / the timer
     if (slot) {
       slot.innerHTML = '<b>' + esc(o[0]) + '</b><span class="nvh">' + esc('“' + o[2] + '”') + '</span>' + (o[3] ? '<small>' + esc(o[3]) + '</small>' : '');
-      slot.hidden = false; clearTimeout(S.hintT); S.hintT = setTimeout(function () { slot.hidden = true; }, 25000);
+      slot.hidden = false; slot.style.animation = 'none'; void slot.offsetWidth; slot.style.animation = ''; clearTimeout(S.hintT); S.hintT = setTimeout(function () { slot.hidden = true; }, 25000);
       return;
     }
     var old = document.querySelector('.nvl-pop'); if (old) old.remove();

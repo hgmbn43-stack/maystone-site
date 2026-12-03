@@ -44,7 +44,7 @@ function setup(opts) {
     sbFetch_, USER_STATUS: ['Active', 'Paused', 'Left'], ADMIN_EMAIL: 'boss@example.com',
     cleanEmail_: e => { e = String(e || '').trim().toLowerCase(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : ''; },
     tableRaw_: () => sheet.slice(1).map(r => { const o = {}; H.forEach((h, i) => { o[h] = r[i]; }); return o; }),
-    appendRow_: (n, r) => log.push(r), fastBump_: () => {}, sbMirror: () => {}, removeSbMirror: () => { props.mirror = 'removed'; }, installSbMirror: () => { props.mirror = 'on'; },
+    appendRow_: (n, r) => log.push(r), fastBump_: () => {}, sbMirror: () => {}, removeSbMirror: () => { props.mirror = 'removed'; }, installSbMirror: () => { props.mirror = 'on'; }, removeDbLeadsMirror: () => { props.leadsMirror = 'off'; },
     log_: (w, a, d) => log.push([w, a, d]),
     CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
@@ -54,7 +54,7 @@ function setup(opts) {
   const api = new Function(...Object.keys(G), src + `
     function table_(name) { if (name === 'Users' && dbMode_()) return dbUsers_(tableRaw_(name)); return tableRaw_(name); }
     function findUser_(email) { email = cleanEmail_(email); var t = table_('Users'); for (var i = 0; i < t.length; i++) if (cleanEmail_(t[i].Email) === email) return t[i]; return null; }
-    return { table_, findUser_, dbAfterUserSet_, dbAfterUserAdd_, dbAudit_, dbCompare, dbSwitchOn, dbSwitchOff, setReq: function (v) { DB_REQ = v; DB_MEMO = null; }, reset: function () { DB_MEMO = null; } };`)(...Object.values(G));
+    return { dbLogToEvents_, table_, findUser_, dbAfterUserSet_, dbAfterUserAdd_, dbAudit_, dbCompare, dbSwitchOn, dbSwitchOff, setReq: function (v) { DB_REQ = v; DB_MEMO = null; }, reset: function () { DB_MEMO = null; } };`)(...Object.values(G));
   return { api, sheet, people, po, audit, calls, props, log, cache };
 }
 const offersOf = u => { const raw = String(u.Offers || '').trim(); if (!raw) return ['HGM Leads']; if (/^none$/i.test(raw)) return []; return raw.split(',').map(x => x.trim()); };
@@ -142,6 +142,24 @@ t.api.dbSwitchOn();
 check(t.props.DB_PEOPLE === 'on' && t.props.mirror === 'removed', 'switch: on + mirror removed when they match');
 t.api.dbSwitchOff();
 check(t.props.DB_PEOPLE === 'off' && t.props.mirror === 'on', 'switch off: back to the sheet, mirror back on');
+
+// 9. Log -> lead_events
+t = setup();
+const now = Date.now(), D = 86400000, ids = { L12: 1, L130: 1, GA007: 1 }, pid = { 'rep.a@example.com': 'p-a' };
+const logRows = [
+  [new Date(now - 3 * D), 'rep.a@example.com', 'call logged', 'L12 · No answer'],
+  [new Date(now - 2 * D), 'rep.a@example.com', 'updated lead', 'Rep A L130: Outcome, Called (tick)'],
+  [new Date(now - 2 * D), 'boss@example.com', 'logged in (link)', ''],
+  [new Date(now - 1 * D), 'boss@example.com', 'marked left', 'gone@example.com · trades leads back 3'],
+  [new Date(now - 1 * D), 'rep.a@example.com', 'outcome', 'L999 · Not interested'],
+  [new Date(now - 1 * D), 'rep.a@example.com', 'updated lead', 'L12 and L12 again, also GA007'],
+  ['', 'x', 'call logged', 'L12']];
+let ev = t.api.dbLogToEvents_(logRows, ids, pid, 0);
+check(ev.length === 4, 'history: only Log lines naming a lead that is in the database (got ' + ev.length + ')');
+check(ev[0].lead_id === 'L12' && ev[0].type === 'call logged' && ev[0].person_id === 'p-a' && ev[0].details.src === 'log', 'history: lead, type, person and source filled in');
+check(ev.filter(e => e.lead_id === 'L12').length === 2 && ev.some(e => e.lead_id === 'GA007'), 'history: one event per lead per line (Nuvora ids too)');
+check(t.api.dbLogToEvents_(logRows, ids, pid, now - 1.5 * D).length === 2, 'history: later runs only copy newer lines');
+check(ev.find(e => e.lead_id === 'L130').person_id === 'p-a' && t.api.dbLogToEvents_([[new Date(), 'nobody@example.com', 'outcome', 'L12']], ids, pid, 0)[0].person_id === null, 'history: unknown person left blank, not guessed');
 
 console.log(fails.length ? '\n' + fails.length + ' FAILED' : '\nALL PASSED');
 process.exit(fails.length ? 1 : 0);

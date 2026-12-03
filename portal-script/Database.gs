@@ -166,6 +166,7 @@ function dbSwitchOn() {
 function dbSwitchOff() {
   PropertiesService.getScriptProperties().setProperty('DB_PEOPLE', 'off'); dbBump_();
   if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'sbMirror'; })) installSbMirror();
+  try { removeDbLeadsMirror(); } catch (e) {}   // the full mirror covers leads again
   log_('claude', 'database switch', 'OFF: reading the sheet again; mirror back on');
   Logger.log('SWITCHED OFF.');
 }
@@ -178,4 +179,58 @@ function dbSchema() {
   ['leads', 'lead_events', 'calls', 'people'].forEach(function (t) {
     var p = d[t] && d[t].properties; Logger.log(t + ': ' + (p ? Object.keys(p).map(function (k) { return k + (p[k].format ? ':' + p[k].format : ''); }).join(', ') : 'not found (' + r.code + ')'));
   });
+}
+
+/** Leads keep being copied (sheet -> database) every 10 min after the people switch: leads + Nuvora (upserts only, never deletes)
+    and new lead lines from the portal Log -> lead_events. People are NOT copied (the database owns them now). */
+function dbLeadsMirror() {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
+  try { SB_QUIET = true; sbImportLeadsGo(); sbImportNuvoraGo(); dbImportLogEvents(); }
+  catch (e) { dbWarn_('leads mirror', e); }
+  finally { lock.releaseLock(); }
+}
+function installDbLeadsMirror() {
+  if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'dbLeadsMirror'; })) { Logger.log('already on'); return; }
+  ScriptApp.newTrigger('dbLeadsMirror').timeBased().everyMinutes(10).create(); Logger.log('leads mirror on (every 10 min)');
+}
+function removeDbLeadsMirror() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dbLeadsMirror') ScriptApp.deleteTrigger(t); }); Logger.log('leads mirror off');
+}
+/** Every lead id in the database (paged: the database hands back 1,000 rows at a time). */
+function dbLeadIds_() {
+  var ids = {};
+  for (var off = 0; off < 100000; off += 1000) {
+    var r = sbFetch_('GET', 'leads?select=lead_id&order=lead_id&limit=1000&offset=' + off);
+    if (r.code !== 200) throw new Error('lead ids ' + r.code);
+    r.json.forEach(function (x) { ids[x.lead_id] = 1; }); if (r.json.length < 1000) break;
+  }
+  return ids;
+}
+/** Pure: Log rows -> lead_events rows. Only rows whose details name a lead that is in the database; newer than `after`. */
+function dbLogToEvents_(rows, ids, pid, after) {
+  var out = [], re = /\b(L\d{1,5}|GA\d{2,5}|TEST\d*)\b/g;
+  rows.forEach(function (r) {
+    var at = r[0] instanceof Date ? r[0] : new Date(r[0]); if (isNaN(at.getTime()) || (after && at.getTime() <= after)) return;
+    var who = String(r[1] || '').trim().toLowerCase(), action = String(r[2] || '').trim(), det = String(r[3] || ''), seen = {}, m;
+    if (!action) return;
+    re.lastIndex = 0;
+    while ((m = re.exec(det))) {
+      var id = m[1]; if (seen[id] || !ids[id]) continue; seen[id] = 1;
+      out.push({ lead_id: id, person_id: pid[who] || null, type: action, details: { src: 'log', who: who, text: det.slice(0, 300) }, at: at.toISOString() });
+    }
+  });
+  return out;
+}
+/** Log tab -> lead_events. First run copies everything; later runs only lines newer than the last copied one. */
+function dbImportLogEvents() {
+  var sh = sheet_('Log'); if (!sh || sh.getLastRow() < 2) return;
+  var last = sbFetch_('GET', 'lead_events?select=at&details->>src=eq.log&order=at.desc&limit=1');
+  if (last.code !== 200) throw new Error('lead_events read ' + last.code + ' ' + String(last.text || '').slice(0, 120));
+  var after = last.json[0] ? new Date(last.json[0].at).getTime() : 0;
+  var pr = sbFetch_('GET', 'people?select=id,email&limit=2000'), pid = {};
+  (pr.json || []).forEach(function (p) { pid[String(p.email).toLowerCase()] = p.id; });
+  var ev = dbLogToEvents_(sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues(), dbLeadIds_(), pid, after);
+  for (var i = 0; i < ev.length; i += 500) { var r = sbFetch_('POST', 'lead_events', ev.slice(i, i + 500), { Prefer: 'return=minimal' }); if (r.code >= 300) throw new Error('lead_events add ' + r.code + ' ' + String(r.text || '').slice(0, 160)); }
+  if (!SB_QUIET || ev.length) Logger.log('lead_events from the Log: ' + ev.length + ' new (after ' + (after ? new Date(after).toISOString() : 'start') + ') | DB now: ' + sbCount_('lead_events'));
+  return ev.length;
 }

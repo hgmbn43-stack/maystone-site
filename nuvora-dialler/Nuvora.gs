@@ -257,6 +257,7 @@ function doPost(e) {
     if (a === 'nvAdmin') return out_(admin_(s));
     if (a === 'nvLive') return out_(live_());
     if (a === 'nvLines') return out_(linesStats_(w));
+    if (a === 'nvCoach') return out_(coachNow_(w, req));
     if (a === 'nvAllMissed') return out_(missed_(w, true));
     if (a === 'nvSetSetting') return out_(setSetting_(req));
     if (a === 'nvAddTestLead') return out_(withLock_(function () { return addTestLead_(w, req); }));

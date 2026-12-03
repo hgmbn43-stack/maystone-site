@@ -139,4 +139,14 @@ check(lr.ok && Array.isArray(lr.answers) && lr.answers.length >= 40, 'nvLeads se
   const l = kyle('nvLeads'), gl = (l.leads || []).find(x => x.id === 'GA011');
   check(gl && gl.site && gl.site.tag === 'Good target' && /Sarah Lee/.test(gl.site.owner), 'nvLeads sends what the website showed');
 }
+
+// 11. coach summary (staff only)
+{ const c = harvey('nvCoach', { today: true });
+  check(c.ok && c.calls > 50 && c.reps.length >= 1, 'coach summary counts today\'s real calls (' + c.calls + ')');
+  const k = c.reps.find(x => x.rep === 'Kyle'); check(k && k.owner > 0 && k.reception > 0, 'per rep (by first name): got to owner vs stuck at reception');
+  check(c.died.some(d => d.obj === 'A5' || /busy/i.test(d.obj)), 'pushback on stuck calls is listed');
+  check(kyle('nvCoach').ok === false, 'reps cannot open the coach summary');
+  const y = harvey('nvCoach'); check(y.ok && typeof y.day === 'string', 'yesterday\'s summary opens');
+  check(JSON.stringify(c).indexOf('@') === -1, 'no email addresses in the summary');
+}
 process.exit(fails.length ? 1 : 0);

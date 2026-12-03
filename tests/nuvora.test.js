@@ -183,6 +183,8 @@ async function toNuvora(p) { if (await p.locator('.ms-pick').count() === 0) { aw
     const at = await p.locator('#a-nuvora').innerText();
     check(/Live today/.test(at) && /23 dials/.test(at) && /Google Calendar invites/.test(at), 'admin has the live board and calendar invite settings');
     await p.waitForSelector('[data-lines] table', { timeout: 5000 }).catch(() => {});
+    await p.waitForSelector('[data-coachbox] table', { timeout: 5000 }).catch(() => {});
+    check(/Example day/.test(await p.locator('[data-coachbox]').innerText().catch(() => '')) && /did the talking/i.test(await p.locator('[data-coachbox]').innerText().catch(() => '')), '3 Dec: admin has the coach summary');
     check(/Reception lines/.test(at) && /Past reception/i.test(await p.locator('[data-lines]').innerText().catch(() => '')), '3 Dec: admin has the reception lines table');
     await p.screenshot({ path: '/tmp/nv_admin.png', fullPage: true });
   }, '2026-12-01T18:00:00Z');

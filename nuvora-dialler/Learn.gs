@@ -181,7 +181,8 @@ function learnDaily_() {
   var hsh = tab_(ss, 'Heard', HEARD_HEAD); if (hsh.getLastRow() > 1) hsh.getRange(2, 1, hsh.getLastRow() - 1, HEARD_HEAD.length).clearContent();
   if (top.length) hsh.getRange(2, 1, top.length, 4).setValues(top.map(function (g) { return [g, count[g], ex[g], today]; }));
   CacheService.getScriptCache().removeAll(['lines', 'answers']);
-  return { ok: true, switchedOff: off, heard: top.length };
+  var coach = { ok: false }; try { coach = coachDaily_(new Date(Date.now() - 864e5)); PropertiesService.getScriptProperties().setProperty('COACH_LAST', JSON.stringify(coach).slice(0, 9000)); } catch (e) {}
+  return { ok: true, switchedOff: off, heard: top.length, coach: !!coach.ok };
 }
 /** Runs learnDaily_ once per UK day; called from nvLeads. Never throws. */
 function learnMaybe_() {
@@ -191,4 +192,46 @@ function learnMaybe_() {
     pr.setProperty('LEARN_DAY', day);   // mark first, so two reps loading at once don't both run it
     pr.setProperty('LEARN_LAST', JSON.stringify(learnDaily_()));
   } catch (e) { try { PropertiesService.getScriptProperties().setProperty('LEARN_LAST', JSON.stringify({ ok: false, error: String(e) })); } catch (x) {} }
+}
+
+/** Daily coach summary (3 Dec 2026): what happened on the Nuvora phones on one UK day, from the Calls tab only (free, no AI).
+ *  Per rep: dials, picked up, got to the owner, stuck at reception, booked, how much of the talking the rep did.
+ *  Where calls died: which pushback popped up on calls stuck at reception vs calls that got through.
+ *  Calls worth a listen: the ones that booked or got to the owner, longest first, with how they opened.
+ *  No targets, no ranking of people: numbers for coaching only. */
+function coachDaily_(day) {
+  var d0 = Utilities.formatDate(day, UK, 'yyyy-MM-dd'), label = Utilities.formatDate(day, UK, 'EEE d MMM');
+  var calls = rows_(tab_(ss_(), 'Calls', CALL_HEAD.concat(CALL_HEAD_LEARN))).rows.filter(function (c) {
+    return c.Started instanceof Date && Utilities.formatDate(c.Started, UK, 'yyyy-MM-dd') === d0 && c.Practice !== true && !/^TEST/.test(String(c['Lead ID']));
+  });
+  var names = {}; try { rows_(ss_().getSheetByName('Answers')).rows.forEach(function (a) { names[String(a['Answer ID'])] = String(a.Objection); }); } catch (e) {}
+  var dn = {}; try { rows_(ss_().getSheetByName('Dialers')).rows.forEach(function (d) { dn[String(d.Email).toLowerCase()] = String(d.Name || ''); }); } catch (e) {}   // names, never emails
+  var reps = {}, died = {}, through = {}, best = [];
+  calls.forEach(function (c) {
+    var who = String(c.Rep || dn[String(c['Rep email']).toLowerCase()] || 'Unknown rep').split(' ')[0], x = reps[who] || (reps[who] = { dials: 0, picked: 0, owner: 0, reception: 0, booked: 0, repWords: 0, allWords: 0 });
+    x.dials++; var picked = c.Answered instanceof Date || Number(c.Seconds) > 0; if (picked) x.picked++;
+    if (c.Reached === 'Owner or manager') x.owner++; if (c.Reached === 'Reception only') x.reception++; if (String(c.Result) === 'Booked') x.booked++;
+    var tr = String(c.Transcript || '');
+    tr.split('\n').forEach(function (l) { var n = l.replace(/^(Rep|Clinic):\s*/, '').split(/\s+/).filter(String).length; x.allWords += n; if (/^Rep:/.test(l)) x.repWords += n; });
+    var objs = String(c.Pops || '').split(',').map(function (p) { p = p.trim(); return names[p] || p; }).filter(String);
+    var bucket = c.Reached === 'Reception only' || /not interested/i.test(String(c.Result)) ? died : (c.Reached === 'Owner or manager' || String(c.Result) === 'Booked' ? through : null);
+    if (bucket) objs.forEach(function (o) { bucket[o] = (bucket[o] || 0) + 1; });
+    if ((c.Reached === 'Owner or manager' || String(c.Result) === 'Booked') && tr.trim()) {
+      var opener = tr.split('\n').filter(function (l) { return /^Rep:/.test(l); }).slice(0, 2).join(' ').replace(/^Rep:\s*/, '').slice(0, 220);
+      best.push({ lead: String(c['Lead ID']), clinic: String(c.Clinic || ''), rep: who, secs: Number(c.Seconds) || 0, booked: String(c.Result) === 'Booked', line: String(c['Line ID'] || ''), opener: opener });
+    }
+  });
+  var top = function (o) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, 5).map(function (k) { return { obj: k, calls: o[k] }; }); };
+  best.sort(function (a, b) { return (b.booked ? 1 : 0) - (a.booked ? 1 : 0) || b.secs - a.secs; });
+  var heard = []; try { var hs = ss_().getSheetByName('Heard'); if (hs) heard = rows_(hs).rows.slice(0, 5).map(function (r) { return { phrase: String(r.Phrase), calls: Number(r.Calls) || 0 }; }).filter(function (h) { return h.phrase; }); } catch (e) {}
+  return { ok: true, day: label, calls: calls.length,
+    reps: Object.keys(reps).sort().map(function (k) { var x = reps[k]; return { rep: k, dials: x.dials, picked: x.picked, owner: x.owner, reception: x.reception, booked: x.booked, talk: x.allWords >= 80 ? Math.round(x.repWords / x.allWords * 100) : null }; }),
+    died: top(died), through: top(through), best: best.slice(0, 3), heard: heard };
+}
+/** Staff: today so far, or the saved summary for yesterday. */
+function coachNow_(w, req) {
+  if (!w.staff) return { ok: false, error: 'Staff only.' };
+  if (req && req.today) return coachDaily_(new Date());
+  var raw = ''; try { raw = PropertiesService.getScriptProperties().getProperty('COACH_LAST') || ''; } catch (e) {}
+  return raw ? JSON.parse(raw) : coachDaily_(new Date(Date.now() - 864e5));
 }

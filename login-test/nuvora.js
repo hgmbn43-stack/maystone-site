@@ -51,6 +51,7 @@
     if (a === 'nvGet') return { ok: true, got: 0, message: 'Practice mode: these 6 example clinics are all you get.' };
     if (a === 'nvStart') { var l = D.leads.filter(function (x) { return x.id === q.id; })[0], b = block(l); if (b) return { ok: false, error: b }; l.tries++; return { ok: true, callId: 'P' + (++D.calls), to: l.phone, from: '', line: { id: 'L1', text: 'Example line to try with reception (practice copy)' } }; }
     if (a === 'nvEnd') return { ok: true };
+    if (a === 'nvCoach') return { ok: true, day: 'Example day (practice copy)', calls: 3, reps: [{ rep: 'Example', dials: 3, picked: 2, owner: 1, reception: 1, booked: 0, talk: 55 }], died: [{ obj: 'Example objection', calls: 1 }], through: [], best: [], heard: [] };
     if (a === 'nvLines') return { ok: true, lines: [{ id: 'L1', text: 'Example line (practice copy)', active: true, notes: '', stats: { calls: 12, answered: 7, owner: 2, reception: 5, booked: 1, words: 6 } }],
       answers: [{ id: 'A2', obj: 'Example objection', text: 'Example answer (practice copy)', active: true, weight: 1, notes: '', stats: { shown: 4, wins: 1 } }], heard: [{ phrase: 'example phrase', calls: 3 }] };
     if (a === 'nvEmailPreview') { var pl = D.leads.filter(function (x) { return x.id === q.id; })[0]; return Object.assign({ ok: true, to: q.to }, mailText(pl, q.name, 'Kyle (example)', '+1 555 0100')); }
@@ -208,6 +209,7 @@
       '.nv-outs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px}.nv-out{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;padding:12px 10px;font:600 14px var(--body);cursor:pointer;text-align:left}',
       '.nv-out i{font-style:normal;margin-right:6px}.nv-out.on{border-color:var(--nv);background:var(--nvs)}',
       '.nv-field{margin-top:10px}.nv-field label{font-size:13px;color:var(--muted);font-weight:600}.nv-field input,.nv-field textarea{margin-top:4px}',
+      '.nv-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:10px 0}' +
       '.nv-say{margin:0;max-width:520px;text-align:center;padding:0 12px;font-size:16px;line-height:1.45}.nv-coach{box-sizing:border-box;width:100%;max-width:560px;margin:4px 0;padding:12px 16px;border-radius:14px;border-left:5px solid var(--accent);background:rgba(224,83,31,.16);box-shadow:0 0 0 1px rgba(224,83,31,.35);text-align:left;line-height:1.45;animation:nvCoach .9s ease-out}@keyframes nvCoach{0%{box-shadow:0 0 0 6px rgba(224,83,31,.55)}100%{box-shadow:0 0 0 1px rgba(224,83,31,.35)}}@media (prefers-reduced-motion:reduce){.nv-coach{animation:none}}.nv-say small,.nv-coach b{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.nv-coach b{color:var(--accent)}.nv-coach .nvh{display:block;margin-top:4px;font-size:20px;font-weight:700;line-height:1.35}.nv-coach small{display:block;margin-top:2px;color:var(--muted);font-size:13px}.nv-reach{display:flex;flex-wrap:wrap;gap:8px}' +
       '.nv-script{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:14px}.nv-script summary{cursor:pointer;font-weight:700}.nv-script p{margin:8px 0}',
       '.nv-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}',
@@ -376,6 +378,19 @@
   function tierOf(l) { var m = /Tier ([ABC])/.exec(l.notes || ''); return m ? m[1] : ''; }
   /** Learn.gs: the reception line this call is testing, and who the rep got to afterwards. */
   function sayHTML(c) { return '<p class="nv-say" data-nvsay' + (c && c.line ? '><small>Try with reception · ' + esc(c.line.id) + '</small>' + esc(c.line.text) : ' hidden>') + '</p>'; }
+  function coachHTML(x) {
+    if (!x.calls) return '<div class="ms-empty">No real calls saved for ' + esc(x.day || 'that day') + ' yet.</div>';
+    var pc = function (a, b) { return b ? Math.round(a / b * 100) + '%' : '–'; };
+    var h = '<p style="margin:0 0 8px"><b>' + esc(x.day) + '</b> · ' + x.calls + ' real calls</p>';
+    h += '<table class="nv-tbl"><tr><th>Rep</th><th>Dials</th><th>Picked up</th><th>Got to owner</th><th>Stuck at reception</th><th>Past reception</th><th>Booked</th><th>Rep did the talking</th></tr>' + (x.reps || []).map(function (r) {
+      return '<tr><td><b>' + esc(r.rep) + '</b></td><td>' + r.dials + '</td><td>' + r.picked + '</td><td>' + r.owner + '</td><td>' + r.reception + '</td><td>' + pc(r.owner, r.owner + r.reception) + '</td><td>' + r.booked + '</td><td>' + (r.talk == null ? '<small>needs Live help</small>' : r.talk + '%') + '</td></tr>';
+    }).join('') + '</table>';
+    var list = function (arr) { return arr && arr.length ? '<ul>' + arr.map(function (o) { return '<li>' + esc(o.obj) + ' · ' + o.calls + ' calls</li>'; }).join('') + '</ul>' : '<p style="color:var(--muted)">Nothing yet (needs Live help on).</p>'; };
+    h += '<div class="nv-grid2"><div><b>Pushback on calls that got stuck</b>' + list(x.died) + '</div><div><b>Pushback on calls that got through</b>' + list(x.through) + '</div></div>';
+    h += '<b>Calls worth a listen</b>' + ((x.best || []).length ? '<ul>' + x.best.map(function (b) { return '<li><b>' + esc(b.rep) + '</b> · ' + esc(b.clinic) + ' (' + esc(b.lead) + ') · ' + Math.round(b.secs / 60 * 10) / 10 + ' min' + (b.booked ? ' · <b>booked</b>' : ' · got to the owner') + (b.line ? ' · line ' + esc(b.line) : '') + (b.opener ? '<br><small>Opened with: “' + esc(b.opener) + '”</small>' : '') + '</li>'; }).join('') + '</ul>' : '<p style="color:var(--muted)">None yet.</p>');
+    if ((x.heard || []).length) h += '<b>New pushback to answer</b><ul>' + x.heard.map(function (o) { return '<li>“' + esc(o.phrase) + '” · ' + o.calls + ' calls</li>'; }).join('') + '</ul>';
+    return h;
+  }
   function answersHTML(x) {
     var groups = {}; (x.answers || []).forEach(function (a) { (groups[a.obj] = groups[a.obj] || []).push(a); });
     var h = '<h3 style="margin-top:18px">Objection answers</h3><p style="color:var(--muted);margin:0 0 8px">When the clinic pushes back, Live help shows one version. Every day the dialler checks which version led to the owner or a booking and shows the winners more often. A clear loser is switched off after ' + 40 + ' tries. Add a new version as a new row in the Answers tab (same objection name).</p>';
@@ -792,6 +807,7 @@
         '<div class="nv-steps">' + steps.map(function (s, i) { return '<div class="' + (s[0] ? 'ok' : '') + '"><b>' + (s[0] ? '✓' : i + 1) + '</b>' + esc(s[1]) + '</div>'; }).join('') + '</div>' +
         (r.sheet ? '<p><a target="_blank" rel="noopener" href="' + esc(r.sheet) + '">Open the dialler sheet</a> (leads, calls, settings)</p>' : '') +
         '<h3>Live today</h3><div data-live><div class="ms-empty">Loading…</div></div>' +
+        '<h3>Coach summary</h3><p style="color:var(--muted);margin:0 0 8px">What happened on the Nuvora phones, from the saved calls. For coaching only: no targets.</p><div class="nv-chips" style="margin-bottom:8px"><button type="button" class="nv-chip on" data-coach="">Yesterday</button><button type="button" class="nv-chip" data-coach="today">Today so far</button></div><div data-coachbox><div class="ms-empty">Loading…</div></div>' +
         '<h3>Reception lines</h3><p style="color:var(--muted);margin:0 0 8px">Each call tries one of the active lines. The one that gets past reception most stays; new ones go in the Lines tab of the dialler sheet once you\'ve OK\'d the wording.</p><div data-lines><div class="ms-empty">Loading…</div></div>' +
         '<div data-allmissed></div>' +
         '<h3>Google Calendar invites</h3><p style="color:var(--muted);margin:0 0 8px">Every booking goes into your Google Calendar with the rep\'s brief, and these people get the invite.</p>' +
@@ -831,6 +847,12 @@
         });
         call('nvAllMissed').then(function (x) { var el2 = root.querySelector('[data-allmissed]'); if (!el2 || !x.ok) return; el2.innerHTML = x.missed.length ? '<h3>Missed call-backs</h3>' + x.missed.map(function (mm) { return '<div class="nv-mrow"><span><b>' + esc(mm.clinic || mm.from) + '</b><small>' + esc(new Date(mm.at).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })) + ' UK · ' + esc(mm.from) + ' · ' + esc(mm.rep || 'no rep') + '</small></span></div>'; }).join('') : ''; });
       };
+      var loadCoach = function (today) {
+        var el = root.querySelector('[data-coachbox]'); if (!el) return; el.innerHTML = '<div class="ms-empty">Loading…</div>';
+        call('nvCoach', today ? { today: true } : {}).then(function (x) { el.innerHTML = x.ok ? coachHTML(x) : '<div class="ms-empty">' + esc(x.error || 'Nothing yet.') + '</div>'; });
+      };
+      root.querySelectorAll('[data-coach]').forEach(function (b) { b.onclick = function () { root.querySelectorAll('[data-coach]').forEach(function (z) { z.classList.toggle('on', z === b); }); loadCoach(b.getAttribute('data-coach') === 'today'); }; });
+      loadCoach(false);
       call('nvLines').then(function (x) {
         var el = root.querySelector('[data-lines]'); if (!el) return;
         if (!x.ok) { el.innerHTML = '<div class="ms-empty">' + esc(x.error) + '</div>'; return; }

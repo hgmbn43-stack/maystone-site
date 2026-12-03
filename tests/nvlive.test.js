@@ -45,6 +45,8 @@ const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (
     await pg.evaluate(() => { TONE.g.gain.value = 0; }); await pg.waitForTimeout(500); const s0 = await pg.evaluate(() => SENT); await pg.waitForTimeout(5500);
     check(await pg.evaluate(s0 => SENT - s0 <= 1, s0), dir + ': silence is not sent to the model');
     await pg.evaluate(() => MSLive.stop());
+    check(await pg.evaluate(() => /marketing team/.test(MSLive.transcript())), dir + ': what the clinic said is kept after hang-up for the Save');
+    await pg.evaluate(() => MSLive.clear()); check(await pg.evaluate(() => MSLive.transcript() === ''), dir + ': cleared after Save');
     check(await pg.evaluate(() => MSLive.state.ctx === null && MSLive.state.timer === null && MSLive.state.heard === ''), dir + ': hang-up stops listening and clears the text');
     const nv = fs.readFileSync(path.join(ROOT, dir, 'nuvora.js'), 'utf8'), html = fs.readFileSync(path.join(ROOT, dir, 'index.html'), 'utf8');
     check(nv.includes('MSLive.onCall(tx)') && nv.includes('MSLive.stop()') && nv.includes('MSLive.onPractice()') && nv.includes('MSLive.html()'), dir + ': dialler hooks in place');

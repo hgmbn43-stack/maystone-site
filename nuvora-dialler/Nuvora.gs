@@ -256,6 +256,7 @@ function doPost(e) {
     if (!w.staff) return out_({ ok: false, error: 'Staff only.' });
     if (a === 'nvAdmin') return out_(admin_(s));
     if (a === 'nvLive') return out_(live_());
+    if (a === 'nvLines') return out_(linesStats_(w));
     if (a === 'nvAllMissed') return out_(missed_(w, true));
     if (a === 'nvSetSetting') return out_(setSetting_(req));
     if (a === 'nvAddTestLead') return out_(withLock_(function () { return addTestLead_(w, req); }));
@@ -325,7 +326,8 @@ function start_(w, d, s, req) {
   var from = localFrom_(lead) || fromOf_(d, w);
   CacheService.getScriptCache().put('call:' + id, JSON.stringify({ email: w.email, from: from, staff: !!w.staff }), 3600);   // so Twilio's request is answered without reading the sheets
   calls.appendRow([id, w.email, w.name, lead['Lead ID'], lead.Clinic, dialNum_(lead, w), from, now, '', '', '', '', '', '', '', practice]);
-  return { ok: true, callId: id, to: dialNum_(lead, w), from: from };
+  var line = null; if (!practice) { try { line = learnStart_(id); } catch (e) {} }   // Learn.gs: reception line to try
+  return { ok: true, callId: id, to: dialNum_(lead, w), from: from, line: line };
 }
 /** Staff only: a real test call to any US or UK number (e.g. Harvey's own mobile). Logged, costs real money. */
 function testStart_(w, d, s, req) {
@@ -409,6 +411,7 @@ function end_(w, s, req) {
 }
 function outcome_(w, req) {
   var st = String(req.status || ''); if (STATUSES.indexOf(st) === -1) return { ok: false, error: 'Pick an outcome.' };
+  try { learnOutcome_(w, req); } catch (e) {}   // Learn.gs: who they got to + what the clinic said
   var sh = ss_().getSheetByName('Leads'), t = rows_(sh), lead = t.rows.filter(function (r) { return String(r['Lead ID']) === String(req.id); })[0];
   if (!lead || (String(lead['Assigned to']).toLowerCase() !== w.email && !w.staff)) return { ok: false, error: 'Lead not found.' };
   var set = { Status: st };

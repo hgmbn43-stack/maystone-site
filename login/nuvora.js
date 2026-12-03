@@ -48,8 +48,9 @@
     if (a === 'nvMe') return { ok: true, on: true, staff: true, name: 'You', partner: 'Nuvora Scaling', live: false, number: '', calendly: 'https://calendly.com/', telnyx: false, ukCutoff: 22, earliest: 8, latest: 20 };
     if (a === 'nvLeads') return { ok: true, free: 18, leads: D.leads.map(function (l) { return Object.assign({}, l, { local: tzTime(l.tz, now), block: block(l) }); }) };
     if (a === 'nvGet') return { ok: true, got: 0, message: 'Practice mode: these 6 example clinics are all you get.' };
-    if (a === 'nvStart') { var l = D.leads.filter(function (x) { return x.id === q.id; })[0], b = block(l); if (b) return { ok: false, error: b }; l.tries++; return { ok: true, callId: 'P' + (++D.calls), to: l.phone, from: '' }; }
+    if (a === 'nvStart') { var l = D.leads.filter(function (x) { return x.id === q.id; })[0], b = block(l); if (b) return { ok: false, error: b }; l.tries++; return { ok: true, callId: 'P' + (++D.calls), to: l.phone, from: '', line: { id: 'L1', text: 'Example line to try with reception (practice copy)' } }; }
     if (a === 'nvEnd') return { ok: true };
+    if (a === 'nvLines') return { ok: true, lines: [{ id: 'L1', text: 'Example line (practice copy)', active: true, notes: '', stats: { calls: 12, answered: 7, owner: 2, reception: 5, booked: 1, words: 6 } }] };
     if (a === 'nvEmailPreview') { var pl = D.leads.filter(function (x) { return x.id === q.id; })[0]; return Object.assign({ ok: true, to: q.to }, mailText(pl, q.name, 'Kyle (example)', '+1 555 0100')); }
     if (a === 'nvSlots') return q.kind === 'cb' ? demoCb(q, now) : demoSlots(q, now);
     if (a === 'nvOutcome') {
@@ -205,6 +206,7 @@
       '.nv-outs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px}.nv-out{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;padding:12px 10px;font:600 14px var(--body);cursor:pointer;text-align:left}',
       '.nv-out i{font-style:normal;margin-right:6px}.nv-out.on{border-color:var(--nv);background:var(--nvs)}',
       '.nv-field{margin-top:10px}.nv-field label{font-size:13px;color:var(--muted);font-weight:600}.nv-field input,.nv-field textarea{margin-top:4px}',
+      '.nv-line{margin-top:12px;border:2px solid var(--accent);border-radius:12px;padding:10px 14px;background:rgba(224,83,31,.08)}.nv-line small{font-weight:700;letter-spacing:.04em;color:var(--muted)}.nv-line p{margin:4px 0 0;font-size:16px;line-height:1.45}.nv-reach{display:flex;flex-wrap:wrap;gap:8px}' +
       '.nv-script{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:14px}.nv-script summary{cursor:pointer;font-weight:700}.nv-script p{margin:8px 0}',
       '.nv-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}',
       '.nv-bk{display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--bg);margin-bottom:8px}.nv-bk .nv-when{flex:none;text-align:center;min-width:64px;border-radius:12px;background:var(--nvs);color:var(--nv);padding:6px 8px;font-weight:800;line-height:1.15}',
@@ -358,6 +360,16 @@
   }
   function tipFor(c) { if (c.tip == null) c.tip = Math.floor(Math.random() * TIPS.length); var t = TIPS[c.tip]; return '<div class="nv-tip"><small>💡 Try this on this call · ' + esc(t[0]) + '</small>' + esc(t[1]) + '</div>'; }
   function tierOf(l) { var m = /Tier ([ABC])/.exec(l.notes || ''); return m ? m[1] : ''; }
+  /** Learn.gs: the reception line this call is testing, and who the rep got to afterwards. */
+  function lineHTML(l) {
+    var c = NV.call; if (!c || c.id !== l.id || !c.line) return '';
+    return '<div class="nv-line"><small>Line to try with reception · ' + esc(c.line.id) + '</small><p>' + esc(c.line.text) + '</p></div>';
+  }
+  function lastCall(l) { var c = NV.call; return c && c.id === l.id && c.ended && c.answeredAt && !c.sim ? c : null; }
+  function reachHTML(l) {
+    if (!lastCall(l)) return '';
+    return '<div class="nv-field"><label>Who did you get to? *</label><div class="nv-reach">' + ['Reception only', 'Owner or manager', 'Voicemail / nobody'].map(function (x) { return '<button type="button" class="nv-chip' + (NV.reach === x ? ' on' : '') + '" data-nvreach="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>';
+  }
   function draw() {
     var root = NV.root; if (!root) return;
     if (['now', 'cbs', 'follow', 'booked', 'done'].indexOf(NV.tab) === -1) NV.tab = 'now';
@@ -423,9 +435,9 @@
         '<div class="nv-book" data-nvwhenbox hidden><h4 data-nvwhenh>When should you call them back?</h4><p class="nv-hint">Tap a time. Grey = the clinic\'s shut then. Your other call-backs and calls with Fred &amp; Taiwo are blocked so you can\'t double up; the lads\' call-backs show so you can see the team\'s day.</p><div data-nvcb><div class="ms-empty">Loading your calendar…</div></div></div>' +
         '<div class="nv-book" data-nvbookbox hidden><h4>1. Pick a slot for the call with ' + esc(hostLabel()) + '</h4><p class="nv-hint">Grey slots are already taken by the team. Times are UK, their time underneath.</p><div data-nvslots><div class="ms-empty">Loading the calendar…</div></div>' +
           '<h4>2. What happened on your call</h4><p class="nv-hint">This is the brief ' + esc(hostLabel()) + ' reads before the call. The more detail, the better the call goes.</p>' + briefForm() + '</div>' +
-        '<div class="nv-field"><label for="nv-notes">Notes</label><textarea id="nv-notes" rows="2" data-nvnotes placeholder="What they said, best time, who to ask for">' + esc(dr.notes || '') + '</textarea></div>' +
+        reachHTML(l) + '<div class="nv-field"><label for="nv-notes">Notes</label><textarea id="nv-notes" rows="2" data-nvnotes placeholder="What they said, best time, who to ask for">' + esc(dr.notes || '') + '</textarea></div>' +
         '<div class="nv-acts"><button type="button" class="ms-btn acc" data-nv="save">Save</button>' + (NV.me.calendly ? '<a class="ms-btn ghost" data-nvcal target="_blank" rel="noopener" href="' + esc(calLink(l)) + '">Book in my Calendly</a>' : '') + '</div></div>' : '') +
-      '<details class="nv-script"><summary>What to say</summary><p><b>1. Open:</b> "hi, i was just wondering, are you taking on any new patients at the moment?"</p><p><b>2. Reveal (straight away):</b> "perfect, that\'s actually why i\'m calling. i\'m not booking in myself, sorry to get your hopes up. my name\'s ' + esc(first(NV.me.name) || '[you]') + ', i\'m calling from nuvora."</p><p><b>3. Owner:</b> "am i speaking to the owner?" / "is that ' + esc(who) + '?"</p><p><b>4. Their number:</b> "and if you could fill those spaces, roughly how many more a month could you take?" (put it in the brief)</p><p><b>5. Pitch:</b> "nice, so [number] more a month. we get you 15 booked appointments in 30 days, and if we don\'t hit 15 you don\'t pay our monthly fee. every patient pays a deposit before they\'re booked, so they turn up."</p><p><b>6. Close:</b> "so you\'ve got room, and you only pay us if we fill it. any reason you wouldn\'t want to see how it works?"</p><p><b>7. Book:</b> "quick call with fred, our co-founder. [day] at [time] or [day] at [time]?" Their time zone. Tap Booked, take email + mobile.</p><p><b>Full?</b> "is that across everything, or are there treatments with a bit more space?"</p><p><b>Price?</b> "it\'s performance based, fred runs the numbers on the call. you don\'t pay our monthly fee until we\'ve booked you 15."</p><p><b>Pain questions:</b> "when an enquiry comes in at 9pm, how fast does someone call them back?" · "how many no-shows in a normal week?" Then one fact: industry research found only 12% of aesthetic enquiries got a same-day reply (RealSelf). More in Academy → Pain points.</p><p><b>Never:</b> prices, "you pay nothing", US results, medicine names, anything about a patient\'s body.</p></details>' + (window.MSLive ? MSLive.html() : '') + (window.MSObj ? MSObj.html('nuvora') : '') + '</div>';
+      lineHTML(l) + '<details class="nv-script"><summary>What to say</summary><p><b>1. Open:</b> "hi, i was just wondering, are you taking on any new patients at the moment?"</p><p><b>2. Reveal (straight away):</b> "perfect, that\'s actually why i\'m calling. i\'m not booking in myself, sorry to get your hopes up. my name\'s ' + esc(first(NV.me.name) || '[you]') + ', i\'m calling from nuvora."</p><p><b>3. Owner:</b> "am i speaking to the owner?" / "is that ' + esc(who) + '?"</p><p><b>4. Their number:</b> "and if you could fill those spaces, roughly how many more a month could you take?" (put it in the brief)</p><p><b>5. Pitch:</b> "nice, so [number] more a month. we get you 15 booked appointments in 30 days, and if we don\'t hit 15 you don\'t pay our monthly fee. every patient pays a deposit before they\'re booked, so they turn up."</p><p><b>6. Close:</b> "so you\'ve got room, and you only pay us if we fill it. any reason you wouldn\'t want to see how it works?"</p><p><b>7. Book:</b> "quick call with fred, our co-founder. [day] at [time] or [day] at [time]?" Their time zone. Tap Booked, take email + mobile.</p><p><b>Full?</b> "is that across everything, or are there treatments with a bit more space?"</p><p><b>Price?</b> "it\'s performance based, fred runs the numbers on the call. you don\'t pay our monthly fee until we\'ve booked you 15."</p><p><b>Pain questions:</b> "when an enquiry comes in at 9pm, how fast does someone call them back?" · "how many no-shows in a normal week?" Then one fact: industry research found only 12% of aesthetic enquiries got a same-day reply (RealSelf). More in Academy → Pain points.</p><p><b>Never:</b> prices, "you pay nothing", US results, medicine names, anything about a patient\'s body.</p></details>' + (window.MSLive ? MSLive.html() : '') + (window.MSObj ? MSObj.html('nuvora') : '') + '</div>';
   }
   var SLOTS = null, PICK = { at: 0, host: '', day: 0, brief: {} };
   function hostLabel() { var h = SLOTS && SLOTS.hosts; return h && h.length === 1 ? h[0] : 'Fred & Taiwo'; }
@@ -600,10 +612,12 @@
         try { pv.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
       });
     });
+    root.querySelectorAll('[data-nvreach]').forEach(function (b) { b.onclick = function () { NV.reach = b.getAttribute('data-nvreach'); root.querySelectorAll('[data-nvreach]').forEach(function (x) { x.classList.toggle('on', x === b); }); }; });
     act('save', function () {
       var l = lead(); if (!l) return;
       if (NV.call && !NV.call.ended && NV.call.id === l.id) { say('Hang up first, then Save. Your notes stay.'); return; }
       var st = pick || (l.status !== 'New' ? l.status : ''); if (!st) { say('Tap how the call went first.'); return; }
+      var lc = lastCall(l); if (lc && !NV.reach) { say('Tap who you got to first: reception, or the owner or manager.'); return; }
       var send = NV.sendNow; NV.sendNow = false;
       var at = st === 'Booked' ? PICK.at : CBK.indexOf(st) !== -1 ? CB.at : 0, wv = '', notes = (root.querySelector('[data-nvnotes]') || {}).value, brief = st === 'Booked' ? readBrief(root) : null;
       if (CBK.indexOf(st) !== -1 && pick && !at) { say('Tap a time to call them back.'); return; }
@@ -616,14 +630,14 @@
       }
       if (st === 'Booked' && !at) { say('Pick a free slot for the call with ' + hostLabel() + '.'); return; }
       if (st === 'Booked' && (!brief.spoke || !brief.room || !brief.why)) { say('Fill in who you spoke to, room for more and what got them interested.'); return; }
-      call('nvOutcome', { id: l.id, status: st, at: at || '', host: st === 'Booked' ? PICK.host : '', late: st === 'Booked' && !!PICK.late, brief: brief, dm: dm, em: em, when: at ? new Date(at).toLocaleString('en-GB', { timeZone: 'Europe/London' }) : '', notes: notes, callId: NV.call && NV.call.id === l.id ? NV.call.callId : '' }).then(function (r) {
+      call('nvOutcome', { id: l.id, status: st, at: at || '', host: st === 'Booked' ? PICK.host : '', late: st === 'Booked' && !!PICK.late, brief: brief, dm: dm, em: em, when: at ? new Date(at).toLocaleString('en-GB', { timeZone: 'Europe/London' }) : '', notes: notes, callId: NV.call && NV.call.id === l.id ? NV.call.callId : '', reached: lc ? NV.reach : '', transcript: lc && window.MSLive && MSLive.transcript ? MSLive.transcript() : '' }).then(function (r) {
         if (!r.ok) { say(r.error); if (r.taken) { if (CBK.indexOf(st) !== -1) { CB.at = 0; loadCb(l.id); } else { PICK.at = 0; loadSlots(l.id); } } return; }
         NV.rebook = null; NV.draft = null;
         NV.preview = null;
         toast(st === 'Booked' ? '<b>Booked in with ' + esc(PICK.host || 'Fred & Taiwo') + ' 🎉</b><span>The slot is yours and it\'s on the leaderboard.</span>' : st === EMO ? '<b>Email sent ✉️</b><span>Call-back is in your calendar.</span>' : st === DMO ? '<b>Saved 👤</b><span>Call-back is in your calendar: ask for ' + esc(dm.owner) + '.</span>' : '<b>Saved</b>', true);
         if (st === 'Booked') { bump('booked'); win(l, at); confetti(); NV.board = null; call('nvBoard').then(function (x) { if (x.ok) NV.board = x; }); }
         var nxt = groups().callable.filter(function (x) { return x.id !== l.id; })[0];
-        NV.call = null; NV.open = null;
+        NV.call = null; NV.open = null; NV.reach = null; if (window.MSLive && MSLive.clear) MSLive.clear();
         load().then(function () { var n2 = nxt && (NV.leads || []).filter(function (x) { return x.id === nxt.id && !x.block && CLOSED.indexOf(x.status) === -1 && isDue(x); })[0]; if (n2 && NV.autoNext !== false) { NV.open = n2.id; draw(); toast('<b>Next: ' + esc(n2.clinic) + '</b><span>Tap the green button when you\'re ready.</span>', true); } });
       });
     });
@@ -676,7 +690,7 @@
       var c = both[0];
       return Promise.resolve(both[1]).then(function (r) {
         if (!r.ok) throw new Error(r.error);
-        NV.call.callId = r.callId; if (!practice || DEMO) bump('dials');
+        NV.call.callId = r.callId; NV.call.line = r.line || null; NV.reach = null; if (NV.call.line && NV.root && !NV.root.querySelector('.nv-line')) { var sc = NV.root.querySelector('.nv-script'); if (sc) sc.insertAdjacentHTML('beforebegin', lineHTML(l)); } if (!practice || DEMO) bump('dials');
         if (practice) { setState('Ringing… (practice)'); NV.call.sim = setTimeout(function () { if (NV.call && !NV.call.ended) { NV.call.answeredAt = Date.now(); setState('Connected (practice)'); tick(); if (window.MSLive) MSLive.onPractice(); } }, 2500); return; }
         setState('Calling…');
         return c.connect({ params: { To: r.to, CallId: r.callId } }).then(function (tx) { NV.call.tx = tx; watch(tx); });
@@ -746,6 +760,7 @@
         '<div class="nv-steps">' + steps.map(function (s, i) { return '<div class="' + (s[0] ? 'ok' : '') + '"><b>' + (s[0] ? '✓' : i + 1) + '</b>' + esc(s[1]) + '</div>'; }).join('') + '</div>' +
         (r.sheet ? '<p><a target="_blank" rel="noopener" href="' + esc(r.sheet) + '">Open the dialler sheet</a> (leads, calls, settings)</p>' : '') +
         '<h3>Live today</h3><div data-live><div class="ms-empty">Loading…</div></div>' +
+        '<h3>Reception lines</h3><p style="color:var(--muted);margin:0 0 8px">Each call tries one of the active lines. The one that gets past reception most stays; new ones go in the Lines tab of the dialler sheet once you\'ve OK\'d the wording.</p><div data-lines><div class="ms-empty">Loading…</div></div>' +
         '<div data-allmissed></div>' +
         '<h3>Google Calendar invites</h3><p style="color:var(--muted);margin:0 0 8px">Every booking goes into your Google Calendar with the rep\'s brief, and these people get the invite.</p>' +
         '<div class="row"><input id="nv-inv" autocomplete="off" placeholder="fred@…, taiwo@…" value="' + esc(r.invites || '') + '" style="flex:1;min-width:240px"><button class="btn acc" id="nv-inv-save" type="button">Save</button></div>' +
@@ -784,6 +799,14 @@
         });
         call('nvAllMissed').then(function (x) { var el2 = root.querySelector('[data-allmissed]'); if (!el2 || !x.ok) return; el2.innerHTML = x.missed.length ? '<h3>Missed call-backs</h3>' + x.missed.map(function (mm) { return '<div class="nv-mrow"><span><b>' + esc(mm.clinic || mm.from) + '</b><small>' + esc(new Date(mm.at).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })) + ' UK · ' + esc(mm.from) + ' · ' + esc(mm.rep || 'no rep') + '</small></span></div>'; }).join('') : ''; });
       };
+      call('nvLines').then(function (x) {
+        var el = root.querySelector('[data-lines]'); if (!el) return;
+        if (!x.ok) { el.innerHTML = '<div class="ms-empty">' + esc(x.error) + '</div>'; return; }
+        el.innerHTML = '<table class="nv-tbl"><tr><th>Line</th><th>Calls</th><th>Got to owner</th><th>Stuck at reception</th><th>Past reception</th><th>Booked</th></tr>' + x.lines.map(function (v) {
+          var t = v.stats, tried = t.owner + t.reception, pc = tried ? Math.round(t.owner / tried * 100) + '%' : '–';
+          return '<tr' + (v.active ? '' : ' style="opacity:.55"') + '><td><b>' + esc(v.id) + '</b>' + (v.active ? '' : ' (off)') + '<br><small>' + esc(v.text) + '</small></td><td>' + t.calls + '</td><td>' + t.owner + '</td><td>' + t.reception + '</td><td><b>' + pc + '</b>' + (tried && tried < 20 ? '<br><small>too early to tell</small>' : '') + '</td><td>' + t.booked + '</td></tr>';
+        }).join('') + '</table>';
+      });
       paintLive(); clearInterval(NV.liveT); NV.liveT = setInterval(function () { if (!document.body.contains(root) || !root.offsetParent) { return; } paintLive(); }, 30000);
       if ($('nv-inv-save')) $('nv-inv-save').onclick = function () { call('nvSetSetting', { key: 'Invite emails', value: $('nv-inv').value }).then(function (x) { toast('<b>' + esc(x.ok ? x.message : x.error) + '</b>', x.ok); }); };
       if ($('nv-inv-clinic')) $('nv-inv-clinic').onchange = function () { call('nvSetSetting', { key: 'Invite the clinic', value: this.checked ? 'Yes' : 'No' }).then(function (x) { toast('<b>' + esc(x.ok ? x.message : x.error) + '</b>', x.ok); }); };

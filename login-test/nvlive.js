@@ -3,7 +3,8 @@
    free speech-to-text model that runs inside the rep's own browser (Whisper tiny, downloaded once, ~40 MB), and when it hears
    an objection it pops up the answer from the objection finder (objections.js). Practice calls listen to the rep's mic instead,
    so you can test it by saying an objection out loud.
-   Nothing is recorded, saved or sent anywhere: the audio and text stay in this tab and are thrown away when the call ends.
+   No audio is ever recorded or sent. The words it heard from the clinic are saved with the call when the rep taps Save,
+   so we can see which reception lines get through (Learn.gs in the dialler). Reps say the monitoring line on the call themselves.
    Off by default; each rep switches it on on their own laptop. If anything fails, the call carries on as normal. */
 (function () {
   var LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js';
@@ -18,7 +19,7 @@
     ['Too busy', ['busy', 'with a patient', 'bad time', 'not a good time', 'call back later', 'call me back', 'in a meeting', 'in the middle of']],
     ['How much is it?', ['how much', 'what does it cost', 'what\'s it cost', 'the cost', 'price', 'pricing', 'what do you charge', 'your fee', 'how expensive']]
   ];
-  var S = { on: false, worker: null, ready: false, loading: false, pct: 0, ctx: null, proc: null, src: null, mic: null, buf: null, n: 0, busy: false, timer: null, last: {}, heard: '', err: '' };
+  var S = { full: [], on: false, worker: null, ready: false, loading: false, pct: 0, ctx: null, proc: null, src: null, mic: null, buf: null, n: 0, busy: false, timer: null, last: {}, heard: '', err: '' };
   try { S.on = localStorage.getItem(KEY) === 'on'; } catch (e) {}
   var canRun = function () { return typeof Worker !== 'undefined' && typeof WebAssembly !== 'undefined' && !(window.matchMedia && matchMedia('(pointer:coarse)').matches && innerWidth < 800); };
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -45,7 +46,7 @@
   function status() {
     if (!canRun()) return 'Live help needs a laptop with up-to-date Chrome.';
     if (S.err) return 'Live help stopped: ' + S.err + '. Calls work as normal.';
-    if (!S.on) return 'Listens to the clinic on this laptop and pops up the answer when they push back. Nothing is recorded or saved.';
+    if (!S.on) return 'Listens to the clinic on this laptop and pops up the answer when they push back. No audio is recorded; what the clinic said is saved with the call so we learn which lines work.';
     if (S.loading) return 'Getting live help ready (one-off download)… ' + Math.round(S.pct) + '%';
     if (!S.ready) return 'Live help is on. It gets ready when you open a call.';
     if (S.ctx) return 'Listening… ' + (S.heard ? '“' + S.heard.slice(-90) + '”' : '');
@@ -98,7 +99,7 @@
   function kill() { try { S.worker && S.worker.terminate(); } catch (e) {} S.worker = null; S.ready = false; }
   function heard(text) {
     text = String(text || '').trim(); if (!text || !S.ctx) return;
-    S.heard = (S.heard + ' ' + text).slice(-300); paint();
+    S.heard = (S.heard + ' ' + text).slice(-300); S.full.push(text); paint();
     var now = Date.now();
     match(text).forEach(function (name) { if (!S.last[name] || now - S.last[name] > 25000) { S.last[name] = now; pop(name); } });
   }
@@ -119,7 +120,7 @@
         if (d.length >= b.length) { b.set(d.subarray(d.length - b.length)); } else { b.copyWithin(0, d.length); b.set(d, b.length - d.length); }
         S.n += d.length;
       };
-      S.ctx = ctx; S.src = src; S.proc = proc; S.heard = ''; S.last = {};
+      S.ctx = ctx; S.src = src; S.proc = proc; S.heard = ''; S.last = {}; S.full = [];
       if (ctx.state === 'suspended') ctx.resume();
       S.timer = setInterval(send, STEP);
       paint();
@@ -149,5 +150,5 @@
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) { listen(st); S.mic = st; }).catch(function () {});
   }
   if (S.on && canRun()) setTimeout(load, 3000);   // warm up after the page has loaded
-  window.MSLive = { html: html, onCall: onCall, onPractice: onPractice, stop: function () { stop(true); }, match: match, state: S };
+  window.MSLive = { transcript: function () { return S.full.join(' ').replace(/\s+/g, ' ').trim().slice(0, 5000); }, clear: function () { S.full = []; }, html: html, onCall: onCall, onPractice: onPractice, stop: function () { stop(true); }, match: match, state: S };
 })();

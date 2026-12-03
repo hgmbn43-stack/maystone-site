@@ -56,7 +56,11 @@ async function toNuvora(p) { if (await p.locator('.ms-pick').count() === 0) { aw
     check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Nuvora screen fits the phone (no sideways scroll)');
     if (/login-test/.test(p.url())) {   // 1 Dec: new outcomes (test copy first)
       await p.locator('.nv-row').first().click(); await p.waitForTimeout(400);
-      await p.locator('[data-nv="dial"]').click(); await p.waitForTimeout(3500); await p.locator('[data-nv="hang"]').click(); await p.waitForTimeout(400);
+      await p.locator('[data-nv="dial"]').click(); await p.waitForTimeout(3500);
+      check(/Line to try with reception/.test(await p.locator('.nv-line').innerText().catch(() => '')), '3 Dec: the reception line to try shows during the call');
+      check(await p.locator('[data-nvl-on]').count() === 1 && await p.locator('details.ob[data-ob="nuvora"]').count() === 1, '3 Dec: Live help switch + objection finder on the call screen');
+      await p.locator('[data-nv="hang"]').click(); await p.waitForTimeout(400);
+      check(await p.locator('[data-nvreach]').count() === 0, '3 Dec: practice calls do not ask who you got to (not counted)');
       check(await p.locator('[data-nvs="Owner not in – email"]').count() === 1 && await p.locator('[data-nvs="Call back – decision-maker"]').count() === 1, 'both new outcomes on the Call now screen');
       await p.locator('[data-nvs="Owner not in – email"]').click(); await p.waitForTimeout(900);
       await p.locator('[data-emf="name"]').fill('Dr Test Example'); await p.locator('[data-emf="to"]').fill('test@example.com');
@@ -176,6 +180,8 @@ async function toNuvora(p) { if (await p.locator('.ms-pick').count() === 0) { aw
     check(/Team calendar/.test(await p.locator('#a-nuvora').innerText()), 'admin sees the team calendar');
     const at = await p.locator('#a-nuvora').innerText();
     check(/Live today/.test(at) && /23 dials/.test(at) && /Google Calendar invites/.test(at), 'admin has the live board and calendar invite settings');
+    await p.waitForSelector('[data-lines] table', { timeout: 5000 }).catch(() => {});
+    check(/Reception lines/.test(at) && /Past reception/i.test(await p.locator('[data-lines]').innerText().catch(() => '')), '3 Dec: admin has the reception lines table');
     await p.screenshot({ path: '/tmp/nv_admin.png', fullPage: true });
   }, '2026-12-01T18:00:00Z');
   await b.close(); srv.close();

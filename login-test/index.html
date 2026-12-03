@@ -800,7 +800,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
 <script src="academy-extra.js"></script><script src="academy.js?v=2dec2355"></script>
 <script>window.NV_API = 'https://script.google.com/macros/s/AKfycbxH9utj2bLpS5FyX1Ji8nh_JA1py97--XyiJyHhnM7W7RpikakkfJui-9y-tIt7Hz69Sg/exec'; window.NV_ALLOW_DEMO = /[?&]demo\b/.test(location.search);</script>
-<script src="nuvora.js?v=2dec2355"></script><script src="partner.js?v=2dec2355"></script><script src="partners-nav.js?v=2dec2355"></script>
+<script src="objections.js?v=3dec1315"></script><script src="nuvora.js?v=3dec1315"></script><script src="partner.js?v=2dec2355"></script><script src="partners-nav.js?v=2dec2355"></script>
 <script src="push.js"></script>
 <script>
 (function () {
@@ -1333,7 +1333,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     var s = ldStatus(l), maps = String(l['Google Maps'] || ''), prev = String(l['Preview link'] || '');
     ov.innerHTML = '<form class="ms-mbox ms-dbox" novalidate><div class="ms-phd"><div><small class="ms-lid">' + esc(l['Lead ID']) + ' · Priority ' + esc(l['Priority'] || '–') + '</small><h3>' + esc(l['Business']) + '</h3><p class="ms-dsub">' + esc([l['Trade'], l['Town']].filter(String).join(' · ')) + '</p></div><button type="button" class="ms-x" aria-label="Close">×</button></div>' +
       '<div class="ms-dact">' + (l['Phone'] ? '<a class="ms-btn acc" href="tel:' + esc(telOf(l['Phone'])) + '">Call ' + esc(l['Phone']) + '</a>' : '') + (maps ? '<a class="ms-btn ghost" href="' + esc(maps) + '" target="_blank" rel="noopener">Google Maps</a>' : '') + '<em class="ms-st ' + s + '">' + LSTAT[s] + '</em></div>' + pvBox(l, m) +
-      '<div class="ms-qa"><button type="button" class="ms-btn acc" data-qa="book">✓ Booked a preview</button><button type="button" class="ms-btn ghost" data-qa="na">No answer</button><button type="button" class="ms-btn ghost" data-qa="ni">Not interested</button><button type="button" class="ms-btn ghost" data-qa="cb">Call back later</button><button type="button" class="ms-btn ghost" data-qa="dead">Number not in service</button></div>' +
+      '<div class="ms-qa"><button type="button" class="ms-btn acc" data-qa="book">✓ Booked a preview</button><button type="button" class="ms-btn ghost" data-qa="na">No answer</button><button type="button" class="ms-btn ghost" data-qa="ni">Not interested</button><button type="button" class="ms-btn ghost" data-qa="cb">Call back later</button><button type="button" class="ms-btn ghost" data-qa="dead">Number not in service</button></div>' + (window.MSObj ? MSObj.html('trades') : '') +
       '<div class="ms-bookbox ms-nibox" data-nibox hidden><b>Why weren\'t they interested?</b><p>Tap the closest one. It saves straight away.</p><div class="ms-quick">' + NI_REASONS.map(function (x) { return '<button type="button" class="ms-chip" data-ni="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>' +
       '<div class="ms-bookbox" hidden><b>Booking the preview</b><p>Get their email (or a mobile). Did they ask for a call back at a set time?</p><div class="cz-book"><div><button type="button" class="ms-btn ghost" data-agreed="Yes">Yes, they gave a time</button><button type="button" class="ms-btn ghost" data-agreed="No">No time agreed</button></div><small>Only put a day and time if they asked for one. If they didn\'t, leave it: Harvey or Fin will ring them.</small></div></div>' +
       (l['Do not call'] === true ? '<p class="ms-warn">Marked Do not call. Don\'t ring this number.</p>' : '') +
@@ -1356,6 +1356,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       ov.querySelectorAll('[data-otc]').forEach(function (b) { b.onclick = function () { onCall = b.dataset.otc; ov.querySelectorAll('[data-otc]').forEach(function (x) { x.classList.toggle('on', x === b); }); }; });
       if (ov.querySelector('[data-seen]')) pvWatch(ov, function () { return l; });
     };
+    if (window.MSObj) MSObj.wire(ov);
     var showReady = function () {
       var old = ov.querySelector('.pv-ready'); if (old) old.remove();
       ov.querySelector('.ms-dact').insertAdjacentHTML('afterend', pvBox(l, m)); wireReady();

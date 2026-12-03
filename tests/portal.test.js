@@ -69,6 +69,9 @@ async function openLead(p) {
   const b = await chromium.launch(process.env.PW_EXE ? { executablePath: process.env.PW_EXE } : {});
   await session(b, false, async (p, calls) => {          // rep books a preview in one tap
     await openLead(p);
+    check(await p.locator('details.ob summary').isVisible(), 'lead card has the objection finder');
+    await p.locator('details.ob summary').click(); await p.locator('details.ob input').fill('cheaper');
+    check((await p.locator('details.ob .ob-say').innerText()).includes('one job worth'), 'objection finder answers on the real lead card');
     await p.locator('[data-qa=book]').click(); await p.waitForTimeout(1500);
     check(await p.locator('.ms-bookbox:not([data-nibox])').isVisible(), 'Booked a preview opens the booking box (not the not-interested box)');
     check(calls.some(c => c.action === 'bookNow'), 'one tap books it (bookNow)');

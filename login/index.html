@@ -799,7 +799,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
 <script src="academy-extra.js"></script><script src="academy.js?v=2dec2355"></script>
 <script>window.NV_API = 'https://script.google.com/macros/s/AKfycbxH9utj2bLpS5FyX1Ji8nh_JA1py97--XyiJyHhnM7W7RpikakkfJui-9y-tIt7Hz69Sg/exec';</script>
-<script src="objections.js?v=3dec1640"></script><script src="nvlive.js?v=3dec1640"></script><script src="nuvora.js?v=3dec1900"></script><script src="partner.js?v=2dec2355"></script><script src="partners-nav.js?v=2dec2355"></script>
+<script src="objections.js?v=3dec1640"></script><script src="nvlive.js?v=3dec1640"></script><script src="nuvora.js?v=3dec1900"></script><script src="partner.js?v=2dec2355"></script><script src="recep.js?v=4dec1815"></script><script src="partners-nav.js?v=4dec1815"></script>
 <script src="push.js"></script>
 <script>
 (function () {
@@ -992,14 +992,16 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     var pts = function (b) { return NVB ? b.points + (b.points === 1 ? ' point' : ' points') : b.previews + ' previews'; };
     var NVON = window.MSNuvora && MSNuvora.on();
     var HGMON = preview || !!m.admin || !m.offers || m.offers.indexOf('HGM Leads') !== -1;   // offers per rep (2 Dec)
-    if (preview && state.previewOffer) { HGMON = state.previewOffer !== 'nuvora'; NVON = NVON && state.previewOffer === 'nuvora'; }   // admin looking at one partner's "What reps see"
-    var BOTH = HGMON && NVON;
-    if (!HGMON && NVON && MSNuvora.offer() !== 'nuvora') MSNuvora.offer('nuvora');
-    if (HGMON && !NVON && window.MSNuvora && MSNuvora.offer() !== 'trades') MSNuvora.offer('trades');
-    if (BOTH && !preview && !state.offerPicked) { try { state.offerPicked = sessionStorage.getItem('maystone.picked') === '1'; } catch (e0) {} }
-    if (BOTH && !preview && !state.offerPicked) { el.innerHTML = '<div class="ms-pick" style="max-width:560px;margin:8vh auto 0;padding:0 16px"><p class="ms-kick dark" style="margin:0 0 6px">' + esc((m.user.name || '').split(' ')[0]) + ', which offer are you on today?</p><h2 style="margin:0 0 18px">Pick one to get started.</h2>' + MSNuvora.offerBar() + '<p class="note">You can switch any time from Home.</p></div>'; el.querySelectorAll('[data-offer]').forEach(function (b) { b.addEventListener('click', function () { MSNuvora.offer(b.dataset.offer); state.offerPicked = true; try { sessionStorage.setItem('maystone.picked', '1'); } catch (e1) {} repTab = 'home'; renderRep(m, el, preview); }); }); return; }
-    var CUR = BOTH ? MSNuvora.offer() : (NVON && !HGMON ? 'nuvora' : 'trades');
-    var OSTRIP = BOTH ? '<div class="ms-offer-strip" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px"><span class="ms-kick dark" style="margin:0">You\'re in: <b>' + (CUR === 'nuvora' ? 'Nuvora Scaling' : 'HGM Leads') + '</b></span><button type="button" class="btn out sm" data-repick="1">Switch offer</button></div>' : '';
+    var RCON = !!(window.MSRecep && MSRecep.on(m));   // AI Receptionist offer (4 Dec)
+    if (preview && state.previewOffer) { HGMON = state.previewOffer === 'trades'; NVON = NVON && state.previewOffer === 'nuvora'; RCON = state.previewOffer === 'recep'; }   // admin looking at one partner's "What reps see"
+    var BOTH = HGMON && NVON, OFFS = [];
+    if (HGMON) OFFS.push('trades'); if (NVON) OFFS.push('nuvora'); if (RCON) OFFS.push('recep');
+    var MULTI = OFFS.length > 1, OFFNAME = { trades: 'HGM Leads', nuvora: 'Nuvora Scaling', recep: 'AI Receptionist' };
+    if (OFFS.length && window.MSNuvora && OFFS.indexOf(MSNuvora.offer()) === -1) MSNuvora.offer(OFFS[0]);
+    if (MULTI && !preview && !state.offerPicked) { try { state.offerPicked = sessionStorage.getItem('maystone.picked') === '1'; } catch (e0) {} }
+    if (MULTI && !preview && !state.offerPicked) { el.innerHTML = '<div class="ms-pick" style="max-width:560px;margin:8vh auto 0;padding:0 16px"><p class="ms-kick dark" style="margin:0 0 6px">' + esc((m.user.name || '').split(' ')[0]) + ', which offer are you on today?</p><h2 style="margin:0 0 18px">Pick one to get started.</h2>' + (window.MSRecep ? MSRecep.offerBar(OFFS, MSNuvora.offer()) : MSNuvora.offerBar()) + '<p class="note">You can switch any time from Home.</p></div>'; el.querySelectorAll('[data-offer]').forEach(function (b) { b.addEventListener('click', function () { MSNuvora.offer(b.dataset.offer); state.offerPicked = true; try { sessionStorage.setItem('maystone.picked', '1'); } catch (e1) {} repTab = 'home'; renderRep(m, el, preview); }); }); return; }
+    var CUR = MULTI ? MSNuvora.offer() : (OFFS[0] || 'trades');
+    var OSTRIP = MULTI ? '<div class="ms-offer-strip" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px"><span class="ms-kick dark" style="margin:0">You\'re in: <b>' + OFFNAME[CUR] + '</b></span><button type="button" class="btn out sm" data-repick="1">Switch offer</button></div>' : '';
     if (!state.boardF || (state.boardFor !== CUR)) { state.boardF = BOTH ? CUR : (HGMON ? 'trades' : 'nuvora'); state.boardFor = CUR; }
     var BF = state.boardF, BCH = [];   // leaderboard per offer (2 Dec): only the offers this rep is on, plus All when they're on both
     if (BOTH) BCH.push(['all', 'All offers']); if (HGMON) BCH.push(['trades', 'HGM Leads']); if (NVON && NVB) BCH.push(['nuvora', 'Nuvora']);
@@ -1074,7 +1076,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
           '<div class="ms-panel"><h3>Your account</h3><div class="st-acc">' + [['Name', m.user.name], ['Email', m.user.email], ['Level', m.user.role], ['Selling for', m.user.partner || 'Maystone'], ['Member since', m.joined || '–']].map(function (r) { return '<div><small>' + r[0] + '</small><b>' + esc(r[1] || '–') + '</b></div>'; }).join('') + '</div><p class="ms-p">Need something changed? Email <a href="mailto:harvey@maystone.uk">harvey@maystone.uk</a>.</p><button class="ms-btn ghost" data-logout>Log out</button></div>' +
           '</div>';
       })(),
-      leads: OSTRIP + (!HGMON && !NVON ? '<div class="ms-empty">You\'re not switched on for an offer yet. Ask Harvey.</div>' : NVON && CUR === 'nuvora' ? '<div id="nv-root"></div>' :
+      leads: OSTRIP + (!HGMON && !NVON && !RCON ? '<div class="ms-empty">You\'re not switched on for an offer yet. Ask Harvey.</div>' : RCON && CUR === 'recep' ? '<div id="rc-root"></div>' : NVON && CUR === 'nuvora' ? '<div id="nv-root"></div>' :
         '<div class="ms-phead"><div><p class="ms-kick dark">Leads</p><h2>Your call list.</h2><p class="ms-lead">Every lead on your list. Tap one to call it, log what happened and add notes. Changes save straight to your call list.</p></div><div class="ms-lstats" id="ms-lstats"></div></div><div id="ms-leads"><div class="ms-load"><i></i><i></i><i></i><span>Loading your leads…</span></div></div>'),
       calls:
         '<div class="ms-phead"><div><p class="ms-kick dark">Calendar</p><h2>Group calls and your call-backs.</h2><p class="ms-lead">Team group calls and trainings show here for everyone. When a lead says "call me back", book it straight away. Only you can see your call-backs.</p></div><button class="ms-btn acc" data-cbnew>+ Book a call-back</button></div><div id="ms-cal"><div class="ms-load"><i></i><i></i><i></i><span>Loading your calendar…</span></div></div>',
@@ -1105,7 +1107,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
       if (state.nvHome && Date.now() - state.nvHome.at < 60000) nvFill(state.nvHome); else if (window.NV_API) { var nvp = function (a) { return fetch(window.NV_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: a, session: state.session }) }).then(function (r) { return r.json(); }).catch(function () { return {}; }); };
         Promise.all([nvp('nvLeads'), nvp('nvBoard')]).then(function (r) { var wk = (r[1] && r[1].week) || {}, fn = String(m.user.name || '').split(' ')[0].toLowerCase(), n = 0; Object.keys(wk).forEach(function (k) { if (k === m.user.name || k.split(' ')[0].toLowerCase() === fn) n += wk[k]; }); state.nvHome = { at: Date.now(), today: (r[0] && r[0].today) || {}, week: n }; nvFill(state.nvHome); }); }
     }
-    if (repTab === 'home' && BOTH) el.querySelector('#ms-main').insertAdjacentHTML('afterbegin', OSTRIP);
+    if (repTab === 'home' && MULTI) el.querySelector('#ms-main').insertAdjacentHTML('afterbegin', OSTRIP);
     if (repTab === 'tasks' && viewing) loadLesson(m, viewing, el, preview);
     if (window.MSAcademy) {
       MSAcademy.setOpts({ m: m, openDoc: function (t) { repTab = 'tasks'; repView = t; renderRep(m, el, preview); window.scrollTo(0, 0); }, openAcademy: function () { repTab = 'tasks'; repView = null; renderRep(m, el, preview); window.scrollTo(0, 0); } });
@@ -1114,7 +1116,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
     }
     if (repTab === 'calls') loadCalendar(el, preview, m);
     if (repTab === 'closer') { if (CZ.data) drawCloser(); loadCloser(!!CZ.data); }
-    if (repTab === 'leads') { if (el.querySelector('#nv-root')) MSNuvora.mount(el.querySelector('#nv-root'), m); else loadLeads(el, m); }
+    if (repTab === 'leads') { if (el.querySelector('#rc-root')) MSRecep.mount(el.querySelector('#rc-root'), m, preview); else if (el.querySelector('#nv-root')) MSNuvora.mount(el.querySelector('#nv-root'), m); else loadLeads(el, m); }
     el.querySelectorAll('[data-offer]').forEach(function (b) { b.addEventListener('click', function () { MSNuvora.offer(b.dataset.offer); repTab = 'leads'; renderRep(m, el, preview); }); });
     el.querySelectorAll('[data-repick]').forEach(function (b) { b.addEventListener('click', function () { state.offerPicked = false; try { sessionStorage.removeItem('maystone.picked'); } catch (e2) {} renderRep(m, el, preview); }); });
     el.querySelectorAll('[data-bf]').forEach(function (b) { b.addEventListener('click', function () { state.boardF = b.dataset.bf; renderRep(m, el, preview); }); });

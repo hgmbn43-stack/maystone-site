@@ -446,3 +446,16 @@ function dbLeadsCompare() {
   } finally { DB_REQ = was; }
   console.log(JSON.stringify({ tot: tot, fields: fields, tabs: rep })); return { tot: tot, fields: fields, tabs: rep };
 }
+/** Editor check (read-only): per tab, how many sheet leads the database lacks for that tab, and whether it has them under another tab. */
+function dbLeadsMissing() {
+  var all = {};
+  for (var off = 0; off < 100000; off += 1000) { var r = sbFetch_('GET', 'leads?select=lead_id,tab&order=lead_id&limit=1000&offset=' + off); if (r.code !== 200) throw new Error('leads ' + r.code); r.json.forEach(function (x) { all[String(x.lead_id).trim()] = x.tab; }); if (r.json.length < 1000) break; }
+  var out = [];
+  repTabs_().forEach(function (sh) {
+    var lr = sh.getLastRow(); if (lr < 2) { out.push(sh.getName() + ': empty'); return; }
+    var ids = sh.getRange(2, 1, lr - 1, 1).getValues().map(function (x) { return String(x[0]).trim(); }).filter(String), none = 0, other = 0, ex = {};
+    ids.forEach(function (id) { var t = all[id]; if (t === undefined) none++; else if (t !== sh.getName()) { other++; ex[t] = (ex[t] || 0) + 1; } });
+    if (none || other) out.push(sh.getName() + ': ' + ids.length + ' leads, ' + none + ' not in db, ' + other + ' under another tab ' + JSON.stringify(ex));
+  });
+  console.log(JSON.stringify(out)); return out;
+}

@@ -389,3 +389,60 @@ function dbCopyExtras() {
   if (!SB_QUIET) Logger.log('extras copied: ' + JSON.stringify(out));
   return out;
 }
+
+/* ---- Step 3d, part 1 (4 Dec): the rep's lead LIST read from the database. login-test only (db: 1) until Harvey says switch. ----
+   The sheet stays the source: every writer writes the sheet first and copies to the database (3a/3b).
+   Safety: reads the sheet's Lead ID column (one thin column) for row numbers + to catch moves/deletes, takes every other
+   column from the database. Any lead the database doesn't have, or any error = the old sheet read (nothing changes for the rep).
+   Off switch: Script property DB_LEADS = off. Code.gs leads_() first line:
+     if (dbLeadsOn_()) { var dbr = null; try { dbr = dbLeads_(me, tab); } catch (e) { dbWarn_('leads read', e); } if (dbr) return dbr; } */
+function dbLeadsOn_() {
+  if (!DB_REQ) return false;
+  try { return PropertiesService.getScriptProperties().getProperty('DB_LEADS') !== 'off'; } catch (e) { return false; }
+}
+var DB_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/;
+/** A database value back to what leadVal_ gives for the sheet cell. */
+function dbLeadVal_(x) {
+  if (x === null || x === undefined) return '';
+  if (typeof x === 'string' && DB_ISO.test(x)) { var d = new Date(x); return isNaN(d.getTime()) ? x : leadVal_(d); }
+  return x;
+}
+function dbLeadsByTab_(tab) {
+  var m = {};
+  for (var off = 0; off < 20000; off += 1000) {
+    var r = sbFetch_('GET', 'leads?select=lead_id,data&tab=eq.' + encodeURIComponent(tab) + '&order=lead_id&limit=1000&offset=' + off);
+    if (r.code !== 200 || !Array.isArray(r.json)) throw new Error('leads ' + r.code);
+    r.json.forEach(function (x) { m[String(x.lead_id).trim()] = x.data || {}; }); if (r.json.length < 1000) break;
+  }
+  return m;
+}
+/** Same shape as leads_(). Returns null when it can't be trusted (then leads_ reads the sheet as before). */
+function dbLeads_(me, tab) {
+  var t = leadTab_(me, tab); if (t.error) return null;
+  var sh = t.sh, lr = sh.getLastRow(), lc = sh.getLastColumn(); if (lr < 2) return null;
+  var head = sh.getRange(1, 1, 1, lc).getValues()[0].map(String), ids = sh.getRange(1, 1, lr, 1).getValues();
+  var db = dbLeadsByTab_(t.name), out = [];
+  for (var i = 1; i < ids.length; i++) {
+    var id = String(ids[i][0]).trim(); if (!id) continue;
+    var d = db[id]; if (!d) return null;   // database is behind: use the sheet this time
+    var o = { _row: i + 1 }; head.forEach(function (h) { if (h) o[h] = dbLeadVal_(d[h]); }); o[head[0]] = ids[i][0]; out.push(o);
+  }
+  var tabs = isStaff_(me) ? SpreadsheetApp.openById(CALL_LISTS_ID).getSheets().map(function (s) { return s.getName(); }).filter(function (n) { return n !== 'Summary' && !(isManager_(me) && n === adminTab_()); }) : [];
+  return { ok: true, tab: t.name, tabs: tabs, head: head, editable: Object.keys(LEAD_EDIT), leads: out, src: 'db' };
+}
+/** Editor check (read-only): every rep tab read both ways; logs leads + fields that differ. */
+function dbLeadsCompare() {
+  var was = DB_REQ; DB_REQ = true; var rep = [], tot = { tabs: 0, leads: 0, fallback: 0, leadDiff: 0, fieldDiff: 0 }, fields = {};
+  try {
+    repTabs_().forEach(function (sh) {
+      var fake = { Email: ADMIN_EMAIL, Role: 'Admin' }, a = leads_(fake, sh.getName()), b = dbLeads_(fake, sh.getName()); tot.tabs++;
+      if (!a.ok) return; if (!b) { tot.fallback++; rep.push(sh.getName() + ': database behind (would read sheet)'); return; }
+      var byId = {}; b.leads.forEach(function (o) { byId[String(o[a.head[0]])] = o; }); var nd = 0;
+      a.leads.forEach(function (o) { tot.leads++; var x = byId[String(o[a.head[0]])], bad = 0;
+        a.head.forEach(function (h) { if (!h) return; var p = o[h] === '' || o[h] === null ? '' : String(o[h]), q = !x || x[h] === '' || x[h] === null ? '' : String(x[h]); if (p !== q) { bad++; fields[h] = (fields[h] || 0) + 1; } });
+        if (bad) { nd++; tot.leadDiff++; tot.fieldDiff += bad; } });
+      if (nd) rep.push(sh.getName() + ': ' + nd + ' leads differ');
+    });
+  } finally { DB_REQ = was; }
+  console.log(JSON.stringify({ tot: tot, fields: fields, tabs: rep })); return { tot: tot, fields: fields, tabs: rep };
+}

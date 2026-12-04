@@ -50,5 +50,7 @@ check(L('rclookup/' + key, { phone: '01632 960005' }).found && L('rclookup/' + k
 check(L('rclookup/' + key, { phone: '07700 900123' }).found === false, 'unknown number: found false');
 check(L('rclookup/wrongkey', { phone: '01632960005' }).found === false, 'wrong key: found false');
 check(JSON.stringify(L('rclookup/' + key, {})) === '{"found":false}', 'no phone: found false');
+check(JSON.parse(ctx.rcLookupHttp_({ parameter: {}, postData: { contents: JSON.stringify({ rclookup: key, phone: '01632 960005' }) } }).t).found === true, 'key as a body field works too');
+check(JSON.parse(ctx.rcLookupHttp_({ parameter: {}, postData: { contents: JSON.stringify({ rclookup: 'x', phone: '01632 960005' }) } }).t).found === false, 'wrong body key: found false');
 check(grid[0].length === colsBefore, 'lookup never writes to the sheet');
 console.log(fails.length ? '\n' + fails.length + ' check(s) failed' : '\nAll checks passed'); process.exit(fails.length ? 1 : 0);

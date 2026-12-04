@@ -149,7 +149,8 @@ function rcSaveSettings_(me, s) {
    The xAI "Maystone Demo Line" agent (0333 015 2486) POSTs {"phone": "..."} to
    <portal web app>/exec?rclookup=<RC_LOOKUP_KEY>  (a key in the path, /exec/rclookup/<key>, is refused by Google's front door)  and gets {"found":true,"business":"...","trade":"..."} or {"found":false}.
    Business name + trade only, from the "AI receptionist list" tab. Nothing else ever leaves.
-   Code.gs: first line of doPost AND doGet:  if (e && e.parameter && e.parameter.rclookup) return rcLookupHttp_(e);
+   Code.gs: first line of doPost AND doGet:  if (e && ((e.parameter && e.parameter.rclookup) || (e.postData && /"rclookup"/.test(e.postData.contents || '')))) return rcLookupHttp_(e);
+   Body form (for xAI fixed body fields): {"rclookup":"<key>","phone":"..."} to plain .../exec.
    Key: run rcLookupSetup() once in the editor (makes RC_LOOKUP_KEY in Script properties, logs the URL). */
 function rcLookupSetup() {
   var p = PropertiesService.getScriptProperties(), k = p.getProperty('RC_LOOKUP_KEY');
@@ -162,10 +163,10 @@ function rcLookupHttp_(e) {
   var out = { found: false };
   try {
     var key = PropertiesService.getScriptProperties().getProperty('RC_LOOKUP_KEY');
-    var given = (e.parameter && e.parameter.rclookup) || String(e.pathInfo || '').replace(/^rclookup\//, '');
+    var body = {}; try { body = JSON.parse((e.postData && e.postData.contents) || '{}') || {}; } catch (x) { body = {}; }
+    var given = (e.parameter && e.parameter.rclookup) || body.rclookup || String(e.pathInfo || '').replace(/^rclookup\//, '');   // key as ?rclookup= or as a fixed body field
     if (!key || String(given) !== key) return rcOut_(out);
-    var phone = '';
-    try { phone = JSON.parse((e.postData && e.postData.contents) || '{}').phone || ''; } catch (x) {}
+    var phone = body.phone || '';
     if (!phone && e.parameter) phone = e.parameter.phone || '';
     var k10 = rcKey10_(phone); if (!k10) return rcOut_(out);
     var cache = CacheService.getScriptCache(), raw = cache.get('rcmap'), map = null;

@@ -60,7 +60,7 @@ async function run(b, role, device, fn) {
     check(await vis() === 'overview', 'opens on the whole-business Overview'); await shot('1-overview');
     await p.locator('[data-pntop=partners]').click(); await p.waitForSelector('.pn-card');
     const cards = await p.locator('.pn-card h3').allInnerTexts();
-    check(cards.join('|') === 'HGM Leads|Nuvora Scaling|Garrard Construction', 'Partners shows a card each: HGM Leads, Nuvora Scaling, Garrard Construction'); await shot('2-partners');
+    check(cards.join('|') === 'HGM Leads|Nuvora Scaling|Garrard Construction' + (COPY === 'login-test' ? '|AI Receptionist' : ''), 'Partners shows a card each: HGM Leads, Nuvora Scaling, Garrard Construction' + (COPY === 'login-test' ? ' (+ AI Receptionist test card)' : '')); await shot('2-partners');
     await p.locator('.pn-card', { hasText: 'HGM Leads' }).click(); await p.waitForSelector('.pn-head');
     check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Closer|Previews|Sales|Reps|Training|What reps see|Team tree', 'HGM Leads has Closer, Previews, Sales, Reps, Training, What reps see, Team tree');
     check(await vis() === 'closer', 'HGM Leads opens on the Closer');
@@ -130,7 +130,7 @@ async function run(b, role, device, fn) {
     check(await p.locator('#nv-root').count() === 0 && await p.locator('[data-offer]').count() === 0 && calls.includes('leads'), 'rep on HGM Leads only: trades leads, nothing from Nuvora'); });
   await run(b, 'admin', 'Desktop Chrome', async (p) => { await p.setViewportSize({ width: 1280, height: 900 }); await p.goto(URL); await p.waitForSelector('#pn-top button'); await p.locator('[data-pntop=team]').click(); await p.waitForTimeout(500);
     await p.locator('[data-edit="nia.example@example.com"]').click(); await p.waitForTimeout(300);
-    check((await p.locator('#u-offers input:checked').evaluateAll(x => x.map(i => i.value))).join() === 'Nuvora Scaling' && await p.locator('#u-offers input').count() === 2, 'login form: tick boxes for each partner, showing the rep\'s offers');
+    check((await p.locator('#u-offers input:checked').evaluateAll(x => x.map(i => i.value))).join() === 'Nuvora Scaling' && await p.locator('#u-offers input:not([disabled])').count() === 2, 'login form: tick boxes for each partner, showing the rep\'s offers');
     await p.locator('#u-offers input[value="HGM Leads"]').check(); const before = calls.length; await p.locator('#u-save').click(); await p.waitForTimeout(600);
     check(calls.slice(before).includes('adminSaveUser') && lastUser && lastUser.offers.join() === 'HGM Leads,Nuvora Scaling', 'login form: saving sends the list of offers'); });
   await b.close(); srv.close();

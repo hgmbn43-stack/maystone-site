@@ -1290,9 +1290,9 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   function pvBox(l, m) {
     var link = String(l['Preview link'] || ''); if (!link) return '';
     var num = pvNumber(l);
-    return '<div class="pv-ready"><b>Their preview is ready</b><p>Text it now and get them to open it while you\'re still on the line.</p>' +
+    return '<div class="pv-ready"><b>Their preview is ready</b><p>WhatsApp it from your phone now and get them to open it while you\'re still on the line. If they\'re not on WhatsApp, text it.</p>' +
       '<input readonly value="' + esc(link) + '" onclick="this.select()">' +
-      '<div class="pv-rbtn">' + (num ? '<a class="ms-btn acc" href="sms:' + esc(telOf(num)) + '?&body=' + esc(encodeURIComponent(pvText(l, m))) + '">Text them</a>' : '') +
+      '<div class="pv-rbtn">' + (num && czWaNum(num) ? '<a class="ms-btn acc" data-pvwa target="_blank" rel="noopener" href="https://wa.me/' + czWaNum(num) + '?text=' + esc(encodeURIComponent(pvText(l, m))) + '">WhatsApp them</a>' : '') + (num ? '<a class="ms-btn ' + (czWaNum(num) ? 'ghost' : 'acc') + '" href="sms:' + esc(telOf(num)) + '?&body=' + esc(encodeURIComponent(pvText(l, m))) + '">Text them</a>' : '') +
       '<button type="button" class="ms-btn ghost" data-pvcopy="link">Copy link</button><button type="button" class="ms-btn ghost" data-pvcopy="text">Copy the text</button></div>' +
       (num ? '' : '<small>No mobile number for them, so copy the text and send it however you can (WhatsApp, email).</small>') +
       '<div class="pv-seen" data-seen>Not opened yet. Get them to tap the link while you\'re on the phone.</div>' +
@@ -1381,7 +1381,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
           b.disabled = false; b.textContent = '✓ Booked a preview';
           if (!r.ok) { err.textContent = r.error || 'Could not book it. Try again.'; err.hidden = false; return; }
           var i = LD.data.leads.indexOf(l); l = r.lead; if (i !== -1) LD.data.leads[i] = l; bookedNow = true; msConfetti();
-          if (l['Preview link']) { showReady(); msToast('<b>Preview booked 🎉</b><span>Text them the link now. Add their email below after.</span>', true); }
+          if (l['Preview link']) { showReady(); msToast('<b>Preview booked 🎉</b><span>WhatsApp them the link now. Add their email below after.</span>', true); }
           else { msToast('<b>Preview booked 🎉</b><span>Their preview is being made. Add their email below.</span>', true); var e1 = f.elements['Client email']; e1.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
         });
         return;

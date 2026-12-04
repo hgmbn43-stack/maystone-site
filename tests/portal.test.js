@@ -78,6 +78,8 @@ async function openLead(p) {
     check(await p.locator('.pv-ready').isVisible(), 'ready link box shows straight away');
     const sms = await p.getAttribute('.pv-ready a[href^="sms:"]', 'href');
     check(!!sms && decodeURIComponent(sms).includes('hi its test from maystone') && decodeURIComponent(sms).includes(LINK), 'Text them button has the right text and link');
+    const wa = await p.getAttribute('.pv-ready a[data-pvwa]', 'href').catch(() => null);
+    check(!!wa && /^https:\/\/wa\.me\/447\d{9}\?text=/.test(wa) && decodeURIComponent(wa).includes(LINK) && decodeURIComponent(wa).includes('hi its test from maystone'), 'WhatsApp them opens WhatsApp on the rep\'s phone with the preview link (' + (wa || '').slice(0, 30) + ')');
     await p.waitForTimeout(6500);
     check(/opened it/i.test(await p.locator('[data-seen]').innerText()), '"They\'ve opened it" shows when they open the preview');
     await p.waitForTimeout(5500);

@@ -137,33 +137,36 @@
     });
   }
   function setAnswers() { if (window.MSObj && MSObj.sets) MSObj.sets.recep = (RC.set && RC.set.answersOk ? RC.set.answers : []) || []; }
-  function groups() {
-    var L = RC.leads || [], now = Date.now(), open = function (l) { return CLOSED.indexOf(l.status) === -1; };
-    return { now: L.filter(function (l) { return open(l) && !(l.due > now); }).sort(function (a, b) { return (b.status === 'Call back') - (a.status === 'Call back') || a.tries - b.tries; }),
-      later: L.filter(function (l) { return open(l) && l.due > now; }).sort(function (a, b) { return a.due - b.due; }),
-      done: L.filter(function (l) { return !open(l); }) };
-  }
-  function when(ms) { var d = new Date(ms); return d.toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }); }
-  function chip(s) { return '<span class="rc-chip ' + esc(String(s).split(' ')[0]) + '">' + esc(s) + '</span>'; }
-  function row(l) { return '<button type="button" class="rc-row" data-rcopen="' + esc(l.id) + '"><span><b>' + esc(l.business) + '</b><small>' + esc([l.trade, l.town].filter(Boolean).join(' · ')) + (l.tries ? ' · tried ' + l.tries + 'x' : '') + (l.due > Date.now() ? ' · next ' + esc(when(l.due)) : '') + '</small></span>' + chip(l.status) + '</button>'; }
-  function demoBox() {
+  /* Same layout as the trades (websites) Leads page: stats, search, filters, table rows, lead card slides in from the side. */
+  var ST = { 'New': ['todo', 'To call'], 'No answer': ['called', 'Retry'], 'Call back': ['callback', 'Call back'], 'Demo booked': ['yes', 'Demo booked'], 'Not interested': ['no', 'Not interested'] };
+  var FIL = [['todo', 'To call'], ['callback', 'Call back'], ['called', 'Retry'], ['yes', 'Demo booked'], ['no', 'Not interested'], ['all', 'All']];
+  function stOf(l) { return ST[l.status] || ST['New']; }
+  function when(ms) { var d = new Date(ms); return d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  function nextOf(l) { return l.due ? (l.due > Date.now() ? when(l.due) : 'Now') : (CLOSED.indexOf(l.status) === -1 ? 'Now' : '–'); }
+  function demoPanel() {
     var n = RC.set && RC.set.demoNumber;
-    return n ? '<div class="rc-demo"><span><small>Demo number to give them</small><b>' + esc(pretty(n)) + '</b></span><small>They ring it and it answers like a sample trades business.</small></div>'
+    return n ? '<div class="rc-demo"><span><small>Demo number to give them</small><b>' + esc(pretty(n)) + '</b></span><small>They ring it and it answers like a sample trades business. No prices on the call: Harvey or Fin quote.</small></div>'
       : '<div class="rc-demo none"><span><small>Demo number</small><b style="font-size:16px">Not set yet</b></span><small>Harvey is adding it. Until then, book a call back instead of a demo.</small></div>';
   }
-  function hero() {
-    return (isPractice() ? '<div class="rc-prac">🎯 <b>Practice copy.</b> Example businesses, nobody gets rung, nothing is saved.</div>' : '') +
-      '<div class="rc-hero"><div class="rc-kick">You\'re calling for</div><h2>AI Receptionist</h2><p>UK trades who didn\'t pick up when we rang about a website. Get them to ring the demo number.</p>' +
-      '<div class="rc-rules">Say Maystone · no prices (Harvey or Fin quote) · be straight that it\'s AI · no promises</div></div>' + demoBox();
-  }
   function draw() {
-    var root = RC.root; if (!root || !RC.set) return; if (!RC.leads) { root.innerHTML = hero() + '<div class="ms-empty">Loading…</div>'; return; }
-    if (RC.open) { var l = (RC.leads || []).filter(function (x) { return x.id === RC.open; })[0]; if (l) { root.innerHTML = hero() + card(l); wireCard(l); return; } RC.open = null; }
-    var g = groups();
-    root.innerHTML = hero() + '<div class="rc-sec">Call now (' + g.now.length + ')</div>' + (g.now.map(row).join('') || '<div class="ms-empty">Nothing to ring right now.' + (RC.free ? '' : ' The list will top up as more leads come in.') + '</div>') +
-      (g.later.length ? '<div class="rc-sec">Later (' + g.later.length + ')</div>' + g.later.map(row).join('') : '') +
-      (g.done.length ? '<details><summary class="rc-sec" style="cursor:pointer">Done (' + g.done.length + ')</summary>' + g.done.map(row).join('') + '</details>' : '');
-    root.querySelectorAll('[data-rcopen]').forEach(function (b) { b.addEventListener('click', function () { RC.open = b.getAttribute('data-rcopen'); RC.pick = null; draw(); window.scrollTo(0, 0); }); });
+    var root = RC.root; if (!root || !RC.set) return;
+    var all = RC.leads || [], cnt = {}; all.forEach(function (l) { var s = stOf(l)[0]; cnt[s] = (cnt[s] || 0) + 1; });
+    var f = RC.f || 'todo', q = String(RC.q || '').trim().toLowerCase();
+    var list = all.filter(function (l) { return (f === 'all' || stOf(l)[0] === f) && (!q || [l.id, l.business, l.trade, l.town, l.phone, l.notes].join(' ').toLowerCase().indexOf(q) !== -1); })
+      .sort(function (a, b) { return (a.due || 0) - (b.due || 0) || a.tries - b.tries; });
+    root.innerHTML = (isPractice() ? '<div class="rc-prac">🎯 <b>Practice copy.</b> Example businesses, nobody gets rung, nothing is saved.</div>' : '') +
+      '<div class="ms-phead"><div><p class="ms-kick dark">Leads · AI Receptionist</p><h2>Your call list.</h2><p class="ms-lead">UK trades who didn\'t pick up when we rang about a website. Tap one to call it. The goal: they ring the demo number and hear the receptionist answer.</p></div>' +
+      '<div class="ms-lstats">' + [['To call', (cnt.todo || 0)], ['Retry', (cnt.called || 0) + (cnt.callback || 0)], ['Demos', cnt.yes || 0], ['On list', all.length]].map(function (s) { return '<div><b>' + s[1] + '</b><small>' + s[0] + '</small></div>'; }).join('') + '</div></div>' +
+      demoPanel() +
+      '<div class="ms-panel ms-lpanel"><div class="ms-ltools"><label class="ms-search"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="rc-q" type="search" placeholder="Search business, trade, town, phone" value="' + esc(RC.q || '') + '"></label></div>' +
+      '<div class="ms-lfil">' + FIL.map(function (x) { return '<button class="' + (f === x[0] ? 'on' : '') + '" data-rcf="' + x[0] + '">' + x[1] + ' <span>' + (x[0] === 'all' ? all.length : (cnt[x[0]] || 0)) + '</span></button>'; }).join('') + '</div>' +
+      '<div class="ms-lhead"><span>Tries</span><span>Business</span><span>Phone</span><span>Status</span><span>Next call</span></div>' +
+      (list.map(function (l) { var s = stOf(l); return '<button class="ms-lrow2" data-rcopen="' + esc(l.id) + '"><span class="ms-pri">' + (l.tries || '–') + '</span><span class="ms-lbiz"><b>' + esc(l.business) + '</b><small>' + esc([l.trade, l.town].filter(Boolean).join(' · ')) + '</small></span><span class="ms-lph">' + esc(pretty(l.phone)) + '</span><span><em class="ms-st ' + s[0] + '">' + s[1] + '</em></span><span class="ms-lnext">' + esc(nextOf(l)) + '</span></button>'; }).join('') ||
+        '<div class="ms-empty">' + (f === 'todo' ? 'Nothing to call right now.' + (RC.free ? '' : ' The list tops up as more leads come in.') : 'Nothing here.') + '</div>') + '</div>';
+    var qi = root.querySelector('#rc-q'), t;
+    qi.oninput = function () { clearTimeout(t); t = setTimeout(function () { RC.q = qi.value; var pos = qi.selectionStart; draw(); var n = root.querySelector('#rc-q'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} }, 200); };
+    root.querySelectorAll('[data-rcf]').forEach(function (b) { b.onclick = function () { RC.f = b.getAttribute('data-rcf'); draw(); }; });
+    root.querySelectorAll('[data-rcopen]').forEach(function (b) { b.onclick = function () { drawer(b.getAttribute('data-rcopen')); }; });
   }
   function sayBox() {
     var s = RC.set || {};
@@ -174,59 +177,58 @@
     if (!(s.answersOk && s.answers && s.answers.length)) return '<div class="rc-say"><h4>They said something?</h4><p class="rc-wait">Objection answers coming soon: Harvey is checking the wording.</p></div>';
     return window.MSObj ? MSObj.html('recep') : '';
   }
-  function card(l) {
-    var tel = digits(l.phone), p = RC.pick, practice = isPractice();
-    var h = '<div class="rc-card"><button type="button" class="pn-back" data-rcback style="background:none;border:0;padding:0;margin:0 0 8px;color:var(--accent);font:600 14px var(--body);cursor:pointer">← Back to the list</button>' +
-      '<h3>' + esc(l.business) + '</h3><div class="rc-sub">' + esc([l.trade, l.town].filter(Boolean).join(' · ')) + (l.tries ? ' · tried ' + l.tries + 'x' + (l.last ? ', last ' + esc(l.last) : '') : '') + ' ' + chip(l.status) + '</div>' +
-      '<div class="rc-acts">' + (tel ? (practice ? '<span class="ms-btn acc" style="opacity:.7">Call ' + esc(pretty(tel)) + ' (practice)</span>' : '<a class="ms-btn acc" href="tel:' + esc(tel) + '">Call ' + esc(pretty(tel)) + '</a>') : '<span class="note">No number on this one.</span>') + '</div>' +
-      sayBox() + objBox() +
-      '<div class="rc-outs">' + OUT.map(function (o) { return '<button type="button" data-rcout="' + esc(o[0]) + '" class="' + (p === o[0] ? 'on' : '') + '">' + o[1] + ' ' + esc(o[0]) + '</button>'; }).join('') + '</div><div data-rcform></div><p class="rc-msg" data-rcmsg hidden></p>' +
-      (l.why ? '<p class="note">Why not: ' + esc(l.why) + '</p>' : '') + (l.contact ? '<p class="note">Demo: ' + esc(l.contact) + ' · ' + esc(pretty(l.mobile)) + '</p>' : '') + (l.notes ? '<p class="note">Notes: ' + esc(l.notes) + '</p>' : '') + '</div>';
-    return h;
-  }
   function soon(min) { var d = new Date(Date.now() + min * 60000); d.setSeconds(0, 0); var z = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); }
-  function form(l, o) {
-    var notes = '<label>Notes (optional)<textarea name="notes" rows="2" maxlength="500"></textarea></label>';
-    if (o === 'No answer') return '<div class="rc-form"><p style="margin:0">Back on your list in about 3 hours (or tomorrow morning if it\'s late).</p><button type="button" class="ms-btn acc" data-rcsave>Save: no answer</button></div>';
-    if (o === 'Call back') return '<div class="rc-form"><label>When should you ring back?<input type="datetime-local" name="when" value="' + soon(120) + '" required></label>' + notes + '<button type="button" class="ms-btn acc" data-rcsave>Save call back</button></div>';
-    if (o === 'Not interested') return '<div class="rc-form"><span style="font-size:13px;font-weight:600;color:var(--soft)">Why? (tap one or type)</span><div class="rc-whys">' + WHY.map(function (w) { return '<button type="button" data-rcwhy="' + esc(w) + '">' + esc(w) + '</button>'; }).join('') + '</div><label>Their reason<input name="why" maxlength="300" placeholder="What they actually said"></label><button type="button" class="ms-btn acc" data-rcsave>Save: not interested</button></div>';
-    if (o === 'Demo booked') {
-      var n = RC.set && RC.set.demoNumber;
-      if (!n) return '<div class="rc-form"><p style="margin:0"><b>No demo number yet.</b> Harvey is adding it. Book a call back for now and say you\'ll send the number.</p></div>';
-      return '<div class="rc-form"><div class="rc-give"><small>Give them this number to ring</small><br><b>' + esc(pretty(n)) + '</b><p style="margin:6px 0 0;font-size:14px">It answers like a sample trades business. Read it out twice and get them to write it down.</p></div>' +
-        '<label>Their name<input name="contact" maxlength="80" autocomplete="off" required></label>' +
-        '<label>Best number for Harvey or Fin to ring<input name="mobile" inputmode="tel" maxlength="20" value="' + esc(isMob(l.phone) ? digits(l.phone) : '') + '" required></label>' +
-        '<label>Good time for Harvey or Fin to call (optional)<input type="datetime-local" name="when"></label>' + notes +
-        '<button type="button" class="ms-btn acc" data-rcsave>Save demo booked</button></div>';
-    }
-    return '';
-  }
-  function wireCard(l) {
-    var root = RC.root, f = root.querySelector('[data-rcform]'), msg = root.querySelector('[data-rcmsg]');
-    if (window.MSObj) MSObj.wire(root);
-    root.querySelector('[data-rcback]').addEventListener('click', function () { RC.open = null; RC.pick = null; draw(); });
-    root.querySelectorAll('[data-rcout]').forEach(function (b) { b.addEventListener('click', function () { RC.pick = b.getAttribute('data-rcout'); root.querySelectorAll('[data-rcout]').forEach(function (x) { x.classList.toggle('on', x === b); }); f.innerHTML = form(l, RC.pick); msg.hidden = true; wireForm(l); }); });
-    if (RC.pick) { f.innerHTML = form(l, RC.pick); wireForm(l); }
-    function wireForm(l) {
-      f.querySelectorAll('[data-rcwhy]').forEach(function (b) { b.addEventListener('click', function () { f.querySelectorAll('[data-rcwhy]').forEach(function (x) { x.classList.toggle('on', x === b); }); f.querySelector('[name=why]').value = b.getAttribute('data-rcwhy'); }); });
-      var sv = f.querySelector('[data-rcsave]'); if (!sv) return;
-      sv.addEventListener('click', function () {
-        var v = function (n) { var e = f.querySelector('[name=' + n + ']'); return e ? e.value.trim() : ''; };
-        var q = { id: l.id, outcome: RC.pick, notes: v('notes') };
-        if (v('when')) q.when = v('when'); if (v('why')) q.why = v('why'); if (v('contact')) q.contact = v('contact'); if (v('mobile')) q.mobile = v('mobile');
-        if (q.when && !isPractice()) q.when = new Date(q.when).toISOString();
-        sv.disabled = true; sv.textContent = 'Saving…';
-        call('rcOutcome', q).then(function (r) {
-          if (!r.ok) { sv.disabled = false; sv.textContent = 'Try again'; msg.textContent = r.error || 'Couldn\'t save.'; msg.hidden = false; return; }
-          RC.leads = RC.leads.map(function (x) { return x.id === l.id ? r.lead : x; }); RC.open = null; RC.pick = null; RC.admin = null;
-          toast(q.outcome === 'Demo booked' ? '📞 Demo booked. Harvey or Fin will take it from here.' : 'Saved: ' + q.outcome, true);
-          if (q.outcome === 'Demo booked' && B().confetti) B().confetti();
-          draw(); window.scrollTo(0, 0);
-        });
+  function drawer(id) {
+    var l = (RC.leads || []).filter(function (x) { return x.id === id; })[0]; if (!l) return;
+    var old = document.querySelector('.ms-drawer'); if (old) old.remove();
+    var tel = digits(l.phone), s = stOf(l), practice = isPractice(), n = RC.set && RC.set.demoNumber;
+    var info = function (k, v) { return v ? '<div><small>' + k + '</small><b>' + v + '</b></div>' : ''; };
+    var ov = document.createElement('div'); ov.className = 'ms-modal ms-drawer rc';
+    ov.innerHTML = '<form class="ms-mbox ms-dbox" novalidate><div class="ms-phd"><div><small class="ms-lid">' + esc(l.id) + ' · AI Receptionist' + (l.tries ? ' · tried ' + l.tries + 'x' : '') + '</small><h3>' + esc(l.business) + '</h3><p class="ms-dsub">' + esc([l.trade, l.town].filter(Boolean).join(' · ')) + '</p></div><button type="button" class="ms-x" aria-label="Close">×</button></div>' +
+      '<div class="ms-dact">' + (tel ? (practice ? '<span class="ms-btn acc" style="opacity:.7">Call ' + esc(pretty(tel)) + ' (practice)</span>' : '<a class="ms-btn acc" href="tel:' + esc(tel) + '">Call ' + esc(pretty(tel)) + '</a>') : '') + '<em class="ms-st ' + s[0] + '">' + s[1] + '</em></div>' +
+      '<div class="ms-qa"><button type="button" class="ms-btn acc" data-rcout="Demo booked">✓ Demo booked</button><button type="button" class="ms-btn ghost" data-rcout="No answer">No answer</button><button type="button" class="ms-btn ghost" data-rcout="Not interested">Not interested</button><button type="button" class="ms-btn ghost" data-rcout="Call back">Call back later</button></div>' +
+      objBox() +
+      '<div class="ms-bookbox ms-nibox" data-box="Not interested" hidden><b>Why weren\'t they interested?</b><p>Tap the closest one. It saves straight away.</p><div class="ms-quick">' + WHY.map(function (x) { return '<button type="button" class="ms-chip" data-rcwhy="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div><label style="margin-top:8px">Or type what they said<input name="why" maxlength="300"></label><button type="button" class="ms-btn acc" data-rcsave style="margin-top:8px">Save: not interested</button></div>' +
+      '<div class="ms-bookbox" data-box="Call back" hidden><b>When should you ring back?</b><label style="margin-top:6px"><input type="datetime-local" name="when" value="' + soon(120) + '"></label><button type="button" class="ms-btn acc" data-rcsave style="margin-top:8px">Save call back</button></div>' +
+      '<div class="ms-bookbox" data-box="Demo booked" hidden>' + (n ? '<b>Give them this number to ring</b><div class="rc-give" style="margin:8px 0"><b>' + esc(pretty(n)) + '</b><p style="margin:6px 0 0;font-size:14px">It answers like a sample trades business. Read it out twice and get them to write it down.</p></div>' +
+        '<label>Their name<input name="contact" maxlength="80" autocomplete="off"></label><label>Best number for Harvey or Fin to ring<input name="mobile" inputmode="tel" maxlength="20" value="' + esc(isMob(l.phone) ? digits(l.phone) : '') + '"></label><label>Good time for Harvey or Fin to call (optional)<input type="datetime-local" name="demowhen"></label><button type="button" class="ms-btn acc" data-rcsave style="margin-top:8px">Save demo booked</button>'
+        : '<b>No demo number yet</b><p>Harvey is adding it. Book a call back for now and say you\'ll send the number.</p>') + '</div>' +
+      sayBox() +
+      '<div class="ms-dinfo">' + info('Last call', esc(l.last)) + info('Why not', esc(l.why)) + info('Demo with', l.contact ? esc(l.contact) + ' · ' + esc(pretty(l.mobile)) : '') + '</div>' +
+      '<label>Call notes<textarea name="notes" rows="3" maxlength="500" placeholder="Who you spoke to, what they said">' + esc(l.notes || '') + '</textarea></label>' +
+      '<p class="ms-err" hidden></p></form>';
+    document.body.appendChild(ov); document.body.classList.add('ms-noscroll');
+    var f = ov.querySelector('form'), err = ov.querySelector('.ms-err'), pick = null;
+    var close = function () { ov.remove(); document.body.classList.remove('ms-noscroll'); };
+    ov.querySelector('.ms-x').onclick = close; ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    f.onsubmit = function (e) { e.preventDefault(); };
+    if (window.MSObj) MSObj.wire(ov);
+    var v = function (nm) { var e = f.querySelector('[name=' + nm + ']'); return e ? e.value.trim() : ''; };
+    var save = function (btn, out, extra) {
+      var q = Object.assign({ id: l.id, outcome: out, notes: v('notes') }, extra || {});
+      if (q.when && !isPractice()) q.when = new Date(q.when).toISOString();
+      if (btn) { btn.disabled = true; btn.dataset.t = btn.textContent; btn.textContent = 'Saving…'; }
+      call('rcOutcome', q).then(function (r) {
+        if (!r.ok) { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.t; } err.textContent = r.error || 'Couldn\'t save.'; err.hidden = false; return; }
+        RC.leads = RC.leads.map(function (x) { return x.id === l.id ? r.lead : x; }); RC.admin = null; close();
+        toast(out === 'Demo booked' ? '📞 Demo booked. Harvey or Fin will take it from here.' : 'Saved: ' + out, true);
+        if (out === 'Demo booked' && B().confetti) B().confetti();
+        draw();
       });
-    }
+    };
+    ov.querySelectorAll('[data-rcout]').forEach(function (b) { b.onclick = function () {
+      pick = b.getAttribute('data-rcout'); err.hidden = true;
+      ov.querySelectorAll('[data-box]').forEach(function (x) { x.hidden = x.getAttribute('data-box') !== pick; });
+      if (pick === 'No answer') save(b, 'No answer');
+      var bx = ov.querySelector('[data-box="' + pick + '"]'); if (bx) bx.scrollIntoView({ block: 'nearest' });
+    }; });
+    ov.querySelectorAll('[data-rcwhy]').forEach(function (b) { b.onclick = function () { save(b, 'Not interested', { why: b.getAttribute('data-rcwhy') }); }; });
+    ov.querySelectorAll('[data-rcsave]').forEach(function (b) { b.onclick = function () {
+      if (pick === 'Not interested') save(b, pick, { why: v('why') });
+      else if (pick === 'Call back') save(b, pick, { when: v('when') });
+      else if (pick === 'Demo booked') { var x = { contact: v('contact'), mobile: v('mobile') }; if (v('demowhen')) x.when = v('demowhen'); save(b, pick, x); }
+    }; });
   }
-
   /* ---------- admin: Demos booked + set-up (inside the partner card) ---------- */
   function ansToText(a) { return (a || []).map(function (x) { return '## ' + x[0] + '\nkeys: ' + (x[1] || '') + '\nsay: ' + (x[2] || '') + '\ntip: ' + (x[3] || ''); }).join('\n\n'); }
   function textToAns(t) {

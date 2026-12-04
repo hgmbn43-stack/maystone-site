@@ -459,3 +459,52 @@ function dbLeadsMissing() {
   });
   console.log(JSON.stringify(out)); return out;
 }
+
+/* ---- One-off 4 Dec: duplicate Lead IDs (claude/systems/duplicate-leads-2026-12-04.md). Harvey's OK 4 Dec 19:00 ("get it all done").
+   Keeps Kyle's rows (he called them) and the first pool copy of the pool-only ones. MOVES the extra UNTOUCHED copies
+   (Called (tick) and Outcome blank) from Lead pool and Elliot to a new tab "Duplicates moved 4 Dec" (column A = Moved from,
+   so no code treats it as a rep tab). Nothing is deleted without its copy written first. Dry run first. */
+var DUP_POOL_ONLY = ['L1717', 'L254', 'L277', 'L281', 'L285', 'L289', 'L074', 'L242', 'L246', 'L250'];
+var DUP_KYLE = ['L1290', 'L1292', 'L1294', 'L1298', 'L1300', 'L1302', 'L1304', 'L1242', 'L1248', 'L1250', 'L1252', 'L1254', 'L1256', 'L1258', 'L1260', 'L1262', 'L1266', 'L1282', 'L1284', 'L1286'];
+function dbDupMoveDry() { return dbDupMove_(true); }
+function dbDupMoveGo() { return dbDupMove_(false); }
+function dbDupMove_(dry) {
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var ss = SpreadsheetApp.openById(CALL_LISTS_ID), plan = [], skipped = [];
+    var kyle = ss.getSheetByName('Kyle'), kIds = {}; kyle.getRange(2, 1, kyle.getLastRow() - 1, 1).getValues().forEach(function (x) { kIds[String(x[0]).trim()] = 1; });
+    var notKyle = DUP_KYLE.filter(function (id) { return !kIds[id]; }); if (notKyle.length) throw new Error('not on Kyle any more: ' + notKyle.join(','));
+    ['Lead pool', 'Elliot'].forEach(function (tab) {
+      var sh = ss.getSheetByName(tab); if (!sh) return;
+      var lr = sh.getLastRow(), lc = sh.getLastColumn(), v = sh.getRange(1, 1, lr, lc).getValues(), hd = v[0].map(String);
+      var cC = hd.indexOf('Called (tick)'), cO = hd.indexOf('Outcome'), seen = {};
+      for (var i = 1; i < v.length; i++) {
+        var id = String(v[i][0]).trim(); if (!id) continue;
+        var move = false;
+        if (DUP_KYLE.indexOf(id) !== -1) move = true;
+        else if (tab === 'Lead pool' && DUP_POOL_ONLY.indexOf(id) !== -1) { if (seen[id]) move = true; seen[id] = 1; }
+        if (!move) continue;
+        var touched = (cC >= 0 && String(v[i][cC]).trim() && v[i][cC] !== false) || (cO >= 0 && String(v[i][cO]).trim());
+        if (touched) { skipped.push(tab + ' ' + id + ' (has a call logged)'); continue; }
+        plan.push({ tab: tab, sh: sh, row: i + 1, id: id, hd: hd, vals: v[i] });
+      }
+    });
+    var by = {}; plan.forEach(function (p) { by[p.tab] = (by[p.tab] || 0) + 1; });
+    var res = { dry: dry, moving: plan.length, byTab: by, skipped: skipped };
+    if (dry) { console.log(JSON.stringify(res)); return res; }
+    var out = ss.getSheetByName('Duplicates moved 4 Dec') || ss.insertSheet('Duplicates moved 4 Dec');
+    var hd0 = plan.length ? plan[0].hd : [];
+    if (out.getLastRow() === 0) out.appendRow(['Moved from', 'Moved at', 'Why'].concat(hd0));
+    var now = new Date();
+    plan.forEach(function (p) { out.appendRow([p.tab, now, DUP_KYLE.indexOf(p.id) !== -1 ? 'Copy of a lead on Kyle\'s tab (Kyle called it)' : 'Extra copy in the pool'].concat(p.vals)); });
+    SpreadsheetApp.flush();
+    if (out.getLastRow() - 1 < plan.length) throw new Error('copies not all written, nothing removed');
+    ['Lead pool', 'Elliot'].forEach(function (tab) {   // remove bottom-up so row numbers stay right; re-check the ID before each removal
+      plan.filter(function (p) { return p.tab === tab; }).sort(function (a, b) { return b.row - a.row; }).forEach(function (p) {
+        if (String(p.sh.getRange(p.row, 1).getValue()).trim() === p.id) p.sh.deleteRow(p.row); else res.skipped.push(tab + ' ' + p.id + ' (row moved, left alone)');
+      });
+    });
+    try { log_(ADMIN_EMAIL, 'duplicates moved', plan.length + ' rows to "Duplicates moved 4 Dec"'); } catch (e) {}
+    console.log(JSON.stringify(res)); return res;
+  } finally { lock.releaseLock(); }
+}

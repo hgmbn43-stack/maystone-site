@@ -99,5 +99,6 @@ function pushFlush_() {
   var c = CacheService.getScriptCache(); if (c.get('pushFlush')) return { ok: true, note: 'just ran' }; c.put('pushFlush', '1', 2);
   pushPump();
   var sh = SpreadsheetApp.getActive().getSheetByName('Push queue'), last = sh ? sh.getLastRow() : 0, v = last > 1 ? String(sh.getRange(last, 7).getValue()) : '';
-  return { ok: true, sent: /^\d/.test(v), note: v };
+  var raw = last > 1 ? sh.getRange(last, 7).getValue() : '';   // Sheets turns the 'dd/MM HH:mm' stamp into a date
+  return { ok: true, sent: raw instanceof Date || /^\d/.test(v), note: v };
 }

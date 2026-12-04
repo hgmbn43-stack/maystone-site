@@ -179,3 +179,11 @@ function rcLookupHttp_(e) {
   } catch (err) { console.error(err); }
   return rcOut_(out);
 }
+/** Read-only check from the editor: looks up the first 3 numbers on the list as +44 and as 0..., plus a made-up one. Logs only true/false. */
+function rcLookupSelfTest() {
+  var key = PropertiesService.getScriptProperties().getProperty('RC_LOOKUP_KEY'), t = rcSheet_(true), rows = rcRows_(t).filter(function (o) { return rcKey10_(o.Phone); }).slice(0, 3), out = [];
+  var ask = function (p) { return JSON.parse(rcLookupHttp_({ pathInfo: 'rclookup/' + key, postData: { contents: JSON.stringify({ phone: p }) } }).getContent()); };
+  rows.forEach(function (o) { var k = rcKey10_(o.Phone), a = ask('+44 ' + k), b = ask('0' + k); out.push([a.found && a.business === str_(o.Business, 80), b.found && b.business === str_(o.Business, 80), Object.keys(a).join(',')]); });
+  out.push(['made-up number found:', ask('07700 900123').found]); out.push(['wrong key found:', JSON.parse(rcLookupHttp_({ pathInfo: 'rclookup/nope', postData: { contents: JSON.stringify({ phone: rows[0] && rows[0].Phone }) } }).getContent()).found]);
+  console.log(JSON.stringify(out)); return out;
+}

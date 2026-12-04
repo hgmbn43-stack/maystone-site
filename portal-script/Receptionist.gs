@@ -27,11 +27,11 @@ function rcPublic_(s, staff) {
   if (staff) { o.draftScript = s.script; o.draftAnswers = s.answers; o.by = s.by; o.at = s.at; }
   return o;
 }
-function rcSheet_() {
+function rcSheet_(readOnly) {
   var sh = SpreadsheetApp.openById(CALL_LISTS_ID).getSheetByName(RC_TAB);
   if (!sh) return null;
   var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
-  RC_COLS.forEach(function (c) { if (head.indexOf(c) === -1) { sh.getRange(1, head.length + 1).setValue(c).setFontWeight('bold'); head.push(c); } });
+  if (!readOnly) RC_COLS.forEach(function (c) { if (head.indexOf(c) === -1) { sh.getRange(1, head.length + 1).setValue(c).setFontWeight('bold'); head.push(c); } });
   return { sh: sh, head: head };
 }
 function rcRows_(t) {
@@ -143,4 +143,39 @@ function rcSaveSettings_(me, s) {
   PropertiesService.getScriptProperties().setProperty('RC_SETTINGS', JSON.stringify(cur));
   log_(me.Email, 'AI receptionist settings', (s.demoNumber != null ? 'demo number ' : '') + (s.script != null ? 'script ' : '') + (s.scriptOk != null ? 'scriptOk=' + cur.scriptOk + ' ' : '') + (s.answers ? 'answers ' : '') + (s.answersOk != null ? 'answersOk=' + cur.answersOk : ''));
   return { ok: true, settings: rcPublic_(cur, true) };
+}
+
+/* ---------------- Demo line lookup (4 Dec) ----------------
+   The xAI "Maystone Demo Line" agent (0333 015 2486) POSTs {"phone": "..."} to
+   <portal web app>/exec/rclookup/<RC_LOOKUP_KEY>  and gets {"found":true,"business":"...","trade":"..."} or {"found":false}.
+   Business name + trade only, from the "AI receptionist list" tab. Nothing else ever leaves.
+   Code.gs: first line of doPost AND doGet:  if (e && /^rclookup\//.test(e.pathInfo || '')) return rcLookupHttp_(e);
+   Key: run rcLookupSetup() once in the editor (makes RC_LOOKUP_KEY in Script properties, logs the URL). */
+function rcLookupSetup() {
+  var p = PropertiesService.getScriptProperties(), k = p.getProperty('RC_LOOKUP_KEY');
+  if (!k) { k = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8); p.setProperty('RC_LOOKUP_KEY', k); }
+  var url = ScriptApp.getService().getUrl() + '/rclookup/' + k; console.log(url); return url;
+}
+function rcKey10_(v) { var d = String(v || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; }
+function rcOut_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function rcLookupHttp_(e) {
+  var out = { found: false };
+  try {
+    var key = PropertiesService.getScriptProperties().getProperty('RC_LOOKUP_KEY');
+    if (!key || String(e.pathInfo || '') !== 'rclookup/' + key) return rcOut_(out);
+    var phone = '';
+    try { phone = JSON.parse((e.postData && e.postData.contents) || '{}').phone || ''; } catch (x) {}
+    if (!phone && e.parameter) phone = e.parameter.phone || '';
+    var k10 = rcKey10_(phone); if (!k10) return rcOut_(out);
+    var cache = CacheService.getScriptCache(), raw = cache.get('rcmap'), map = null;
+    if (raw) { try { map = JSON.parse(raw); } catch (x) { map = null; } }
+    if (!map) {
+      map = {}; var t = rcSheet_(true);
+      if (t) rcRows_(t).forEach(function (o) { var kk = rcKey10_(o.Phone); if (kk && !map[kk]) map[kk] = [str_(o.Business, 80), str_(o.Trade, 40)]; });
+      try { cache.put('rcmap', JSON.stringify(map), 600); } catch (x) {}
+    }
+    var hit = map[k10];
+    if (hit && hit[0]) out = { found: true, business: hit[0], trade: hit[1] || '' };
+  } catch (err) { console.error(err); }
+  return rcOut_(out);
 }

@@ -1,5 +1,5 @@
 // AI Receptionist backend (portal-script/Receptionist.gs) on a pretend Call Lists tab. node tests/recep-backend.test.js
-const vm = require('vm'), fs = require('fs'), path = require('path');
+const vm = require('vm'); global.require = require; const vm2 = vm, fs = require('fs'), path = require('path');
 const fails = []; const check = (ok, w) => { console.log((ok ? 'PASS ' : 'FAIL ') + w); if (!ok) fails.push(w); };
 const grid = [['Lead ID', 'Business', 'Trade', 'Town', 'Phone', 'From tab', 'Added']];
 for (let i = 1; i <= 20; i++) grid.push(['L' + (9000 + i), 'Example ' + i, 'Plumber', 'Hove', i === 3 ? '' : 1632960000 + i, 'Kyle', new Date()]);
@@ -9,10 +9,11 @@ const sheet = { getLastRow: () => grid.length, getLastColumn: () => grid[0].leng
 const props = {}, logs = [];
 const ctx = { CALL_LISTS_ID: 'x', SpreadsheetApp: { openById: () => ({ getSheetByName: n => n === 'AI receptionist list' ? sheet : null }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
-  Utilities: { formatDate: (d, tz, f) => f === 'H' ? '11' : f === 'yyyy-MM-dd' ? new Date(d).toISOString().slice(0, 10) : String(d) },
+  Utilities: { getUuid: () => require('crypto').randomUUID(), formatDate: (d, tz, f) => f === 'H' ? '11' : f === 'yyyy-MM-dd' ? new Date(d).toISOString().slice(0, 10) : String(d) },
   offersOf_: u => u.offers, isStaff_: u => u.staff, isAdmin_: u => u.admin, cleanEmail_: e => String(e || '').toLowerCase().trim(),
   str_: (v, m) => String(v == null ? '' : v).trim().slice(0, m || 200), fmt_: d => String(d), log_: (...a) => logs.push(a), table_: () => [{ Email: 'rena@example.com', Name: 'Rena' }],
-  console, JSON, Date, Math, Number, String, Array, Object, isNaN };
+  CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) }, ContentService: { createTextOutput: t => ({ t, setMimeType() { return this; } }), MimeType: { JSON: 'json' } }, ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/X/exec' }) },
+  require, console, JSON, Date, Math, Number, String, Array, Object, isNaN };
 vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname, '../portal-script/Receptionist.gs'), 'utf8'), ctx);
 const lock = { waitLock: () => {} }, rena = { Email: 'rena@example.com', offers: ['HGM Leads', 'AI Receptionist'] }, kyle = { Email: 'kyle@example.com', offers: ['HGM Leads'] };
 const harvey = { Email: 'h@example.com', offers: [], staff: true, admin: true }, fin = { Email: 'f@example.com', offers: [], staff: true, admin: false };
@@ -39,4 +40,15 @@ R(harvey, 'rcSaveSettings', { settings: { script: 'Changed words' } }); check(R(
 R(harvey, 'rcSaveSettings', { settings: { answers: [['Busy', 'busy', 'Say this', 'tip']], answersOk: true } }); check(R(rena, 'rcMe').settings.answers.length === 1, 'answers OK\'d show to reps');
 r = R(fin, 'rcAdmin'); check(r.ok && r.nums.demos === 1 && r.demos[0].contact === 'Tom' && r.reps[0].name === 'Rena', 'admin: demos booked, numbers, reps');
 check(R(fin, 'rcDemoResult', { id: 'L9002', result: 'Quoted' }).ok && grid[2][grid[0].indexOf('RC result')] === 'Quoted', 'Fin can mark a demo result');
+// demo line lookup
+const url = ctx.rcLookupSetup(); const key = url.split('/rclookup/')[1];
+check(/\/exec\/rclookup\/[a-f0-9]{40}$/.test(url), 'lookup URL has a long key in the path');
+const L = (path, body) => JSON.parse(ctx.rcLookupHttp_({ pathInfo: path, postData: { contents: JSON.stringify(body) } }).t);
+const colsBefore = grid[0].length;
+let lk = L('rclookup/' + key, { phone: '+44 1632 960005' }); check(lk.found === true && lk.business === 'Example 5' && lk.trade === 'Plumber' && Object.keys(lk).join() === 'found,business,trade', 'lookup by +44 number: business + trade only');
+check(L('rclookup/' + key, { phone: '01632 960005' }).found && L('rclookup/' + key, { phone: '1632960005' }).found, 'lookup works with 0 / spaces / no 0');
+check(L('rclookup/' + key, { phone: '07700 900123' }).found === false, 'unknown number: found false');
+check(L('rclookup/wrongkey', { phone: '01632960005' }).found === false, 'wrong key: found false');
+check(JSON.stringify(L('rclookup/' + key, {})) === '{"found":false}', 'no phone: found false');
+check(grid[0].length === colsBefore, 'lookup never writes to the sheet');
 console.log(fails.length ? '\n' + fails.length + ' check(s) failed' : '\nAll checks passed'); process.exit(fails.length ? 1 : 0);

@@ -435,7 +435,7 @@ function dbLeadsCompare() {
   var was = DB_REQ; DB_REQ = true; var rep = [], tot = { tabs: 0, leads: 0, fallback: 0, leadDiff: 0, fieldDiff: 0 }, fields = {};
   try {
     repTabs_().forEach(function (sh) {
-      var fake = { Email: ADMIN_EMAIL, Role: 'Admin' }, a = leads_(fake, sh.getName()), b = dbLeads_(fake, sh.getName()); tot.tabs++;
+      var fake = { Email: ADMIN_EMAIL, Role: 'Admin' }; DB_REQ = false; var a = leads_(fake, sh.getName()); DB_REQ = true; var b = dbLeads_(fake, sh.getName()); tot.tabs++;
       if (!a.ok) return; if (!b) { tot.fallback++; rep.push(sh.getName() + ': database behind (would read sheet)'); return; }
       var byId = {}; b.leads.forEach(function (o) { byId[String(o[a.head[0]])] = o; }); var nd = 0;
       a.leads.forEach(function (o) { tot.leads++; var x = byId[String(o[a.head[0]])], bad = 0;

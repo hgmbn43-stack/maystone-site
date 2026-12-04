@@ -41,9 +41,9 @@ R(harvey, 'rcSaveSettings', { settings: { answers: [['Busy', 'busy', 'Say this',
 r = R(fin, 'rcAdmin'); check(r.ok && r.nums.demos === 1 && r.demos[0].contact === 'Tom' && r.reps[0].name === 'Rena', 'admin: demos booked, numbers, reps');
 check(R(fin, 'rcDemoResult', { id: 'L9002', result: 'Quoted' }).ok && grid[2][grid[0].indexOf('RC result')] === 'Quoted', 'Fin can mark a demo result');
 // demo line lookup
-const url = ctx.rcLookupSetup(); const key = url.split('/rclookup/')[1];
-check(/\/exec\/rclookup\/[a-f0-9]{40}$/.test(url), 'lookup URL has a long key in the path');
-const L = (path, body) => JSON.parse(ctx.rcLookupHttp_({ pathInfo: path, postData: { contents: JSON.stringify(body) } }).t);
+const url = ctx.rcLookupSetup(); const key = url.split('?rclookup=')[1];
+check(/\/exec\?rclookup=[a-f0-9]{40}$/.test(url), 'lookup URL has a long key in the path');
+const L = (path, body) => JSON.parse(ctx.rcLookupHttp_({ parameter: { rclookup: path.replace('rclookup/', '') }, postData: { contents: JSON.stringify(body) } }).t);
 const colsBefore = grid[0].length;
 let lk = L('rclookup/' + key, { phone: '+44 1632 960005' }); check(lk.found === true && lk.business === 'Example 5' && lk.trade === 'Plumber' && Object.keys(lk).join() === 'found,business,trade', 'lookup by +44 number: business + trade only');
 check(L('rclookup/' + key, { phone: '01632 960005' }).found && L('rclookup/' + key, { phone: '1632960005' }).found, 'lookup works with 0 / spaces / no 0');

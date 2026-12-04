@@ -147,14 +147,14 @@ function rcSaveSettings_(me, s) {
 
 /* ---------------- Demo line lookup (4 Dec) ----------------
    The xAI "Maystone Demo Line" agent (0333 015 2486) POSTs {"phone": "..."} to
-   <portal web app>/exec/rclookup/<RC_LOOKUP_KEY>  and gets {"found":true,"business":"...","trade":"..."} or {"found":false}.
+   <portal web app>/exec?rclookup=<RC_LOOKUP_KEY>  (a key in the path, /exec/rclookup/<key>, is refused by Google's front door)  and gets {"found":true,"business":"...","trade":"..."} or {"found":false}.
    Business name + trade only, from the "AI receptionist list" tab. Nothing else ever leaves.
-   Code.gs: first line of doPost AND doGet:  if (e && /^rclookup\//.test(e.pathInfo || '')) return rcLookupHttp_(e);
+   Code.gs: first line of doPost AND doGet:  if (e && e.parameter && e.parameter.rclookup) return rcLookupHttp_(e);
    Key: run rcLookupSetup() once in the editor (makes RC_LOOKUP_KEY in Script properties, logs the URL). */
 function rcLookupSetup() {
   var p = PropertiesService.getScriptProperties(), k = p.getProperty('RC_LOOKUP_KEY');
   if (!k) { k = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8); p.setProperty('RC_LOOKUP_KEY', k); }
-  var url = ScriptApp.getService().getUrl() + '/rclookup/' + k; console.log(url); return url;
+  var url = ScriptApp.getService().getUrl() + '?rclookup=' + k; console.log(url); return url;
 }
 function rcKey10_(v) { var d = String(v || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; }
 function rcOut_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -162,7 +162,8 @@ function rcLookupHttp_(e) {
   var out = { found: false };
   try {
     var key = PropertiesService.getScriptProperties().getProperty('RC_LOOKUP_KEY');
-    if (!key || String(e.pathInfo || '') !== 'rclookup/' + key) return rcOut_(out);
+    var given = (e.parameter && e.parameter.rclookup) || String(e.pathInfo || '').replace(/^rclookup\//, '');
+    if (!key || String(given) !== key) return rcOut_(out);
     var phone = '';
     try { phone = JSON.parse((e.postData && e.postData.contents) || '{}').phone || ''; } catch (x) {}
     if (!phone && e.parameter) phone = e.parameter.phone || '';
@@ -182,8 +183,8 @@ function rcLookupHttp_(e) {
 /** Read-only check from the editor: looks up the first 3 numbers on the list as +44 and as 0..., plus a made-up one. Logs only true/false. */
 function rcLookupSelfTest() {
   var key = PropertiesService.getScriptProperties().getProperty('RC_LOOKUP_KEY'), t = rcSheet_(true), rows = rcRows_(t).filter(function (o) { return rcKey10_(o.Phone); }).slice(0, 3), out = [];
-  var ask = function (p) { return JSON.parse(rcLookupHttp_({ pathInfo: 'rclookup/' + key, postData: { contents: JSON.stringify({ phone: p }) } }).getContent()); };
+  var ask = function (p) { return JSON.parse(rcLookupHttp_({ parameter: { rclookup: key }, postData: { contents: JSON.stringify({ phone: p }) } }).getContent()); };
   rows.forEach(function (o) { var k = rcKey10_(o.Phone), a = ask('+44 ' + k), b = ask('0' + k); out.push([a.found && a.business === str_(o.Business, 80), b.found && b.business === str_(o.Business, 80), Object.keys(a).join(',')]); });
-  out.push(['made-up number found:', ask('07700 900123').found]); out.push(['wrong key found:', JSON.parse(rcLookupHttp_({ pathInfo: 'rclookup/nope', postData: { contents: JSON.stringify({ phone: rows[0] && rows[0].Phone }) } }).getContent()).found]);
+  out.push(['made-up number found:', ask('07700 900123').found]); out.push(['wrong key found:', JSON.parse(rcLookupHttp_({ parameter: { rclookup: 'nope' }, postData: { contents: JSON.stringify({ phone: rows[0] && rows[0].Phone }) } }).getContent()).found]);
   console.log(JSON.stringify(out)); return out;
 }

@@ -1,0 +1,240 @@
+/* ---------------- Garrard Construction pipeline (5 Dec 2026, built on login-test; NOT deployed until Harvey says switch) ----------------
+   Maystone finds work for Garrard Construction (Ryan) from managing agents, block managers and fit-out firms, for 10% of the jobs.
+   Maystone controls the pipeline: Ryan sees NONE of this (his own login comes later and only shows his jobs, team and paperwork).
+   Three tabs in the Team Portal sheet, made the first time they're needed:
+     "Garrard pipeline"        one row per target firm (stage, who holds it, the 4 call-kit answers, intro date + who)
+     "Garrard jobs"            one row per job a firm sends us (passed to Ryan, quoted, won, value, Maystone's 10%)
+     "Garrard intro register"  append-only: date + firm + who called, written the FIRST time a firm shows interest,
+                               and always before a job can be passed to Ryan. Never edited or cleared by the portal.
+   Stages: firm  To call → Spoke → Send details → Details sent → On their list   (or Not interested)
+           job   New job → Passed to Ryan → Quoted → Won   (or Lost)
+   Who: staff (Harvey, Fin) see and do everything. Reps whose Offers include "Garrard Construction" are dealt firms to ring
+        and log calls (up to "Send details"). Only Harvey adds firms in bulk, logs jobs and sets values.
+   Alerts: push to Harvey the moment a rep logs "Send details" and when a job is logged.
+   Router line for Code.gs (before the isStaff_ check, next to the rc one):
+     if (a.indexOf('gr') === 0) return json_(garrard_(me, a, req, lock));   // Garrard.gs */
+var GR_TAB = 'Garrard pipeline', GR_JOBS = 'Garrard jobs', GR_REG = 'Garrard intro register';
+var GR_COLS = ['Firm ID', 'Firm', 'Type', 'Town', 'Phone', 'Email', 'Website', 'Tier', 'Stage', 'Rep', 'Tries', 'Last call', 'Next call',
+  'Contact name', 'Contact role', 'Direct line', 'Contact email', 'Jobs per month', 'Common work', 'Requirements', 'Notes', 'Why not',
+  'Intro date', 'Intro by', 'Added', 'Added by'];
+var GR_JOB_COLS = ['Job ID', 'Firm ID', 'Firm', 'Job', 'Site', 'Contact', 'Stage', 'Value £', 'Maystone 10% £', 'Logged', 'Logged by',
+  'Passed to Ryan', 'Quoted', 'Won', 'Notes'];
+var GR_REG_COLS = ['Date', 'Firm ID', 'Firm', 'Contact', 'Who called', 'What happened'];
+var GR_STAGES = ['To call', 'Spoke', 'Send details', 'Details sent', 'On their list', 'Not interested'];
+var GR_REP_OUT = ['No answer', 'Call back', 'Spoke', 'Send details', 'Not interested'];   // what a rep can log
+var GR_JOB_STAGES = ['New job', 'Passed to Ryan', 'Quoted', 'Won', 'Lost'];
+var GR_CUT = 0.10;     // Maystone's share of a job (the 10% deal with Ryan)
+var GR_BATCH = 10;     // firms a rep holds at once (the list is small)
+
+function grOn_(u) { return offersOf_(u).some(function (n) { return /garrard/i.test(n); }); }
+function grDigits_(v) { var d = String(v || '').replace(/[^\d+]/g, ''); if (/^\+?44/.test(d)) d = '0' + d.replace(/^\+?44/, ''); if (/^[1-9]\d{9}$/.test(d)) d = '0' + d; return d; }
+function grMoney_(v) { var n = Number(String(v == null ? '' : v).replace(/[£,\s]/g, '')); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : NaN; }
+/** A tab with these headings (adds missing headings at the end; never moves existing columns). */
+function grTab_(name, cols, readOnly) {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(name);
+  if (!sh) { if (readOnly) return null; sh = ss.insertSheet(name); sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  var w = Math.max(1, sh.getLastColumn()), head = sh.getRange(1, 1, 1, w).getValues()[0].map(function (h) { return String(h).trim(); });
+  if (!readOnly) cols.forEach(function (c) { if (head.indexOf(c) === -1) { sh.getRange(1, head.length + 1).setValue(c).setFontWeight('bold'); head.push(c); } });
+  return { sh: sh, head: head };
+}
+function grRows_(t, key) {
+  if (!t) return [];
+  var n = t.sh.getLastRow() - 1; if (n < 1) return [];
+  return t.sh.getRange(2, 1, n, t.head.length).getValues().map(function (r, i) { var o = { _row: i + 2 }; t.head.forEach(function (h, c) { o[h] = r[c]; }); return o; })
+    .filter(function (o) { return String(o[key] || '').trim(); });
+}
+function grSet_(t, row, f) { Object.keys(f).forEach(function (k) { var c = t.head.indexOf(k); if (c !== -1) t.sh.getRange(row, c + 1).setValue(f[k]); }); }
+function grAppend_(t, obj) { t.sh.appendRow(t.head.map(function (h) { return obj[h] === undefined ? '' : obj[h]; })); }
+function grMs_(v) { var x = v ? new Date(v).getTime() : 0; return isNaN(x) ? 0 : x; }
+function grFirm_(o, staff) {
+  var f = { id: String(o['Firm ID']).trim(), firm: str_(o.Firm, 120), type: str_(o.Type, 60), town: str_(o.Town, 60), phone: grDigits_(o.Phone),
+    email: str_(o.Email, 120), website: str_(o.Website, 160), tier: str_(o.Tier, 4), stage: o.Stage || 'To call', tries: Number(o.Tries || 0),
+    last: o['Last call'] ? fmt_(o['Last call'], true) : '', due: grMs_(o['Next call']),
+    contact: str_(o['Contact name'], 80), role: str_(o['Contact role'], 80), direct: grDigits_(o['Direct line']), cemail: str_(o['Contact email'], 120),
+    jobsPm: str_(o['Jobs per month'], 40), work: str_(o['Common work'], 300), needs: str_(o['Requirements'], 300), notes: str_(o.Notes, 800), why: str_(o['Why not'], 300),
+    intro: o['Intro date'] ? fmt_(o['Intro date'], true) : '', introBy: str_(o['Intro by'], 80) };
+  if (staff) f.rep = cleanEmail_(o.Rep);
+  return f;
+}
+function grJob_(o) {
+  var v = grMoney_(o['Value £']);
+  return { id: String(o['Job ID']).trim(), firmId: String(o['Firm ID']).trim(), firm: str_(o.Firm, 120), job: str_(o.Job, 300), site: str_(o.Site, 160), contact: str_(o.Contact, 120),
+    stage: o.Stage || 'New job', value: isNaN(v) ? 0 : v, cut: Number(o['Maystone 10% £'] || 0), logged: o.Logged ? fmt_(o.Logged, true) : '', by: str_(o['Logged by'], 80),
+    passed: o['Passed to Ryan'] ? fmt_(o['Passed to Ryan'], true) : '', quoted: o.Quoted ? fmt_(o.Quoted, true) : '', won: o.Won ? fmt_(o.Won, true) : '', notes: str_(o.Notes, 800) };
+}
+function grName_(me) { return str_(me.Name || me.Email, 80); }
+function grAlert_(title, body) { try { if (typeof pushSend_ === 'function') pushSend_([ADMIN_EMAIL], title, body, (typeof SITE_LOGIN !== 'undefined' ? SITE_LOGIN : '') + '#garrard'); } catch (e) {} }
+/** Stamps the intro (date + who called) once, on the firm row AND in the register. Never overwrites an earlier intro. */
+function grIntro_(t, o, who, what) {
+  if (o['Intro date']) return false;
+  var now = new Date(), reg = grTab_(GR_REG, GR_REG_COLS);
+  grAppend_(reg, { 'Date': now, 'Firm ID': String(o['Firm ID']).trim(), 'Firm': o.Firm, 'Contact': [o['Contact name'], o['Contact role']].filter(Boolean).join(', '), 'Who called': who, 'What happened': what });
+  grSet_(t, o._row, { 'Intro date': now, 'Intro by': who }); o['Intro date'] = now; o['Intro by'] = who;
+  return true;
+}
+
+function garrard_(me, a, req, lock) {
+  var staff = isStaff_(me);
+  if (!staff && !grOn_(me)) return { ok: false, error: 'You\'re not on the Garrard offer.' };
+  if (a === 'grFirms') { lock.waitLock(30000); return grFirms_(me, staff); }
+  if (a === 'grLog') { lock.waitLock(20000); return grLog_(me, staff, req); }
+  if (!staff) return { ok: false, error: 'Only the admin can do that.' };
+  if (a === 'grAdmin') return grAdmin_();
+  if (a === 'grSaveFirm') { lock.waitLock(20000); return grSaveFirm_(me, req); }
+  if (!isAdmin_(me)) return { ok: false, error: 'Only Harvey can do that.' };
+  if (a === 'grAddFirms') { lock.waitLock(30000); return grAddFirms_(me, req.text); }
+  if (a === 'grJob') { lock.waitLock(20000); return grJobAdd_(me, req); }
+  if (a === 'grJobSave') { lock.waitLock(20000); return grJobSave_(me, req); }
+  return { ok: false, error: 'Unknown action.' };
+}
+
+/** A rep's firms (topped up to GR_BATCH from unheld "To call" firms, tier A first). Staff get every firm. */
+function grFirms_(me, staff) {
+  var t = grTab_(GR_TAB, GR_COLS, true); if (!t) return { ok: true, free: 0, firms: [] };
+  var rows = grRows_(t, 'Firm ID');
+  if (staff) return { ok: true, free: rows.filter(function (o) { return !cleanEmail_(o.Rep) && (o.Stage || 'To call') === 'To call'; }).length, firms: rows.map(function (o) { return grFirm_(o, true); }) };
+  var email = cleanEmail_(me.Email), mine = rows.filter(function (o) { return cleanEmail_(o.Rep) === email; });
+  var open = mine.filter(function (o) { return ['Not interested', 'Details sent', 'On their list'].indexOf(o.Stage) === -1; }).length;
+  var tier = function (o) { return { A: 0, B: 1, C: 2 }[String(o.Tier || '').trim().toUpperCase()]; };
+  var free = rows.filter(function (o) { return !cleanEmail_(o.Rep) && (o.Stage || 'To call') === 'To call' && grDigits_(o.Phone); })
+    .sort(function (x, y) { return (tier(x) === undefined ? 3 : tier(x)) - (tier(y) === undefined ? 3 : tier(y)) || x._row - y._row; });
+  if (open < GR_BATCH && free.length) t = grTab_(GR_TAB, GR_COLS);   // writing: make sure all headings exist
+  while (open < GR_BATCH && free.length) { var o = free.shift(); grSet_(t, o._row, { 'Rep': email, 'Stage': o.Stage || 'To call' }); o.Rep = email; o.Stage = o.Stage || 'To call'; mine.push(o); open++; }
+  return { ok: true, free: free.length, firms: mine.map(function (o) { return grFirm_(o, false); }) };
+}
+
+/** A call logged by a rep (or staff). Saves the 4 call-kit answers whatever the outcome. */
+function grLog_(me, staff, q) {
+  var out = String(q.outcome || ''); if (GR_REP_OUT.indexOf(out) === -1) return { ok: false, error: 'Pick what happened.' };
+  var t = grTab_(GR_TAB, GR_COLS), id = String(q.id || '').trim(), o = grRows_(t, 'Firm ID').filter(function (x) { return String(x['Firm ID']).trim() === id; })[0];
+  if (!o) return { ok: false, error: 'That firm isn\'t on the list any more.' };
+  if (!staff && cleanEmail_(o.Rep) !== cleanEmail_(me.Email)) return { ok: false, error: 'That firm is someone else\'s.' };
+  var now = new Date(), was = o.Stage || 'To call', f = { 'Last call': now, 'Tries': Number(o.Tries || 0) + 1 };
+  var ans = { 'Contact name': str_(q.contact, 80), 'Contact role': str_(q.role, 80), 'Direct line': grDigits_(q.direct), 'Contact email': str_(q.cemail, 120).toLowerCase(),
+    'Jobs per month': str_(q.jobsPm, 40), 'Common work': str_(q.work, 300), 'Requirements': str_(q.needs, 300) };
+  Object.keys(ans).forEach(function (k) { if (ans[k]) f[k] = ans[k]; });   // never blank an answer someone already logged
+  if (q.notes != null && str_(q.notes, 800) !== str_(o.Notes, 800)) f.Notes = str_(q.notes, 800);
+  if (out === 'No answer') { var nx = new Date(now.getTime() + 24 * 3600000); nx.setHours(10, 0, 0, 0); f['Next call'] = nx; }
+  if (out === 'Call back') { var w = new Date(q.when); if (isNaN(w.getTime()) || w.getTime() < now.getTime() - 60000) return { ok: false, error: 'Pick when to ring them back.' }; f['Next call'] = w; }
+  if (out === 'Spoke') { f.Stage = ['Send details', 'Details sent', 'On their list'].indexOf(o.Stage) === -1 ? 'Spoke' : o.Stage; f['Next call'] = ''; }
+  if (out === 'Not interested') { var why = str_(q.why, 300); if (!why) return { ok: false, error: 'Say why they weren\'t interested.' }; f.Stage = 'Not interested'; f['Why not'] = why; f['Next call'] = ''; }
+  if (out === 'Send details') {
+    var name = f['Contact name'] || o['Contact name'], em = f['Contact email'] || o['Contact email'];
+    if (!name) return { ok: false, error: 'Get a name: who should Harvey address it to?' };
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(em || ''))) return { ok: false, error: 'Add the email Harvey should send Garrard\'s details to.' };
+    f.Stage = ['Details sent', 'On their list'].indexOf(o.Stage) === -1 ? 'Send details' : o.Stage; f['Next call'] = '';
+  }
+  grSet_(t, o._row, f); Object.keys(f).forEach(function (k) { o[k] = f[k]; });
+  if (out === 'Send details' && ['Send details', 'Details sent', 'On their list'].indexOf(was) === -1) {   // alert once, when a firm first asks
+    var fresh = grIntro_(t, o, grName_(me), 'Interested: send details');
+    grAlert_('Garrard: send details', String(o.Firm) + ' wants Garrard\'s details · ' + o['Contact name'] + ' · logged by ' + grName_(me) + (fresh ? '' : ' (intro already on file)'));
+  }
+  log_(me.Email, 'Garrard call', id + ' · ' + out);
+  return { ok: true, firm: grFirm_(o, staff) };
+}
+
+/** Harvey/Fin: change a firm's stage, holder or details. Stage "Details sent"/"On their list" also stamps the intro if missing. */
+function grSaveFirm_(me, q) {
+  var t = grTab_(GR_TAB, GR_COLS), id = String(q.id || '').trim(), o = grRows_(t, 'Firm ID').filter(function (x) { return String(x['Firm ID']).trim() === id; })[0];
+  if (!o) return { ok: false, error: 'That firm isn\'t on the list any more.' };
+  var p = q.firm || {}, f = {};
+  if (p.stage != null) { if (GR_STAGES.indexOf(p.stage) === -1) return { ok: false, error: 'Unknown stage.' }; f.Stage = p.stage; }
+  if (p.rep != null) f.Rep = cleanEmail_(p.rep);
+  var txt = { firm: ['Firm', 120], type: ['Type', 60], town: ['Town', 60], email: ['Email', 120], website: ['Website', 160], tier: ['Tier', 4], contact: ['Contact name', 80], role: ['Contact role', 80],
+    cemail: ['Contact email', 120], jobsPm: ['Jobs per month', 40], work: ['Common work', 300], needs: ['Requirements', 300], notes: ['Notes', 800], why: ['Why not', 300] };
+  Object.keys(txt).forEach(function (k) { if (p[k] != null) f[txt[k][0]] = str_(p[k], txt[k][1]); });
+  if (p.phone != null) f.Phone = grDigits_(p.phone);
+  if (p.direct != null) f['Direct line'] = grDigits_(p.direct);
+  if (f.Firm === '') return { ok: false, error: 'The firm needs a name.' };
+  grSet_(t, o._row, f); Object.keys(f).forEach(function (k) { o[k] = f[k]; });
+  if (['Send details', 'Details sent', 'On their list'].indexOf(o.Stage) !== -1) grIntro_(t, o, String(q.introBy || '').trim() ? str_(q.introBy, 80) : grName_(me), 'Stage set to ' + o.Stage);
+  log_(me.Email, 'Garrard firm', id + ' · ' + Object.keys(f).join(', '));
+  return { ok: true, firm: grFirm_(o, true) };
+}
+
+/** Harvey: paste firms, one per line: Firm, Type, Town, Phone, Email, Website, Tier (tabs or commas; a heading row is skipped).
+    Skips firms already on the list (same name or same phone). */
+function grAddFirms_(me, text) {
+  var lines = String(text || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+  if (!lines.length) return { ok: false, error: 'Paste at least one firm.' };
+  if (lines.length > 300) return { ok: false, error: 'That\'s more than 300 lines. Add them in smaller batches.' };
+  var t = grTab_(GR_TAB, GR_COLS), rows = grRows_(t, 'Firm ID'), names = {}, phones = {}, max = 0, added = 0, skipped = [];
+  rows.forEach(function (o) { names[String(o.Firm).trim().toLowerCase()] = 1; var p = grDigits_(o.Phone); if (p) phones[p] = 1; var m = String(o['Firm ID']).match(/^G(\d+)$/); if (m) max = Math.max(max, Number(m[1])); });
+  lines.forEach(function (l, i) {
+    var c = (l.indexOf('\t') !== -1 ? l.split('\t') : l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map(function (x) { return x.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"'); })).map(function (x) { return String(x).trim(); });
+    if (i === 0 && /^firm|^name|^company/i.test(c[0])) return;
+    var firm = str_(c[0], 120), ph = grDigits_(c[3]);
+    if (!firm) return;
+    if (names[firm.toLowerCase()] || (ph && phones[ph])) { skipped.push(firm); return; }
+    names[firm.toLowerCase()] = 1; if (ph) phones[ph] = 1;
+    grAppend_(t, { 'Firm ID': 'G' + (++max), 'Firm': firm, 'Type': str_(c[1], 60), 'Town': str_(c[2], 60), 'Phone': ph, 'Email': str_(c[4], 120), 'Website': str_(c[5], 160), 'Tier': str_(c[6], 4).toUpperCase(), 'Stage': 'To call', 'Tries': 0, 'Added': new Date(), 'Added by': grName_(me) });
+    added++;
+  });
+  log_(me.Email, 'Garrard add firms', added + ' added, ' + skipped.length + ' skipped');
+  return { ok: true, added: added, skipped: skipped };
+}
+
+/** Harvey: a firm has sent a job. The firm must be introduced first (stamped now if it isn't). Alerts Harvey's phone. */
+function grJobAdd_(me, q) {
+  var t = grTab_(GR_TAB, GR_COLS), id = String(q.firmId || '').trim(), o = grRows_(t, 'Firm ID').filter(function (x) { return String(x['Firm ID']).trim() === id; })[0];
+  if (!o) return { ok: false, error: 'Pick the firm the job came from.' };
+  var job = str_(q.job, 300); if (!job) return { ok: false, error: 'Say what the job is.' };
+  grIntro_(t, o, String(q.introBy || '').trim() ? str_(q.introBy, 80) : grName_(me), 'Job logged before an intro was on file');
+  if (o.Stage !== 'On their list') grSet_(t, o._row, { 'Stage': 'On their list' });
+  var j = grTab_(GR_JOBS, GR_JOB_COLS), max = 0; grRows_(j, 'Job ID').forEach(function (x) { var m = String(x['Job ID']).match(/^J(\d+)$/); if (m) max = Math.max(max, Number(m[1])); });
+  var v = q.value === '' || q.value == null ? 0 : grMoney_(q.value); if (isNaN(v)) return { ok: false, error: 'The value should be a number of pounds.' };
+  var row = { 'Job ID': 'J' + (max + 1), 'Firm ID': id, 'Firm': o.Firm, 'Job': job, 'Site': str_(q.site, 160), 'Contact': str_(q.contact, 120), 'Stage': 'New job',
+    'Value £': v || '', 'Maystone 10% £': v ? Math.round(v * GR_CUT * 100) / 100 : '', 'Logged': new Date(), 'Logged by': grName_(me), 'Notes': str_(q.notes, 800) };
+  grAppend_(j, row);
+  grAlert_('Garrard: new job', String(o.Firm) + ' · ' + job.slice(0, 80));
+  log_(me.Email, 'Garrard job', row['Job ID'] + ' · ' + id);
+  return { ok: true, job: grJob_(row) };
+}
+
+/** Harvey: move a job on (Passed to Ryan / Quoted / Won / Lost), set its value. Maystone's 10% follows the value. */
+function grJobSave_(me, q) {
+  var j = grTab_(GR_JOBS, GR_JOB_COLS), id = String(q.id || '').trim(), o = grRows_(j, 'Job ID').filter(function (x) { return String(x['Job ID']).trim() === id; })[0];
+  if (!o) return { ok: false, error: 'That job isn\'t there any more.' };
+  var f = {}, now = new Date();
+  if (q.stage != null) {
+    if (GR_JOB_STAGES.indexOf(q.stage) === -1) return { ok: false, error: 'Unknown stage.' };
+    if (q.stage !== 'New job' && q.stage !== 'Lost') {   // nothing goes to Ryan without a dated intro
+      var t = grTab_(GR_TAB, GR_COLS, true), firm = grRows_(t, 'Firm ID').filter(function (x) { return String(x['Firm ID']).trim() === String(o['Firm ID']).trim(); })[0];
+      if (!firm || !firm['Intro date']) return { ok: false, error: 'That firm has no intro on file yet. Set its stage first so the intro is dated.' };
+    }
+    f.Stage = q.stage;
+    var stamp = { 'Passed to Ryan': 'Passed to Ryan', 'Quoted': 'Quoted', 'Won': 'Won' }[q.stage];
+    if (stamp && !o[stamp]) f[stamp] = now;
+    if ((q.stage === 'Quoted' || q.stage === 'Won') && !o['Passed to Ryan']) f['Passed to Ryan'] = now;
+  }
+  if (q.value != null) { var v = q.value === '' ? 0 : grMoney_(q.value); if (isNaN(v)) return { ok: false, error: 'The value should be a number of pounds.' }; f['Value £'] = v || ''; f['Maystone 10% £'] = v ? Math.round(v * GR_CUT * 100) / 100 : ''; }
+  if (q.notes != null) f.Notes = str_(q.notes, 800);
+  if (q.site != null) f.Site = str_(q.site, 160);
+  if (q.contact != null) f.Contact = str_(q.contact, 120);
+  grSet_(j, o._row, f); Object.keys(f).forEach(function (k) { o[k] = f[k]; });
+  log_(me.Email, 'Garrard job', id + ' · ' + Object.keys(f).join(', '));
+  return { ok: true, job: grJob_(o) };
+}
+
+/** Harvey/Fin: the whole pipeline: firms, jobs, the intro register, counts per stage, reps, money. */
+function grAdmin_() {
+  var firms = grRows_(grTab_(GR_TAB, GR_COLS, true), 'Firm ID'), jobs = grRows_(grTab_(GR_JOBS, GR_JOB_COLS, true), 'Job ID'), reg = grRows_(grTab_(GR_REG, GR_REG_COLS, true), 'Firm ID');
+  var names = {}, reps = {}, today = Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd');
+  table_('Users').forEach(function (u) { names[cleanEmail_(u.Email)] = u.Name; });
+  var stages = {}; GR_STAGES.concat(GR_JOB_STAGES).forEach(function (s) { stages[s] = 0; });
+  firms.forEach(function (o) {
+    stages[o.Stage || 'To call'] = (stages[o.Stage || 'To call'] || 0) + 1;
+    var rep = cleanEmail_(o.Rep); if (!rep) return;
+    var r = reps[rep] = reps[rep] || { email: rep, name: names[rep] || rep, firms: 0, today: 0, spoke: 0, details: 0, no: 0 }; r.firms++;
+    if (o['Last call'] && Utilities.formatDate(new Date(o['Last call']), 'Europe/London', 'yyyy-MM-dd') === today) r.today++;
+    if (o.Stage === 'Spoke') r.spoke++;
+    if (['Send details', 'Details sent', 'On their list'].indexOf(o.Stage) !== -1) r.details++;
+    if (o.Stage === 'Not interested') r.no++;
+  });
+  var js = jobs.map(grJob_), money = { won: 0, cut: 0, quoted: 0, open: 0 };
+  js.forEach(function (x) { stages[x.stage] = (stages[x.stage] || 0) + 1; if (x.stage === 'Won') { money.won += x.value; money.cut += x.cut; } else if (x.stage === 'Quoted') money.quoted += x.value; if (['New job', 'Passed to Ryan', 'Quoted'].indexOf(x.stage) !== -1) money.open++; });
+  Object.keys(money).forEach(function (k) { money[k] = Math.round(money[k] * 100) / 100; });
+  return { ok: true, stages: stages, firms: firms.map(function (o) { var f = grFirm_(o, true); f.repName = f.rep ? (names[f.rep] || f.rep) : ''; return f; }), jobs: js.reverse(),
+    register: reg.map(function (o) { return { date: fmt_(o.Date, true), firmId: String(o['Firm ID']), firm: str_(o.Firm, 120), contact: str_(o.Contact, 160), who: str_(o['Who called'], 80), what: str_(o['What happened'], 120) }; }).reverse(),
+    reps: Object.keys(reps).map(function (k) { return reps[k]; }), money: money, cut: GR_CUT };
+}

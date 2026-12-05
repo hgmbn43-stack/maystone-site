@@ -87,7 +87,8 @@ async function run(b, role, device, fn) {
     await p.locator('#a-myview [data-go=leads]').first().click(); await p.waitForTimeout(1200);
     check(await p.locator('#a-myview #nv-root').count() === 1 && await p.locator('#a-myview #ms-leads').count() === 0, 'Nuvora › What reps see shows the Nuvora dialler, not trades leads');
     await p.locator('[data-pnback]').click(); await p.locator('.pn-card', { hasText: 'Garrard' }).click(); await p.waitForTimeout(300);
-    check(await vis() === 'p-soon' && /Coming soon/.test(await p.locator('#pn-p-soon').innerText()) && await p.locator('#pn-sub').isHidden(), 'Garrard Construction is an empty "coming soon" page'); await shot('6-garrard');
+    if (COPY === 'login') check(await vis() === 'p-soon' && /Coming soon/.test(await p.locator('#pn-p-soon').innerText()) && await p.locator('#pn-sub').isHidden(), 'Garrard Construction is an empty "coming soon" page');
+    else check(await vis() === 'p-garrard' && await p.locator('#pn-sub').isVisible(), 'test copy: Garrard Construction opens its pipeline (tests/garrard.test.js covers it)'); await shot('6-garrard');
     await p.locator('[data-pntop=team]').click(); await p.waitForTimeout(200);
     check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Logins|Team map|Group calls' && await vis() === 'team', 'Team has Logins, Team map, Group calls');
     { const sec = await p.locator('#a-users .u-sec').allInnerTexts(); check(sec.length === 2 && /Active team \(6\)/.test(sec[0]) && /Left \(0\)/.test(sec[1]), 'Logins: two sections, Active team and Left'); check(await p.locator('#a-users .u-total').count() === 1, 'Logins: a total row for the active team'); }

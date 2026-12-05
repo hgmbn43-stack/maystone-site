@@ -33,8 +33,9 @@ var GRT_NUTS = /^(UKJ2[1278]|TLJ2[1278])/i;
 var GRT_TOWNS = /\b(brighton|hove|sussex|worthing|adur|arun|chichester|horsham|crawley|lewes|eastbourne|hastings|rother district|wealden|shoreham|bognor|littlehampton|burgess hill|haywards heath|bexhill|newhaven|seaford|peacehaven|uckfield|east grinstead|lancing|sompting|steyning|pulborough|storrington|midhurst|petworth|selsey|rustington|angmering|hailsham|crowborough|battle|rye|polegate|henfield|hassocks|southwick|portslade|rottingdean|saltdean)\b/i;
 var GRT_BUYERS = /\b(brighton|hove|sussex|worthing|adur|arun|chichester|horsham|crawley|lewes|eastbourne|hastings|rother district|wealden|saxon weald|southern water)\b/i;   // bodies based in Sussex (national bodies with a Sussex office don't count on their address alone)
 var GRT_CPV = /^(45|507|5080|5085)/;   // construction works; repair & maintenance of building installations; misc repair; joinery/furniture repair
-var GRT_WORDS = /(repair|maintenance|refurb|void|plaster|decorat|carpent|joiner|door|window|kitchen|bathroom|fit[- ]?out|building work|minor works|responsive|reactive|planned works|damp|mould|roof|flooring|partition|ceiling|adaptation|disabled adaptation|property services|estates? works|building services|handyman|making good|small works)/i;
-var GRT_SKIP = /(software|licen[cs]e|consultan|legal services|insurance|catering|cleaning services|laboratory|medical|pharma|vehicle|fleet|road surfacing|resurfacing|highway|street ?light|it services|telecom|recruitment|training course|audit|advertis|grounds maintenance|lift maintenance|fire alarm monitoring)/i;
+var GRT_WORDS = /(refurb|void|plaster|decorat|carpent|joiner|kitchen|bathroom|fit[- ]?out|building works?|minor works|small works|damp|mould|roofing|re-?roof|partition|adaptation|making good|responsive repair|reactive repair|planned maintenance|building maintenance|property maintenance|building repair|property repair|internal works|external works|alterations|extension|conversion|internal doors|fire doors?)/i;
+var GRT_WORDS2 = /(repair|maintenance|works)[\s\S]{0,60}(building|property|properties|housing|homes|estate|premises|school|hall|centre|flats?|offices?|depot|library|pavilion|toilets)|(building|property|properties|housing|homes|estate|premises|school|hall|centre|flats?|offices?|depot|library|pavilion|toilets)[\s\S]{0,60}(repair|maintenance|works)/i;
+var GRT_SKIP = /(equipment|imaging|scanner|software|licen[cs]e|consultan|legal services|insurance|catering|cleaning services|laboratory|medical|pharma|vehicle|fleet|road surfacing|resurfacing|highway|street ?light|it services|telecom|recruitment|training course|audit|advertis|grounds maintenance|lift maintenance|fire alarm monitoring)/i;
 
 function grtNum_(v) { var n = Number(v); return isFinite(n) && n > 0 ? Math.round(n) : ''; }
 function grtDate_(s) { if (!s) return ''; var d = new Date(s); return isNaN(d.getTime()) ? '' : d; }
@@ -73,10 +74,13 @@ function grtMatch_(r) {
   var inPc = dPcs.filter(function (p) { return GRT_PC.test(p); })[0], inReg = dRegs.filter(function (g) { return GRT_NUTS.test(g); })[0];
   var outside = dPcs.length && !inPc;                                   // delivery postcodes given and none in Sussex
   var town = (String(t.title || '').match(GRT_TOWNS) || [])[0];
+  var bPc = String(buyer.address.postalCode || '').toUpperCase().replace(/\s/g, '');
+  if (inPc && !inReg && !GRT_BUYERS.test(buyer.name) && dPcs.every(function (p) { return p.replace(/\s/g, '') === bPc; }) && !town) inPc = '';   // a national body putting its own Sussex office as the place
   var where = inPc || inReg || (!outside && GRT_BUYERS.test(buyer.name) ? buyer.name : '') || (!outside && town ? town : '');
   if (!where) return '';
   if (GRT_SKIP.test(t.title || '')) return '';
-  var cpv = grtCpvs_(r).filter(function (c) { return GRT_CPV.test(c); })[0], word = (text.match(GRT_WORDS) || [])[0];
+  var cpv = grtCpvs_(r).filter(function (c) { return GRT_CPV.test(c); })[0], word = (text.match(GRT_WORDS) || text.match(GRT_WORDS2) || [])[0];
+  if (word && word.length > 30) word = word.slice(0, 30) + '…';
   if (!cpv && !word) return '';
   if (!cpv && t.mainProcurementCategory && t.mainProcurementCategory !== 'works' && !/repair|maintenance|refurb|void|building/i.test(t.title || '')) return '';
   return 'Sussex: ' + where + ' · ' + (cpv ? 'CPV ' + cpv : '"' + word + '"');

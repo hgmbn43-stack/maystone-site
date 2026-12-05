@@ -81,6 +81,9 @@ function garrard_(me, a, req, lock) {
   if (!staff) return { ok: false, error: 'Only the admin can do that.' };
   if (a === 'grAdmin') return grAdmin_();
   if (a === 'grSaveFirm') { lock.waitLock(20000); return grSaveFirm_(me, req); }
+  if (a === 'grtList') return grtList_();                                   // tender radar (GarrardTenders.gs)
+  if (a === 'grtSave') { lock.waitLock(20000); return grtSaveRow_(me, req); }
+  if (a === 'grtWinner') { lock.waitLock(30000); return grtWinner_(me, req); }
   if (!isAdmin_(me)) return { ok: false, error: 'Only Harvey can do that.' };
   if (a === 'grAddFirms') { lock.waitLock(30000); return grAddFirms_(me, req.text); }
   if (a === 'grJob') { lock.waitLock(20000); return grJobAdd_(me, req); }

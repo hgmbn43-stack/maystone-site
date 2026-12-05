@@ -99,7 +99,7 @@ async function run(b, role, device, fn) {
     check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Pipeline|Tenders|Reps|Training|What reps see|Team tree' && await vis() === 'p-garrard', 'card has Pipeline, Tenders, Reps, Training, What reps see, Team tree; opens on Pipeline');
     await p.waitForSelector('#pn-p-garrard .gr-board');
     const t = await p.locator('#pn-p-garrard').innerText();
-    check(/Practice copy/.test(t) && (await p.locator('#pn-p-garrard .gr-board').first().locator('div').allInnerTexts()).map(x => x.split('\n')[0]).join('|') === 'To call|Spoke|Send details|Details sent|On their list|New job|Passed to Ryan|Quoted|Won', 'funnel: to call → spoke → send details → details sent → on their list → job → passed to Ryan → quoted → won');
+    check(/Practice copy/.test(t) && (await p.locator('#pn-p-garrard .gr-tiles button').allInnerTexts()).map(x => x.split('\n')[0]).join('|') === 'To call|Spoke|Send details|Details sent|On their list|New job|Passed to Ryan|Quoted|Won|Not interested|Lost', 'funnel: to call → spoke → send details → details sent → on their list → job → passed to Ryan → quoted → won');
     check(/Maystone 10%/.test(t) && /Intro register/.test(t) && /Log a job/.test(t) && /Add firms/.test(t), 'money, intro register, log a job, add firms');
     check(/Firms\s*\(5\)/.test(t) && /Example Block Management \(example\)/.test(t), 'practice: example firms only');
     await p.locator('#pn-p-garrard a[data-gradmopen]').first().click(); await p.waitForSelector('.ms-drawer .gr-qs');
@@ -113,6 +113,15 @@ async function run(b, role, device, fn) {
     check(/Void flat refurb/.test(await p.locator('#pn-p-garrard').innerText()) && /£240/.test(await p.locator('#pn-p-garrard').innerText()), 'log a job: value £2,400 → Maystone 10% £240');
     await p.locator('[data-grjst]').first().selectOption('Won'); await p.waitForTimeout(400);
     check(/Won \(job value\)\s*£2,400/.test(await p.locator('#pn-p-garrard').innerText()), 'job marked Won shows in the money');
+    await p.locator('[data-grpick="To call"]').click(); await p.waitForTimeout(200);
+    let pt = await p.locator('#pn-p-garrard').innerText();
+    check(/Showing To call \(4\)/.test(pt) && await p.locator('#pn-p-garrard a.gr-tel[href^="tel:0163296"]').count() === 4 && !/Void flat refurb/.test(pt), 'tap "To call": just those firms, each with a tap-to-call number');
+    await p.locator('[data-grpick="On their list"]').click(); await p.waitForTimeout(200); pt = await p.locator('#pn-p-garrard').innerText();
+    check(/Showing On their list \(1\)/.test(pt) && /Example Block Management/.test(pt), 'tap "On their list": the firm that sent work');
+    await p.locator('[data-grpick="Won"]').click(); await p.waitForTimeout(200); pt = await p.locator('#pn-p-garrard').innerText();
+    check(/Showing Won \(1\)/.test(pt) && /Void flat refurb/.test(pt) && await p.locator('#pn-p-garrard [data-gradmopen]').count() === 0, 'tap "Won": just the won jobs'); await shot('g1b-tap-stage');
+    await p.locator('.gr-showing a[data-grpick=""]').click(); await p.waitForTimeout(200);
+    check(/Tap a stage/.test(await p.locator('#pn-p-garrard').innerText()), 'Show everything goes back');
     check(!calls.some(c => /^rc/.test(c) && c !== 'rcAdmin'), 'nothing touches the AI Receptionist');
     await p.locator('[data-pnsub="p-grtenders"]').click(); await p.waitForSelector('#pn-p-grtenders .grt', { timeout: 5000 });
     const tt = await p.locator('#pn-p-grtenders').innerText();

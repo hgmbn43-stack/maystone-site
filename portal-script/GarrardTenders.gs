@@ -30,7 +30,8 @@ var GRT_CF = 'https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/
    UKJ27/UKJ28 West Sussex (and the ITL versions TLJ21/22/27/28). */
 var GRT_PC = /^(BN\d|RH(1\d|20)\b|PO(1[89]|2[012])\b|TN([567]|19|2[012]|3\d|40)\b|GU2[89]\b)/i;
 var GRT_NUTS = /^(UKJ2[1278]|TLJ2[1278])/i;
-var GRT_BUYERS = /(brighton|hove|sussex|worthing|adur|arun|chichester|horsham|crawley|lewes|eastbourne|hastings|rother|wealden|shoreham|bognor|littlehampton|burgess hill|haywards heath|bexhill|newhaven|seaford|peacehaven|uckfield|east grinstead|southern water|clarion|saxon weald|hyde housing|southern housing|sussex community|surrey and sussex)/i;
+var GRT_TOWNS = /\b(brighton|hove|sussex|worthing|adur|arun|chichester|horsham|crawley|lewes|eastbourne|hastings|rother district|wealden|shoreham|bognor|littlehampton|burgess hill|haywards heath|bexhill|newhaven|seaford|peacehaven|uckfield|east grinstead|lancing|sompting|steyning|pulborough|storrington|midhurst|petworth|selsey|rustington|angmering|hailsham|crowborough|battle|rye|polegate|henfield|hassocks|southwick|portslade|rottingdean|saltdean)\b/i;
+var GRT_BUYERS = /\b(brighton|hove|sussex|worthing|adur|arun|chichester|horsham|crawley|lewes|eastbourne|hastings|rother district|wealden|saxon weald|southern water)\b/i;   // bodies based in Sussex (national bodies with a Sussex office don't count on their address alone)
 var GRT_CPV = /^(45|507|5080|5085)/;   // construction works; repair & maintenance of building installations; misc repair; joinery/furniture repair
 var GRT_WORDS = /(repair|maintenance|refurb|void|plaster|decorat|carpent|joiner|door|window|kitchen|bathroom|fit[- ]?out|building work|minor works|responsive|reactive|planned works|damp|mould|roof|flooring|partition|ceiling|adaptation|disabled adaptation|property services|estates? works|building services|handyman|making good|small works)/i;
 var GRT_SKIP = /(software|licen[cs]e|consultan|legal services|insurance|catering|cleaning services|laboratory|medical|pharma|vehicle|fleet|road surfacing|resurfacing|highway|street ?light|it services|telecom|recruitment|training course|audit|advertis|grounds maintenance|lift maintenance|fire alarm monitoring)/i;
@@ -67,10 +68,13 @@ function grtCpvs_(r) {
 /** Is this release for Sussex building work? Returns why (for the sheet) or '' if not. */
 function grtMatch_(r) {
   var t = r.tender || {}, buyer = grtBuyer_(r), w = grtWhere_(r, buyer), text = [t.title, t.description, r.description].join(' ');
-  var where = w.pcs.filter(function (p) { return GRT_PC.test(p); })[0] || w.regs.filter(function (g) { return GRT_NUTS.test(g); })[0] || (GRT_BUYERS.test(buyer.name) ? buyer.name : '');
+  var dPcs = [], dRegs = [];   // delivery places only (not the buyer's office)
+  [].concat(t.items || [], t.lots || []).forEach(function (it) { (it.deliveryAddresses || []).forEach(function (a) { if (a.postalCode) dPcs.push(String(a.postalCode).toUpperCase().trim()); if (a.region) dRegs.push(String(a.region).trim()); }); });
+  var inPc = dPcs.filter(function (p) { return GRT_PC.test(p); })[0], inReg = dRegs.filter(function (g) { return GRT_NUTS.test(g); })[0];
+  var outside = dPcs.length && !inPc;                                   // delivery postcodes given and none in Sussex
+  var town = (String(t.title || '').match(GRT_TOWNS) || [])[0];
+  var where = inPc || inReg || (!outside && GRT_BUYERS.test(buyer.name) ? buyer.name : '') || (!outside && town ? town : '');
   if (!where) return '';
-  // a national/region-wide delivery area with a Sussex buyer is fine; a delivery postcode clearly outside Sussex with no Sussex one isn't
-  if (!w.pcs.some(function (p) { return GRT_PC.test(p); }) && !w.regs.some(function (g) { return GRT_NUTS.test(g); }) && w.pcs.length && !GRT_BUYERS.test(buyer.name)) return '';
   if (GRT_SKIP.test(t.title || '')) return '';
   var cpv = grtCpvs_(r).filter(function (c) { return GRT_CPV.test(c); })[0], word = (text.match(GRT_WORDS) || [])[0];
   if (!cpv && !word) return '';

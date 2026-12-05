@@ -172,14 +172,15 @@ function setCells_(sh, head, row, obj) { Object.keys(obj).forEach(function (k) {
 /* ---------------- who is calling ---------------- */
 function who_(session) {
   if (!session) return null;
-  var key = 'who4:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(session))).slice(0, 40);
+  var key = 'who5:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(session))).slice(0, 40);
   var c = CacheService.getScriptCache(), hit = c.get(key); if (hit) return JSON.parse(hit);
   var res = UrlFetchApp.fetch(PORTAL_API, { method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true, followRedirects: true,
     payload: JSON.stringify({ action: 'me', session: session }) });
   var m = null; try { m = JSON.parse(res.getContentText()); } catch (e) {}
   if (!m || !m.ok || !m.user || !m.user.email) return null;
   var w = { email: String(m.user.email).toLowerCase(), name: String(m.user.name || ''), staff: !!m.admin || STAFF_EMAILS.indexOf(String(m.user.email).toLowerCase()) !== -1, limited: !!m.limited, partner: String(m.user.role || '') === PARTNER_ROLE,
-    offersOff: !!m.offersSet && (m.offers || []).indexOf(String(settings_()['Partner name'] || 'Nuvora Scaling')) === -1 };   // 2 Dec: the rep's Offers list in the portal says they're not on this offer
+    offersOff: !!m.offersSet && (m.offers || []).indexOf(String(settings_()['Partner name'] || 'Nuvora Scaling')) === -1,
+    rc: (m.offers || []).some(function (o) { return /receptionist/i.test(o); }) };   // 5 Dec: on the AI Receptionist offer (Recep.gs)   // 2 Dec: the rep's Offers list in the portal says they're not on this offer
   if (w.partner) w.staff = false;
   c.put(key, JSON.stringify(w), 900); return w;
 }
@@ -238,6 +239,7 @@ function doPost(e) {
     if (w.limited && NV_LIMITED_OK.indexOf(a) === -1) return out_({ ok: false, error: 'Your login can look at this but not change it. Ask Harvey.' });   // limited manager: deny by default
     if (a === 'nvMe') { try { reminders_(); } catch (x) {} return out_(me_(w)); }
     if (a === 'nvBoard') return out_(board_());
+    if (/^rc/.test(a)) return out_(rcRoute_(w, a, req));   // 5 Dec: AI Receptionist UK calls (Recep.gs), separate from Nuvora
     var d = dialer_(w), s = settings_();
     var on = w.staff || (d && d['On trial'] === true && !w.offersOff);
     if (!on) return out_({ ok: false, error: 'You\'re not on the Nuvora trial.' });
@@ -390,9 +392,10 @@ function twiml_(q) {
   var hit = q.CallId ? CacheService.getScriptCache().get('call:' + q.CallId) : null;
   if (hit) {   // fast path: start_ already checked the rep, the lead and the rules seconds ago
     var h = JSON.parse(hit), toF = String(q.To || '').replace(/[^\d+]/g, '');
-    if (h.email === email && h.from && (/^\+1\d{10}$/.test(toF) || (h.staff && /^\+44\d{10}$/.test(toF))) && hourIn_(UK, new Date()) < Number(s['UK cut-off hour']))
+    if (h.email === email && h.from && (!h.uk || h.to === toF) && (/^\+1\d{10}$/.test(toF) || ((h.staff || h.uk) && /^\+44\d{10}$/.test(toF))) && hourIn_(UK, new Date()) < Number(s['UK cut-off hour']))
       return xml('<Dial callerId="' + h.from + '" answerOnBridge="true" timeLimit="1800" timeout="30"><Number>' + toF + '</Number></Dial>');
   }
+  var ukc = rcTwiml_(q, email, xml, no); if (ukc) return ukc;   // 5 Dec: AI Receptionist UK call whose cache entry is gone
   var dl = rows_(ss_().getSheetByName('Dialers')).rows.filter(function (r) { return String(r.Email).toLowerCase() === email; })[0];
   if (!staff && !(dl && dl['On trial'] === true)) return no('You are not on this offer.');
   if (hourIn_(UK, new Date()) >= Number(s['UK cut-off hour'])) return no('Calls are closed for today.');

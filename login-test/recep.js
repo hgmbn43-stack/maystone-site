@@ -112,6 +112,7 @@
       '.rc-give{padding:14px;border-radius:14px;background:var(--rcs);border:1.5px solid var(--rc)}.rc-give b{font:700 24px/1.2 var(--head)}.rc-msg{color:#B91C1C;font-size:14px;margin:6px 0}',
       '.rc-adm h3{margin:18px 0 8px;font:700 18px var(--head)}.rc-draft{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#FEF3C7;color:#78350F;margin-left:6px;vertical-align:2px}.rc-draft.ok{background:#DCFCE7;color:#14532D}',
       '.rc-adm textarea{width:100%;min-height:260px;font:14px/1.45 ui-monospace,Menlo,monospace;padding:12px;border-radius:12px;border:1px solid var(--line-2);background:var(--bg);color:var(--ink);box-sizing:border-box}.rc-adm .rc-num input{font:600 18px var(--body);padding:10px 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--bg);color:var(--ink);max-width:240px}',
+      '.rc-call{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:var(--rcs);border:1.5px solid var(--rc);margin:0 0 10px}.rc-call b{font-size:16px}.rc-call span{font-variant-numeric:tabular-nums;color:var(--soft)}.rc-call .ms-btn{margin-left:auto}.rc-call.done{background:none}',
       'body.mgr .rc-harvey{display:none!important}',
       '@media (max-width:560px){.rc-hero{padding:16px}.rc-hero h2{font-size:20px}.rc-card{padding:14px}.rc-demo b{font-size:19px}}'
     ].join('');
@@ -178,6 +179,49 @@
     return window.MSObj ? MSObj.html('recep') : '';
   }
   function soon(min) { var d = new Date(Date.now() + min * 60000); d.setSeconds(0, 0); var z = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+  /* ---------- calling from the laptop (5 Dec): Twilio via the dialler script (Recep.gs there). Off until Harvey switches it on. ---------- */
+  var SDK = 'https://cdn.jsdelivr.net/npm/@twilio/voice-sdk@2.18.5/dist/twilio.min.js';
+  var DIAL = { info: null, infoAt: 0, dev: null, devAt: 0, call: null };
+  function dcall(a, q) {
+    if (!window.NV_API || isPractice()) return Promise.resolve({ ok: false, error: 'practice' });
+    var body = Object.assign({ action: a, session: B().session ? B().session() : '' }, q || {});
+    return fetch(window.NV_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: 'Couldn\'t reach the dialler.' }; });
+  }
+  function dialInfo() { if (DIAL.info && Date.now() - DIAL.infoAt < 120000) return Promise.resolve(DIAL.info); return dcall('rcInfo').then(function (r) { DIAL.info = r && r.ok ? r : { on: false }; DIAL.infoAt = Date.now(); return DIAL.info; }); }
+  function loadSdk() { if (window.Twilio && window.Twilio.Device) return Promise.resolve(); return new Promise(function (ok, bad) { var x = document.createElement('script'); x.src = SDK; x.onload = ok; x.onerror = function () { bad(new Error('Couldn\'t load the calling software.')); }; document.head.appendChild(x); }); }
+  function device() {
+    if (DIAL.dev && Date.now() - DIAL.devAt < 3 * 3600000) return Promise.resolve(DIAL.dev);
+    return dcall('rcToken').then(function (r) {
+      if (!r.ok) throw new Error(r.error || 'Calling isn\'t available.');
+      return loadSdk().then(function () {
+        if (DIAL.dev) { try { DIAL.dev.destroy(); } catch (e) {} }
+        DIAL.dev = new window.Twilio.Device(r.token, { codecPreferences: ['opus', 'pcmu'], closeProtection: 'You\'re on a call.', logLevel: 'warn', edge: ['dublin'] }); DIAL.devAt = Date.now(); return DIAL.dev;
+      });
+    });
+  }
+  function mmss(t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); }
+  function dial(l, box, onEnd) {
+    if (DIAL.call) return;
+    var c = DIAL.call = { id: l.id }, st = function (t) { var e = box.querySelector('[data-rcst]'); if (e) e.textContent = t; };
+    box.innerHTML = '<div class="rc-call"><b data-rcst>Connecting…</b><span data-rctime>0:00</span><button type="button" class="ms-btn" data-rchang>Hang up</button></div>';
+    var end = function () {
+      if (c.ended) return; c.ended = true; clearInterval(c.t);
+      var secs = c.at ? (Date.now() - c.at) / 1000 : 0; if (c.callId) dcall('rcEnd', { callId: c.callId, seconds: secs });
+      DIAL.call = null; box.innerHTML = '<div class="rc-call done"><b>Call ended' + (secs ? ' · ' + mmss(secs) : '') + '</b><span>Pick what happened below.</span></div>'; if (onEnd) onEnd(secs);
+    };
+    box.querySelector('[data-rchang]').onclick = function () { if (c.tx) { try { c.tx.disconnect(); } catch (e) {} setTimeout(end, 2000); } else end(); };
+    Promise.all([device(), dcall('rcStart', { id: l.id })]).then(function (both) {
+      var r = both[1]; if (!r.ok) throw new Error(r.error || 'Couldn\'t start the call.');
+      c.callId = r.callId; st('Calling ' + pretty(r.to) + '…');
+      return both[0].connect({ params: { To: r.to, CallId: r.callId } }).then(function (tx) {
+        c.tx = tx;
+        tx.on('ringing', function () { st('Ringing…'); });
+        tx.on('accept', function () { c.at = Date.now(); st('Connected'); c.t = setInterval(function () { var e = box.querySelector('[data-rctime]'); if (e) e.textContent = mmss((Date.now() - c.at) / 1000); }, 1000); });
+        ['disconnect', 'cancel', 'reject'].forEach(function (ev) { tx.on(ev, end); });
+        tx.on('error', function (e) { toast('Call error: ' + (e && (e.message || e.code) || e)); end(); });
+      });
+    }).catch(function (e) { toast(e.message || 'Couldn\'t call.'); DIAL.call = null; c.ended = true; box.innerHTML = ''; if (onEnd) onEnd(0, true); });
+  }
   function drawer(id) {
     var l = (RC.leads || []).filter(function (x) { return x.id === id; })[0]; if (!l) return;
     var old = document.querySelector('.ms-drawer'); if (old) old.remove();
@@ -185,7 +229,7 @@
     var info = function (k, v) { return v ? '<div><small>' + k + '</small><b>' + v + '</b></div>' : ''; };
     var ov = document.createElement('div'); ov.className = 'ms-modal ms-drawer rc';
     ov.innerHTML = '<form class="ms-mbox ms-dbox" novalidate><div class="ms-phd"><div><small class="ms-lid">' + esc(l.id) + ' · AI Receptionist' + (l.tries ? ' · tried ' + l.tries + 'x' : '') + '</small><h3>' + esc(l.business) + '</h3><p class="ms-dsub">' + esc([l.trade, l.town].filter(Boolean).join(' · ')) + '</p></div><button type="button" class="ms-x" aria-label="Close">×</button></div>' +
-      '<div class="ms-dact">' + (tel ? (practice ? '<span class="ms-btn acc" style="opacity:.7">Call ' + esc(pretty(tel)) + ' (practice)</span>' : '<a class="ms-btn acc" href="tel:' + esc(tel) + '">Call ' + esc(pretty(tel)) + '</a>') : '') + '<em class="ms-st ' + s[0] + '">' + s[1] + '</em></div>' +
+      '<div data-rcdialbox></div><div class="ms-dact">' + (tel ? (practice ? '<span class="ms-btn acc" style="opacity:.7">Call ' + esc(pretty(tel)) + ' (practice)</span>' : '<a class="ms-btn acc" href="tel:' + esc(tel) + '">Call ' + esc(pretty(tel)) + '</a>') : '') + '<em class="ms-st ' + s[0] + '">' + s[1] + '</em></div>' +
       '<div class="ms-qa"><button type="button" class="ms-btn acc" data-rcout="Demo booked">✓ Demo booked</button><button type="button" class="ms-btn ghost" data-rcout="No answer">No answer</button><button type="button" class="ms-btn ghost" data-rcout="Not interested">Not interested</button><button type="button" class="ms-btn ghost" data-rcout="Call back">Call back later</button></div>' +
       objBox() +
       '<div class="ms-bookbox ms-nibox" data-box="Not interested" hidden><b>Why weren\'t they interested?</b><p>Tap the closest one. It saves straight away.</p><div class="ms-quick">' + WHY.map(function (x) { return '<button type="button" class="ms-chip" data-rcwhy="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div><label style="margin-top:8px">Or type what they said<input name="why" maxlength="300"></label><button type="button" class="ms-btn acc" data-rcsave style="margin-top:8px">Save: not interested</button></div>' +
@@ -199,7 +243,15 @@
       '<p class="ms-err" hidden></p></form>';
     document.body.appendChild(ov); document.body.classList.add('ms-noscroll');
     var f = ov.querySelector('form'), err = ov.querySelector('.ms-err'), pick = null;
-    var close = function () { ov.remove(); document.body.classList.remove('ms-noscroll'); };
+    var close = function () { if (DIAL.call && DIAL.call.id === l.id) { toast('Hang up first.'); return; } ov.remove(); document.body.classList.remove('ms-noscroll'); };
+    var dbox = ov.querySelector('[data-rcdialbox]');
+    if (tel && !practice) dialInfo().then(function (info) {
+      if (!info.on || !ov.parentNode) return;
+      var act = ov.querySelector('.ms-dact'), a = act.querySelector('a[href^="tel:"]');
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'ms-btn acc'; b.textContent = '📞 Call from laptop'; act.insertBefore(b, act.firstChild);
+      if (a) { a.className = 'ms-btn ghost'; a.textContent = 'Use my phone'; }
+      b.onclick = function () { b.disabled = true; dial(l, dbox, function () { b.disabled = false; var q = ov.querySelector('.ms-qa'); if (q) q.scrollIntoView({ block: 'nearest' }); }); };
+    });
     ov.querySelector('.ms-x').onclick = close; ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
     f.onsubmit = function (e) { e.preventDefault(); };
     if (window.MSObj) MSObj.wire(ov);
@@ -272,5 +324,5 @@
     root.querySelectorAll('[data-rcokans]').forEach(function (b) { b.addEventListener('click', function () { var y = b.getAttribute('data-rcokans') === '1'; save(b, y ? { answers: textToAns(root.querySelector('[data-rcans]').value), answersOk: true } : { answersOk: false }, y ? 'Reps now see the answers' : 'Answers hidden from reps'); }); });
   }
 
-  window.MSRecep = { on: on, offerBar: offerBar, mount: mount, mountAdmin: mountAdmin, loadAdmin: loadAdmin, nums: nums, practice: isPractice, draft: { script: DRAFT_SCRIPT, answers: DRAFT_ANSWERS }, _t: { textToAns: textToAns, ansToText: ansToText, digits: digits, demo: demo } };
+  window.MSRecep = { _dial: DIAL, on: on, offerBar: offerBar, mount: mount, mountAdmin: mountAdmin, loadAdmin: loadAdmin, nums: nums, practice: isPractice, draft: { script: DRAFT_SCRIPT, answers: DRAFT_ANSWERS }, _t: { textToAns: textToAns, ansToText: ansToText, digits: digits, demo: demo } };
 })();

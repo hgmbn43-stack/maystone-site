@@ -15,10 +15,14 @@ const OV = { ok: true, totals: { active: 4, reps: 4, partners: 2, sales: 2, sale
   partners: (COPY === 'login' ? [{ name: 'AI Receptionist', what: 'AI receptionist for UK trades', commission: 0, status: 'Active', started: '4 Dec 2026', contact: '', reps: 0 }] : []).concat([{ name: 'HGM Leads', what: 'Websites for tradespeople', commission: 260, status: 'Active', started: '1 Nov 2026', contact: '', reps: 3 }, { name: 'Nuvora Scaling', what: 'Booked calls for US clinics', commission: 0, status: 'Active', started: '30 Nov 2026', contact: '', reps: 1 }]),
   sales: [{ id: 's1', date: '1 Dec', rep: 'kyle.example@example.com', partner: 'HGM Leads', customer: 'Example Plumbing', amount: 500, commission: 260, status: 'Cleared', source: 'Sheet', notes: '' }, { id: 's2', date: '2 Dec', rep: 'anil.example@example.com', partner: 'HGM Leads', customer: 'Example Roofing', amount: 500, commission: 260, status: 'Pending', source: 'Sheet', notes: '' }] };
 const calls = []; let lastUser = null; const markCalls = [];
-const RCB = { set: { demoNumber: '', script: '', scriptOk: false, answers: [], answersOk: false, draftScript: '', draftAnswers: [] }, leads: [{ id: 'L9001', business: 'Example Gas (example)', trade: 'Plumber', town: 'Hove', phone: '01632960009', status: 'New', tries: 0, due: 0 }, { id: 'L9002', business: 'Example Tiles (example)', trade: 'Tiler', town: 'Worthing', phone: '07700900009', status: 'New', tries: 0, due: 0 }], saved: [] };
+const RCB = { set: { demoNumber: '', script: '', scriptOk: false, answers: [], answersOk: false, draftScript: '', draftAnswers: [] }, dial: false, dialed: [], ended: [], leads: [{ id: 'L9001', business: 'Example Gas (example)', trade: 'Plumber', town: 'Hove', phone: '01632960009', status: 'New', tries: 0, due: 0 }, { id: 'L9002', business: 'Example Tiles (example)', trade: 'Tiler', town: 'Worthing', phone: '07700900009', status: 'New', tries: 0, due: 0 }], saved: [] };
 let RC_LIVE = false;
 function rc(q) {
   if (!RC_LIVE) return { ok: false, error: 'Unknown action.' };
+  if (q.action === 'rcInfo') return { ok: true, on: !!RCB.dial, why: RCB.dial ? '' : 'off', mode: RCB.dial ? 'live' : 'off' };
+  if (q.action === 'rcToken') return { ok: true, token: 'fake-token', from: '+441273110437' };
+  if (q.action === 'rcStart') { RCB.dialed.push(q.id); return { ok: true, callId: 'U1', to: '+447700900009', from: '+441273110437' }; }
+  if (q.action === 'rcEnd') { RCB.ended.push(q); return { ok: true }; }
   if (q.action === 'rcMe') return { ok: true, settings: RCB.set };
   if (q.action === 'rcLeads') return { ok: true, free: 10, leads: RCB.leads };
   if (q.action === 'rcOutcome') { RCB.saved.push(q); const l = RCB.leads.find(x => x.id === q.id); if (q.outcome === 'Demo booked' && !q.contact) return { ok: false, error: 'Add their name.' }; return { ok: true, lead: Object.assign({}, l, { status: q.outcome, tries: l.tries + 1, contact: q.contact || '', mobile: q.mobile || '' }) }; }
@@ -129,12 +133,25 @@ async function run(b, role, device, fn) {
     check(await p.locator('.ms-drawer a[href="tel:07700900009"]').count() === 1 && /Example script/.test(await p.locator('.ms-drawer .rc-say').last().innerText()), 'lead card: Call button + OK\'d script');
     await p.locator('.ms-drawer details.ob summary').click(); await p.locator('.ms-drawer details.ob input').fill('busy'); await p.waitForTimeout(200);
     check(/Example answer/.test(await p.locator('.ms-drawer .ob-out').innerText()), 'objection search box finds the OK\'d answer');
+    check(await p.locator('.ms-drawer [data-rcdialbox] button, .ms-drawer .ms-dact button').count() === 0, 'calling from the laptop hidden while it is switched off');
     await p.locator('.ms-drawer [data-rcout="Demo booked"]').click();
     check(await p.locator('.ms-drawer [name=mobile]').inputValue() === '07700900009' && /01632 960999/.test(await p.locator('.ms-drawer .rc-give').innerText()), 'Demo booked: shows the number to give, pre-fills their mobile'); await shot('r5-demo-booked');
     await p.locator('.ms-drawer [name=contact]').fill('Tom'); await p.locator('.ms-drawer [data-box="Demo booked"] [data-rcsave]').click(); await p.waitForTimeout(500);
     const sv = RCB.saved.find(x => x.outcome === 'Demo booked');
     check(sv && sv.id === 'L9002' && sv.contact === 'Tom' && sv.mobile === '07700900009', 'Demo booked saves name + number for Harvey/Fin');
     check(!calls.includes('getLeads') && !calls.includes('saveLead'), 'nothing touches the trades leads');
+    // laptop calling switched on (pretend Twilio)
+    RCB.dial = true;
+    await p.evaluate(() => { window.__tx = null; window.Twilio = { Device: function () { return { connect: () => { const h = {}; const tx = { on: (e, f) => { (h[e] = h[e] || []).push(f); }, fire: e => (h[e] || []).forEach(f => f()), disconnect: () => tx.fire('disconnect') }; window.__tx = tx; return Promise.resolve(tx); }, destroy() {} }; } }; window.MSRecep._dial.info = null; });
+    await p.locator('[data-rcopen=L9001]').click(); await p.waitForSelector('.ms-drawer');
+    await p.waitForSelector('.ms-drawer .ms-dact button', { timeout: 5000 }).catch(() => {});
+    check(/Call from laptop/.test(await p.locator('.ms-drawer .ms-dact').innerText()) && /Use my phone/.test(await p.locator('.ms-drawer .ms-dact').innerText()), 'switched on: "Call from laptop" + "Use my phone"');
+    await p.locator('.ms-drawer .ms-dact button').click(); await p.waitForFunction(() => window.__tx, null, { timeout: 5000 });
+    await p.evaluate(() => window.__tx.fire('accept')); await p.waitForTimeout(1200);
+    check(/Connected/.test(await p.locator('.ms-drawer .rc-call').innerText()) && RCB.dialed.includes('L9001'), 'call connects, timer runs, logged against the lead');
+    await p.locator('.ms-drawer .ms-x').click(); check(await p.locator('.ms-drawer').count() === 1, "can't close the lead card mid-call");
+    await p.locator('.ms-drawer [data-rchang]').click(); await p.waitForTimeout(400);
+    check(/Call ended/.test(await p.locator('.ms-drawer [data-rcdialbox]').innerText()) && RCB.ended.length === 1 && RCB.ended[0].callId === 'U1', 'hang up ends the call and saves its length'); await shot('r6-laptop-call');
     check(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'fits a phone (no sideways scroll)');
   });
   await b.close(); srv.close();

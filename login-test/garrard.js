@@ -39,6 +39,10 @@
       '.gr-adm h3{margin:20px 0 8px;font:700 18px var(--head)}.gr-adm td small{display:block;color:var(--muted)}.gr-adm select,.gr-adm input,.gr-adm textarea{font:14px var(--body);padding:7px 9px;border-radius:9px;border:1px solid var(--line-2);background:var(--bg);color:var(--ink)}.gr-adm .gr-val{width:96px}',
       '.gr-needs{border:1.5px solid var(--gr);background:var(--grs);border-radius:16px;padding:14px 16px;margin:0 0 14px}.gr-needs b{display:block;margin-bottom:6px}.gr-needs .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}.gr-needs .row:first-of-type{border-top:0}.gr-needs .row span{flex:1;min-width:200px}',
       '.gr-form{display:grid;gap:8px;max-width:640px}.gr-form textarea{width:100%;min-height:150px;box-sizing:border-box;font:13px/1.45 ui-monospace,Menlo,monospace}.gr-msg{color:#B91C1C;font-size:14px;margin:6px 0}',
+      '.grt-tip{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--grs);font-size:14px}.grt-meta{color:var(--muted);font-size:13px;margin:0 0 10px}',
+      '.grt-list{display:grid;gap:10px}.grt{border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:12px 14px}.grt.new{border-color:var(--gr)}.grt-top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}.grt-top h4{margin:2px 0 4px;font:700 16px/1.3 var(--head)}.grt small{color:var(--muted)}',
+      '.grt-k{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--stone);margin-right:6px}.grt-k.up{background:#DBEAFE;color:#1E3A8A}.grt-k.open{background:#DCFCE7;color:#14532D}.grt-k.ends{background:#FEF3C7;color:#78350F}',
+      '.grt-facts{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0;font-size:14px}.grt-facts b{font-weight:700}.grt-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.grt-more{margin-top:10px;display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}.grt-more textarea{width:100%;box-sizing:border-box;min-height:70px}.grt-hide{display:inline-flex;gap:6px;align-items:center;font-size:14px;white-space:nowrap}.grt-hide input{width:16px;height:16px;margin:0;padding:0;accent-color:var(--gr)}',
       'body.mgr .gr-harvey{display:none!important}',
       '@media (max-width:560px){.gr-two{grid-template-columns:1fr}.gr-board b{font-size:19px}}'
     ].join('');
@@ -221,5 +225,70 @@
       call('grAddFirms', { text: root.querySelector('[data-gradd]').value }).then(function (x) { b.disabled = false; if (res(x, x.ok ? x.added + ' firm' + (x.added === 1 ? '' : 's') + ' added' + (x.skipped && x.skipped.length ? ', ' + x.skipped.length + ' already on the list' : '') : '')) redo(); }); });
   }
 
-  window.MSGarrard = { on: on, mount: mount, mountAdmin: mountAdmin, loadAdmin: loadAdmin, nums: nums, practice: isPractice, kit: KIT, _t: { digits: digits, demo: demo } };
+
+  /* ---------- Tender radar (Partners › Garrard › Tenders): Sussex building work on Find a Tender + Contracts Finder ---------- */
+  var TK = { 'Coming up': ['up', 'Coming up'], 'Open now': ['open', 'Open now'], 'Ends soon': ['ends', 'Contract ends soon'], 'Awarded': ['', 'Awarded'], 'Cancelled': ['', 'Cancelled'] };
+  var TF = [['Coming up', 'Coming up'], ['Open now', 'Open now'], ['Ends soon', 'Ending soon'], ['Awarded', 'Awarded'], ['all', 'All']];
+  var TS = { f: 'Coming up', q: '', hide: true, open: {} };
+  var TD = null;
+  function tDemo(a, q) {
+    if (!TD) { var d = 86400000, now = Date.now();
+      TD = [{ id: 'ocds-example-1', source: 'FTS', kind: 'Coming up', type: 'UK2', title: 'Responsive repairs and voids (example)', buyer: 'Example District Council', contact: 'Procurement team', email: 'procurement@example.com', phone: '', where: 'BN11', value: 450000, why: 'Sussex: BN11 · CPV 45453000', published: now - d, expected: now + 50 * d, engage: now + 9 * d, close: 0, start: 0, end: 0, winner: '', link: '', status: 'New', owner: '', next: 0, notes: '' },
+        { id: 'ocds-example-2', source: 'CF', kind: 'Open now', type: 'CF tender', title: 'Community hall refurbishment (example)', buyer: 'Example Town Council', contact: '', email: 'clerk@example.com', phone: '', where: 'BN43', value: 60000, why: 'Sussex: BN43 · "refurb"', published: now - 3 * d, expected: 0, engage: 0, close: now + 12 * d, start: 0, end: 0, winner: '', link: '', status: 'New', owner: '', next: 0, notes: '' },
+        { id: 'ocds-example-3', source: 'CF', kind: 'Ends soon', type: 'CF award', title: 'Planned maintenance programme (example)', buyer: 'Example Housing Association', contact: '', email: '', phone: '', where: 'RH12', value: 900000, why: 'Sussex: RH12 · CPV 50700000', published: now - 900 * d, expected: 0, engage: 0, close: 0, start: now - 900 * d, end: now + 200 * d, winner: 'Example Builders Ltd', link: '', status: 'New', owner: '', next: 0, notes: '' }]; }
+    if (a === 'grtList') return { ok: true, practice: true, tenders: TD.map(function (x) { return Object.assign({}, x); }), statuses: ['New', 'Looking at it', 'Called them', 'On their list', 'Bidding', 'Bid sent', 'Won', 'Lost', 'Not for us'], lastRun: '', history: '' };
+    if (a === 'grtSave') { var x = TD.filter(function (y) { return y.id === q.id; })[0]; if (!x) return { ok: false, error: 'Not found.' }; if (q.status) x.status = q.status; if (q.notes != null) x.notes = q.notes; if (q.next != null) x.next = q.next ? new Date(q.next).getTime() : 0; return { ok: true }; }
+    if (a === 'grtWinner') return { ok: true, added: 1, name: 'Example Builders Ltd' };
+    return { ok: false, error: 'Unknown action.' };
+  }
+  function tCall(a, q) { if (isPractice() || !B().api) return Promise.resolve(tDemo(a, q || {})); return B().api(a, q || {}).then(function (r) { return r && r.ok === false && /unknown action/i.test(r.error || '') ? tDemo(a, q || {}) : r; }); }
+  function day(ms) { return ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
+  function inDays(ms) { if (!ms) return ''; var n = Math.round((ms - Date.now()) / 86400000); return n === 0 ? 'today' : n > 0 ? 'in ' + (n > 60 ? Math.round(n / 30.5) + ' months' : n + ' days') : Math.abs(n) + ' days ago'; }
+  function mountTenders(root) { css(); root.classList.add('gr', 'gr-adm'); root.innerHTML = '<p class="note">Loading tenders…</p>'; tCall('grtList').then(function (r) { TS.data = r; drawTenders(root); }); }
+  function drawTenders(root) {
+    var r = TS.data || {}; if (!r.ok) { root.innerHTML = '<p class="note">' + esc(r.error || 'Couldn\'t load.') + '</p>'; return; }
+    var all = r.tenders || [], cnt = {}, q = TS.q.trim().toLowerCase();
+    var live = all.filter(function (x) { return !(TS.hide && x.status === 'Not for us') && x.kind !== 'Cancelled'; });
+    live.forEach(function (x) { cnt[x.kind] = (cnt[x.kind] || 0) + 1; });
+    var key = function (x) { return x.kind === 'Coming up' ? (x.engage || x.expected || x.published) : x.kind === 'Open now' ? (x.close || x.published) : x.kind === 'Ends soon' || x.kind === 'Awarded' ? (x.end || 9e15) : x.published; };
+    var list = live.filter(function (x) { return (TS.f === 'all' || x.kind === TS.f) && (!q || [x.title, x.buyer, x.where, x.winner, x.notes].join(' ').toLowerCase().indexOf(q) !== -1); })
+      .sort(function (a, b) { return TS.f === 'all' ? b.published - a.published : key(a) - key(b); });
+    var tips = { 'Coming up': 'Before it\'s advertised. Ring the buyer: get Garrard registered on their supplier portal and ask to hear about engagement events. They can\'t give anyone a head start, so the aim is to be known and ready.',
+      'Open now': 'Advertised now. Garrard can bid until the closing date: pass it to Ryan with the link.',
+      'Ends soon': 'Someone holds this contract and it ends soon, so it\'ll likely go back out to tender. Get in early with the buyer, and ring the current holder: they may want a subcontractor now.',
+      'Awarded': 'Who won what. The winner is a firm to call for subcontract work.' };
+    var opt = function (cur) { return (r.statuses || []).map(function (s) { return '<option' + (s === cur ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join(''); };
+    root.innerHTML = (r.practice || isPractice() ? '<div class="gr-prac">🎯 <b>Practice copy.</b> The tender radar isn\'t switched on yet, so these are made-up examples.</div>' : '') +
+      '<p class="grt-meta">Sussex building work from Find a Tender and Contracts Finder, checked every hour.' + (r.lastRun ? ' Last check: ' + esc(r.lastRun.slice(0, 16).replace('T', ' ')) + '.' : '') + '</p>' +
+      '<div class="ms-lfil">' + TF.map(function (f) { return '<button class="' + (TS.f === f[0] ? 'on' : '') + '" data-grtf="' + f[0] + '">' + f[1] + ' <span>' + (f[0] === 'all' ? live.length : (cnt[f[0]] || 0)) + '</span></button>'; }).join('') + '</div>' +
+      '<div class="grt-act" style="margin:0 0 10px"><input type="search" data-grtq placeholder="Search title, council, winner" value="' + esc(TS.q) + '" style="flex:1;min-width:200px"><label style="font-size:14px"><input type="checkbox" data-grthide' + (TS.hide ? ' checked' : '') + '> Hide "Not for us"</label></div>' +
+      (tips[TS.f] ? '<p class="grt-tip">' + esc(tips[TS.f]) + '</p>' : '') +
+      '<div class="grt-list">' + (list.map(function (x) {
+        var k = TK[x.kind] || ['', x.kind], facts = [];
+        if (x.value) facts.push('<span><b>' + money(x.value) + '</b> <small>est. value</small></span>');
+        if (x.where) facts.push('<span>📍 ' + esc(x.where) + '</span>');
+        if (x.kind === 'Coming up') { if (x.engage) facts.push('<span>Talk to them by <b>' + day(x.engage) + '</b> <small>(' + inDays(x.engage) + ')</small></span>'); if (x.expected) facts.push('<span>Tender expected <b>' + day(x.expected) + '</b> <small>(' + inDays(x.expected) + ')</small></span>'); }
+        if (x.kind === 'Open now' && x.close) facts.push('<span>Bids close <b>' + day(x.close) + '</b> <small>(' + inDays(x.close) + ')</small></span>');
+        if (x.end && (x.kind === 'Ends soon' || x.kind === 'Awarded')) facts.push('<span>Contract ends <b>' + day(x.end) + '</b> <small>(' + inDays(x.end) + ')</small></span>');
+        if (x.winner) facts.push('<span>Held by <b>' + esc(x.winner) + '</b></span>');
+        var o = TS.open[x.id];
+        return '<div class="grt' + (x.status === 'New' ? ' new' : '') + '"><div class="grt-top"><div style="flex:1;min-width:220px"><span class="grt-k ' + k[0] + '">' + esc(k[1]) + '</span><small>' + esc(x.type || x.source) + ' · ' + esc(day(x.published)) + '</small><h4>' + esc(x.title) + '</h4><small>' + esc(x.buyer) + '</small></div>' +
+          '<select data-grtst="' + esc(x.id) + '">' + opt(x.status) + '</select></div><div class="grt-facts">' + facts.join('') + '</div>' +
+          '<div class="grt-act">' + (x.link ? '<a class="btn ghost sm" href="' + esc(x.link) + '" target="_blank" rel="noopener">Open notice ↗</a>' : '') + (x.winner ? '<button type="button" class="btn ghost sm" data-grtwin="' + esc(x.id) + '">Add winner to call list</button>' : '') + '<button type="button" class="btn ghost sm" data-grtmore="' + esc(x.id) + '">' + (o ? 'Less' : 'Contact + notes') + '</button>' + (x.next ? '<small>Next step ' + esc(day(x.next)) + '</small>' : '') + '</div>' +
+          (o ? '<div class="grt-more"><div class="grt-facts">' + (x.contact ? '<span>👤 ' + esc(x.contact) + '</span>' : '') + (x.email ? '<span>✉️ <a href="mailto:' + esc(x.email) + '">' + esc(x.email) + '</a></span>' : '') + (x.phone ? '<span>📞 <a href="tel:' + esc(x.phone.replace(/[^\d+]/g, '')) + '">' + esc(x.phone) + '</a></span>' : '') + (!x.contact && !x.email && !x.phone ? '<span>No contact on the notice: use the link.</span>' : '') + '</div><small>Why it showed up: ' + esc(x.why) + '</small>' +
+            '<label>Notes<textarea data-grtnotes="' + esc(x.id) + '" maxlength="800">' + esc(x.notes) + '</textarea></label><div class="grt-act"><label style="font-size:14px">Next step <input type="date" data-grtnext="' + esc(x.id) + '" value="' + (x.next ? new Date(x.next).toISOString().slice(0, 10) : '') + '"></label><button type="button" class="btn acc sm" data-grtsave="' + esc(x.id) + '">Save notes</button></div></div>' : '') + '</div>';
+      }).join('') || '<p class="grt-tip" style="text-align:center;background:transparent;border:1px dashed var(--line-2)">' + (all.length ? 'Nothing here right now.' : 'Nothing found yet. The radar fills in once it\'s switched on.') + '</p>') + '</div>';
+    var msg = function (x, ok) { if (!x.ok) { toast(x.error || 'Couldn\'t save'); return false; } if (ok) toast(ok, true); return true; };
+    var find = function (id) { return all.filter(function (y) { return y.id === id; })[0]; };
+    root.querySelectorAll('[data-grtf]').forEach(function (b) { b.onclick = function () { TS.f = b.getAttribute('data-grtf'); drawTenders(root); }; });
+    var qi = root.querySelector('[data-grtq]'), tt; qi.oninput = function () { clearTimeout(tt); tt = setTimeout(function () { TS.q = qi.value; drawTenders(root); var n = root.querySelector('[data-grtq]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
+    root.querySelector('[data-grthide]').onchange = function (e) { TS.hide = e.target.checked; drawTenders(root); };
+    root.querySelectorAll('[data-grtmore]').forEach(function (b) { b.onclick = function () { var id = b.getAttribute('data-grtmore'); TS.open[id] = !TS.open[id]; drawTenders(root); }; });
+    root.querySelectorAll('[data-grtst]').forEach(function (sel) { sel.onchange = function () { var id = sel.getAttribute('data-grtst'); tCall('grtSave', { id: id, status: sel.value }).then(function (x) { if (msg(x, 'Saved: ' + sel.value)) { find(id).status = sel.value; drawTenders(root); } }); }; });
+    root.querySelectorAll('[data-grtsave]').forEach(function (b) { b.onclick = function () { var id = b.getAttribute('data-grtsave'), notes = root.querySelector('[data-grtnotes="' + id + '"]').value, next = root.querySelector('[data-grtnext="' + id + '"]').value;
+      tCall('grtSave', { id: id, notes: notes, next: next }).then(function (x) { if (msg(x, 'Notes saved')) { var y = find(id); y.notes = notes; y.next = next ? new Date(next).getTime() : 0; drawTenders(root); } }); }; });
+    root.querySelectorAll('[data-grtwin]').forEach(function (b) { b.onclick = function () { b.disabled = true; tCall('grtWinner', { id: b.getAttribute('data-grtwin') }).then(function (x) { if (msg(x, x.added ? x.name + ' added to the Garrard call list. Find their number.' : x.name + ' is already on the call list.')) { GR.admin = null; } b.disabled = false; }); }; });
+  }
+
+  window.MSGarrard = { on: on, mount: mount, mountAdmin: mountAdmin, mountTenders: mountTenders, loadAdmin: loadAdmin, nums: nums, practice: isPractice, kit: KIT, _t: { digits: digits, demo: demo } };
 })();

@@ -14,7 +14,7 @@
     hgm: { match: /hgm/i, offer: 'Trades websites', subs: [['closer', 'Closer'], ['previews', 'Previews'], ['sales', 'Sales'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },
     nuvora: { match: /nuvora/i, offer: 'Nuvora', subs: [['nuvora', 'Dialler & bookings'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },
     recep: { match: /receptionist/i, offer: 'AI Receptionist', subs: [['p-recep', 'Demos booked'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },   // 4 Dec, test copy
-    garrard: { match: /garrard/i, offer: 'Garrard Construction', subs: [['p-garrard', 'Pipeline'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },   // 5 Dec, test copy
+    garrard: { match: /garrard/i, offer: 'Garrard Construction', subs: [['p-garrard', 'Pipeline'], ['p-grtenders', 'Tenders'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },   // 5 Dec, test copy
     soon: { match: /$^/, offer: '', subs: [['p-soon', 'Coming soon']] }
   };
   var SOON = [{ name: 'Garrard Construction', what: 'Construction', status: 'Coming soon', soon: true }];   // placeholder cards: nothing is built inside them
@@ -43,7 +43,7 @@
   function build() {
     var v = $('v-admin'), tabs = $('tabs'); if (!v || !tabs || $('pn-top')) return;
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    ['p-home', 'p-reps', 'p-train', 'p-tree', 'p-soon', 'p-recep', 'p-garrard'].forEach(function (k) {   // new panes + matching (hidden) old-style tab buttons, so the page's own tab code shows and hides them
+    ['p-home', 'p-reps', 'p-train', 'p-tree', 'p-soon', 'p-recep', 'p-garrard', 'p-grtenders'].forEach(function (k) {   // new panes + matching (hidden) old-style tab buttons, so the page's own tab code shows and hides them
       var b = document.createElement('button'); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', 'false'); b.setAttribute('data-tab', k); tabs.appendChild(b);
       var p = document.createElement('div'); p.setAttribute('data-pane', k); p.hidden = true; p.innerHTML = '<div id="pn-' + k + '"></div>'; v.appendChild(p);
     });
@@ -85,6 +85,7 @@
     if (S.sub === 'p-home') cards();
     if (S.sub === 'p-reps') reps();
     if (S.sub === 'p-recep') { if (window.MSRecep) MSRecep.mountAdmin($('pn-p-recep')); else $('pn-p-recep').innerHTML = '<p class="note">The AI Receptionist screen didn\'t load. Refresh the page.</p>'; }
+    if (S.sub === 'p-grtenders') { if (window.MSGarrard) MSGarrard.mountTenders($('pn-p-grtenders')); }
     if (S.sub === 'p-garrard') { if (window.MSGarrard) MSGarrard.mountAdmin($('pn-p-garrard')); else $('pn-p-garrard').innerHTML = '<p class="note">The Garrard screen didn\'t load. Refresh the page.</p>'; }
     if (S.sub === 'p-soon') $('pn-p-soon').innerHTML = '<p class="pn-empty"><b>' + esc(S.partner.name) + '</b><br>Coming soon. Nothing is set up here yet.</p>';
     if (S.sub === 'p-train') $('pn-p-train').innerHTML = '<div class="panel"><h2>Nuvora training</h2><p class="note" style="margin-top:8px">Reps on Nuvora get the Nuvora track in their Academy: 5 modules (the offer, the call, objections, pain points and the numbers, follow-ups), unlocked in order. Progress per rep is under <b>Academy</b>.</p></div>';

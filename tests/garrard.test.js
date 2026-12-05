@@ -96,7 +96,7 @@ async function run(b, role, device, fn) {
     const card = p.locator('.pn-card', { hasText: 'Garrard Construction' });
     check(await card.count() === 1 && !(await card.getAttribute('class')).includes('soon'), 'Garrard card is live on the test copy (not "coming soon")');
     await card.click(); await p.waitForSelector('.pn-head');
-    check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Pipeline|Reps|Training|What reps see|Team tree' && await vis() === 'p-garrard', 'card has Pipeline, Reps, Training, What reps see, Team tree; opens on Pipeline');
+    check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Pipeline|Tenders|Reps|Training|What reps see|Team tree' && await vis() === 'p-garrard', 'card has Pipeline, Tenders, Reps, Training, What reps see, Team tree; opens on Pipeline');
     await p.waitForSelector('#pn-p-garrard .gr-board');
     const t = await p.locator('#pn-p-garrard').innerText();
     check(/Practice copy/.test(t) && (await p.locator('#pn-p-garrard .gr-board').first().locator('div').allInnerTexts()).map(x => x.split('\n')[0]).join('|') === 'To call|Spoke|Send details|Details sent|On their list|New job|Passed to Ryan|Quoted|Won', 'funnel: to call → spoke → send details → details sent → on their list → job → passed to Ryan → quoted → won');
@@ -114,6 +114,16 @@ async function run(b, role, device, fn) {
     await p.locator('[data-grjst]').first().selectOption('Won'); await p.waitForTimeout(400);
     check(/Won \(job value\)\s*£2,400/.test(await p.locator('#pn-p-garrard').innerText()), 'job marked Won shows in the money');
     check(!calls.some(c => /^rc/.test(c) && c !== 'rcAdmin'), 'nothing touches the AI Receptionist');
+    await p.locator('[data-pnsub="p-grtenders"]').click(); await p.waitForSelector('#pn-p-grtenders .grt', { timeout: 5000 });
+    const tt = await p.locator('#pn-p-grtenders').innerText();
+    check(/Practice copy/.test(tt) && /Responsive repairs and voids \(example\)/.test(tt) && /Tender expected/.test(tt) && /Ring the buyer/.test(tt), 'Tenders opens on Coming up: expected tender date + what to do');
+    await p.locator('[data-grtf="Ends soon"]').click();
+    check(/Contract ends/.test(await p.locator('#pn-p-grtenders').innerText()) && await p.locator('[data-grtwin]').count() === 1, 'Ending soon: end date, current holder, add winner to call list');
+    await p.locator('[data-grtwin]').click(); await p.waitForTimeout(300);
+    await p.locator('[data-grtf="Coming up"]').click(); await p.locator('[data-grtst]').first().selectOption('Not for us'); await p.waitForTimeout(300);
+    check(await p.locator('#pn-p-grtenders .grt').count() === 0, '"Not for us" hides it'); await shot('g3-tenders');
+    await p.locator('[data-grthide]').uncheck(); await p.locator('[data-grtmore]').first().click();
+    check(/procurement@example\.com/.test(await p.locator('#pn-p-grtenders').innerText()), 'contact + notes open up');
     await p.locator('[data-pnsub="myview"]').click(); await p.waitForTimeout(1200);
     await p.locator('#a-myview [data-go=leads]').first().click(); await p.waitForSelector('#a-myview #gr-root .ms-lrow2', { timeout: 8000 });
     check(await p.locator('#a-myview #ms-leads').count() === 0 && await p.locator('#a-myview #gr-root .ms-lfil').count() === 1, 'What reps see: the Garrard call list (same layout as websites)');

@@ -76,7 +76,7 @@ function grtMatch_(r) {
   var town = (String(t.title || '').match(GRT_TOWNS) || [])[0];
   var bPc = String(buyer.address.postalCode || '').toUpperCase().replace(/\s/g, '');
   if (inPc && !inReg && !GRT_BUYERS.test(buyer.name) && dPcs.every(function (p) { return p.replace(/\s/g, '') === bPc; }) && !town) inPc = '';   // a national body putting its own Sussex office as the place
-  var where = inPc || inReg || (!outside && GRT_BUYERS.test(buyer.name) ? buyer.name : '') || (!outside && town ? town : '');
+  var where = inPc || inReg || (!outside && (GRT_BUYERS.test(buyer.name) || GRT_TOWNS.test(buyer.name)) ? buyer.name : '') || (!outside && town ? town : '');
   if (!where) return '';
   if (GRT_SKIP.test(t.title || '')) return '';
   var cpv = grtCpvs_(r).filter(function (c) { return GRT_CPV.test(c); })[0], word = (text.match(GRT_WORDS) || text.match(GRT_WORDS2) || [])[0];
@@ -140,24 +140,26 @@ function grtGet_(url) {
   for (var i = 0; i < 3; i++) {
     var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { Accept: 'application/json' } }), c = r.getResponseCode();
     if (c === 200) return JSON.parse(r.getContentText());
-    if (c === 429 || c === 503 || c === 403) { Utilities.sleep(Math.min(20, Number((r.getHeaders() || {})['Retry-After']) || 5 * (i + 1)) * 1000); continue; }
+    if (c === 429 || c === 503 || c === 403) { var wait = Number((r.getHeaders() || {})['Retry-After']) || 5 * (i + 1); if (wait > 30) throw new Error('feed busy, wait ' + wait + 's'); Utilities.sleep(wait * 1000); continue; }   // Find a Tender allows ~20 quick pages then asks for 2 minutes
     throw new Error('feed answered ' + c);
   }
   throw new Error('feed busy');
 }
 function grtIso_(d) { return Utilities.formatDate(d, 'UTC', "yyyy-MM-dd'T'HH:mm:ss"); }
 /** Walks one feed from `from` to `to` (both Dates), newest first, at most maxPages. Returns { found, pages, done, cursor }. */
-function grtWalk_(source, from, to, maxPages, cursorUrl) {
+function grtWalk_(source, from, to, maxPages, cursorUrl, stages) {
   var url = cursorUrl || (source === 'FTS' ? GRT_FTS + '?limit=100&updatedFrom=' + grtIso_(from) + '&updatedTo=' + grtIso_(to)
-                                           : GRT_CF + '?limit=100&publishedFrom=' + grtIso_(from) + '&publishedTo=' + grtIso_(to));
+                                           : GRT_CF + '?limit=100&publishedFrom=' + grtIso_(from) + '&publishedTo=' + grtIso_(to)) + (cursorUrl || !stages ? '' : '&stages=' + stages);
   var found = [], pages = 0, seen = 0, t0 = Date.now();
+  var err = '';
   while (url && pages < maxPages && Date.now() - t0 < 240000) {
-    var j = grtGet_(url); pages++;
+    var j; try { j = grtGet_(url); } catch (e) { err = e.message; break; }   // feed busy: keep what we have, carry on from here next run
+    pages++; if (source === 'FTS' && pages > 1) Utilities.sleep(2500);   // stay under Find a Tender's rate limit
     (j.releases || []).forEach(function (r) { seen++; var why = grtMatch_(r); if (why) { var row = grtRow_(r, source); row['Why it matched'] = why; found.push(row); } });
     url = j.links && j.links.next ? String(j.links.next) : '';
     if (url && !/^https?:/.test(url)) url = (source === 'FTS' ? 'https://www.find-tender.service.gov.uk' : 'https://www.contractsfinder.service.gov.uk') + url;
   }
-  return { found: found, pages: pages, seen: seen, done: !url, cursor: url };
+  return { found: found, pages: pages, seen: seen, done: !url, cursor: url, error: err };
 }
 
 /** Hourly: new notices since the last scan on both feeds. Alerts Harvey once per scan. */
@@ -168,7 +170,7 @@ function grTenderScan() {
     var found = [];
     ['FTS', 'CF'].forEach(function (src) {
       var key = 'GRT_LAST_' + src, last = p.getProperty(key), from = last ? new Date(Number(last) - 3600000) : new Date(now.getTime() - 3 * 86400000);   // 1h overlap
-      try { var w = grtWalk_(src, from, now, 40); found = found.concat(w.found); if (w.done) p.setProperty(key, String(now.getTime())); out.push(src + ' ' + w.seen + ' read, ' + w.found.length + ' matched' + (w.done ? '' : ' (more next run)')); }
+      try { var w = grtWalk_(src, from, now, 40); found = found.concat(w.found); if (w.done) p.setProperty(key, String(now.getTime())); out.push(src + ' ' + w.seen + ' read, ' + w.found.length + ' matched' + (w.error ? ' (feed busy: ' + w.error + ')' : w.done ? '' : ' (more next run)')); }
       catch (e) { out.push(src + ' failed: ' + e.message); }
     });
     var s = grtSave_(found), ends = grtEndsSoon_();
@@ -210,11 +212,13 @@ function grTenderBackfill() {
       if (st.done) { out.push(src + ' done'); return; }
       while (Date.now() - t0 < 270000) {
         var to = new Date(st.to), from = new Date(Math.max(stop.getTime(), to.getTime() - 14 * 86400000));   // two weeks at a time
-        var w = grtWalk_(src, from, to, 25, st.cursor || '');
+        Utilities.sleep(200);
+        var w = grtWalk_(src, from, to, 25, st.cursor || '', 'award');   // history: awards only (that's where the end dates and winners are)
         found = found.concat(w.found);
         if (w.done) { st.cursor = ''; st.to = from.getTime(); if (from.getTime() <= stop.getTime()) { st.done = true; break; } }
         else { st.cursor = w.cursor; }
         p.setProperty(key, JSON.stringify(st));
+        if (w.error) break;   // feed busy: try again on the next timer
       }
       p.setProperty(key, JSON.stringify(st));
       out.push(src + (st.done ? ' done' : ' back to ' + Utilities.formatDate(new Date(st.to), 'Europe/London', 'd MMM yyyy')));

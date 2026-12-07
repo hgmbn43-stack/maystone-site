@@ -164,7 +164,7 @@ function grtWalk_(source, from, to, maxPages, cursorUrl, stages) {
 
 /** Hourly: new notices since the last scan on both feeds. Alerts Harvey once per scan. */
 function grTenderScan() {
-  var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return 'busy';
+  var busy = CacheService.getScriptCache(); if (busy.get('grt_busy')) return 'busy'; busy.put('grt_busy', '1', 330);   // NOT the script lock: the portal's own saves wait on that
   try {
     var p = PropertiesService.getScriptProperties(), now = new Date(), out = [];
     var found = [];
@@ -179,7 +179,7 @@ function grTenderScan() {
     var msg = out.join(' · ') + ' · ' + s.added.length + ' new, ' + s.moved.length + ' moved on, ' + ends.length + ' ending soon';
     p.setProperty('GRT_LAST_RUN', now.toISOString() + ' ' + msg);
     return msg;
-  } finally { lock.releaseLock(); }
+  } finally { busy.remove('grt_busy'); }
 }
 /** Awarded contracts ending within GRT_ALERT_ENDS_MONTHS that haven't been alerted yet. Marks them so it's once only. */
 function grtEndsSoon_() {
@@ -203,7 +203,7 @@ function grtAlert_(heads, ends) {
     GRT_BACK_MONTHS back on both feeds, then removes its own timer. Safe to run by hand from the editor too. */
 var GRT_BACK_MONTHS = 36;
 function grTenderBackfill() {
-  var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return 'busy';
+  var busy = CacheService.getScriptCache(); if (busy.get('grt_busy')) return 'busy'; busy.put('grt_busy', '1', 330);   // NOT the script lock: the portal's own saves wait on that
   try {
     var p = PropertiesService.getScriptProperties(), out = [], left = 0, t0 = Date.now(), found = [];
     ['CF', 'FTS'].forEach(function (src) {
@@ -229,7 +229,7 @@ function grTenderBackfill() {
     var msg = out.join(' · ') + ' · ' + s.added.length + ' added';
     p.setProperty('GRT_BACK_LAST', new Date().toISOString() + ' ' + msg);
     return msg;
-  } finally { lock.releaseLock(); }
+  } finally { busy.remove('grt_busy'); }
 }
 function installTenderRadar() {
   removeTenderRadar();

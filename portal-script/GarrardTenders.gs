@@ -32,6 +32,7 @@ var GRT_PC = /^(BN\d|RH(1\d|20)\b|PO(1[89]|2[012])\b|TN([567]|19|2[012]|3\d|40)\
 var GRT_NUTS = /^(UKJ2[1278]|TLJ2[1278])/i;
 var GRT_TOWNS = /\b(brighton|hove|sussex|worthing|adur|arun|chichester|horsham|crawley|lewes|eastbourne|hastings|rother district|wealden|shoreham|bognor|littlehampton|burgess hill|haywards heath|bexhill|newhaven|seaford|peacehaven|uckfield|east grinstead|lancing|sompting|steyning|pulborough|storrington|midhurst|petworth|selsey|rustington|angmering|hailsham|crowborough|battle|rye|polegate|henfield|hassocks|southwick|portslade|rottingdean|saltdean)\b/i;
 var GRT_BUYERS = /\b(brighton|hove|sussex|worthing|adur|arun|chichester|horsham|crawley|lewes|eastbourne|hastings|rother district|wealden|saxon weald|southern water)\b/i;   // bodies based in Sussex (national bodies with a Sussex office don't count on their address alone)
+var GRT_NATIONAL = /\b(department for|defra|environment agency|ministry|home office|national highways|network rail|crown commercial|hm courts|his majesty|natural england|forestry commission|dvla|dwp|nhs england|uk health security)\b/i;   // national bodies: an office postcode in Sussex doesn't mean the work is
 var GRT_CPV = /^(45|507|5080|5085)/;   // construction works; repair & maintenance of building installations; misc repair; joinery/furniture repair
 var GRT_WORDS = /(refurb|void|plaster|decorat|carpent|joiner|kitchen|bathroom|fit[- ]?out|building works?|minor works|small works|damp|mould|roofing|re-?roof|partition|adaptation|making good|responsive repair|reactive repair|planned maintenance|building maintenance|property maintenance|building repair|property repair|internal works|external works|alterations|extension|conversion|internal doors|fire doors?)/i;
 var GRT_WORDS2 = /(repair|maintenance|works)[\s\S]{0,60}(building|property|properties|housing|homes|estate|premises|school|hall|centre|flats?|offices?|depot|library|pavilion|toilets)|(building|property|properties|housing|homes|estate|premises|school|hall|centre|flats?|offices?|depot|library|pavilion|toilets)[\s\S]{0,60}(repair|maintenance|works)/i;
@@ -76,6 +77,7 @@ function grtMatch_(r) {
   var town = (String(t.title || '').match(GRT_TOWNS) || [])[0];
   var bPc = String(buyer.address.postalCode || '').toUpperCase().replace(/\s/g, '');
   if (inPc && !inReg && !GRT_BUYERS.test(buyer.name) && dPcs.every(function (p) { return p.replace(/\s/g, '') === bPc; }) && !town) inPc = '';   // a national body putting its own Sussex office as the place
+  if (GRT_NATIONAL.test(buyer.name) && !inReg && !town) inPc = '';   // e.g. the Environment Agency's Worthing office on jobs in Hampshire or Lincolnshire
   var where = inPc || inReg || (!outside && (GRT_BUYERS.test(buyer.name) || GRT_TOWNS.test(buyer.name)) ? buyer.name : '') || (!outside && town ? town : '');
   if (!where) return '';
   if (GRT_SKIP.test(t.title || '')) return '';
@@ -283,4 +285,16 @@ function grtWinner_(me, q) {
   var r = grAddFirms_(me, '"' + name.replace(/"/g, '""') + '",Main contractor (won: ' + String(o.Buyer).replace(/[",]/g, ' ').slice(0, 60) + '),,,,,');
   if (r.ok && r.added) { var f = grRows_(grTab_(GR_TAB, GR_COLS), 'Firm ID').filter(function (x) { return String(x.Firm).trim() === name; })[0]; if (f) grSet_(grTab_(GR_TAB, GR_COLS), f._row, { 'Notes': 'Won "' + String(o.Title).slice(0, 120) + '" for ' + o.Buyer + (o['Contract end'] ? ', ends ' + fmt_(o['Contract end'], true) : '') + '. Find their number.' }); }
   return r.ok ? { ok: true, added: r.added, already: r.skipped.length > 0, name: name } : r;
+}
+
+/** One-off (editor): rows still "New" that today's filter wouldn't keep (national body, no Sussex place in the title)
+    are set to "Not for us" with a note. Nothing is deleted. */
+function grTenderTidy() {
+  var t = grtTab_(true); if (!t) return 'no tab';
+  var n = 0; t = grtTab_();
+  grRows_(t, 'Notice ID').forEach(function (o) {
+    if ((o.Status || 'New') !== 'New' || !GRT_NATIONAL.test(String(o.Buyer)) || GRT_TOWNS.test(String(o.Title)) || GRT_NUTS.test(String(o.Where))) return;
+    grSet_(t, o._row, { 'Status': 'Not for us', 'Notes': (o.Notes ? o.Notes + ' · ' : '') + 'auto: national body, work not in Sussex' }); n++;
+  });
+  return n + ' set to Not for us';
 }

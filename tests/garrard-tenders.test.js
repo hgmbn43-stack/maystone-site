@@ -49,6 +49,7 @@ check(!M(rel({ n: 7, buyer: 'Environment Agency', bpc: 'BN11 1UR', dpc: 'BN11 1U
 check(!!(M(rel({ n: 8, buyer: 'Environment Agency', bpc: 'BN11 1UR', dpc: 'BN11 1UR', title: 'Pulborough Pumping Station refurbishment', cpv: '45240000' }))), '…unless the title names a Sussex place');
 check(/"refurb/.test(M(rel({ n: 9, cpv: '79000000', cat: 'works', title: 'Community hall refurbishment' }))), 'building words count without a building CPV');
 check(/BN43/.test(M(rel({ n: 10, buyer: 'Example Town Council', bpc: 'BN43 5AA', dpc: null }))) === false && !!M(rel({ n: 10, buyer: 'Shoreham Town Council', bpc: 'BN43 5AA', dpc: null })), 'no delivery place: a Sussex-named buyer counts');
+check(!M(rel({ n: 31, buyer: 'Department for Environment, Food & Rural Affairs', bpc: 'SW1P 4DF', dpc: 'BN11 1UR', title: 'Black Sluice Gearbox Replacement', cpv: '45240000' })), 'national body, Sussex office as delivery place, no Sussex town: no');
 // row shape
 let row = ctx.grtRow_(rel({ n: 11, expected: NOW + 50 * D }), 'FTS');
 check(row.Kind === 'Coming up' && row['Notice type'] === 'UK2' && row['Tender expected'] instanceof Date && row['Engagement by'] instanceof Date && row['Buyer email'] === 'procure@example.com' && /find-tender/.test(row.Link), 'Coming up row: type, expected date, engagement date, contact, link');

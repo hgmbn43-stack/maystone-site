@@ -40,25 +40,38 @@ check(r.firms.every(f => f.rep === undefined), 'reps don\'t get the holder field
 check(G(rena, 'grFirms').firms.length === 10, 'asking again does not deal more');
 const id = r.firms[0].id, id2 = r.firms[1].id;
 check(!G(rena, 'grLog', { id, outcome: 'Not interested' }).ok, 'Not interested needs a reason');
-r = G(rena, 'grLog', { id, outcome: 'Spoke', contact: 'Sam Example', role: 'Property manager', direct: '+44 1632 960555', jobsPm: '5-10', work: 'Voids, doors', needs: 'Insurance certs' });
+check(!G(rena, 'grLog', { id, outcome: 'Spoke', contact: 'Sam Example' }).ok, 'Spoke needs a line on what they said');
+r = G(rena, 'grLog', { id, outcome: 'Spoke', said: 'uses 2 builders, small jobs get stuck', contact: 'Sam Example', role: 'Property manager', direct: '+44 1632 960555', jobsPm: '5-10', work: 'Voids, doors', needs: 'Insurance certs' });
 check(r.ok && r.firm.stage === 'Spoke' && r.firm.direct === '01632960555' && r.firm.contact === 'Sam Example' && !r.firm.intro, 'Spoke saves the 4 answers, no intro yet');
-check(!G(rena, 'grLog', { id, outcome: 'Send details' }).ok, 'Send details needs an email');
-r = G(rena, 'grLog', { id, outcome: 'Send details', cemail: 'Sam@Example.com' });
+check(!G(rena, 'grLog', { id, outcome: 'Send details', said: 'send it over' }).ok, 'Send details needs an email');
+r = G(rena, 'grLog', { id, outcome: 'Send details', said: 'happy to have a backup, send details', cemail: 'Sam@Example.com' });
 check(r.ok && r.firm.stage === 'Send details' && r.firm.intro && r.firm.introBy === 'Rena' && r.firm.contact === 'Sam Example', 'Send details stamps the intro to the rep; earlier answers kept');
 const R = tabs['Garrard intro register'].g;
 check(R.length === 2 && R[1][R[0].indexOf('Who called')] === 'Rena' && R[1][R[0].indexOf('Firm ID')] === id, 'intro register gets one dated row');
 check(pushes.length === 1 && pushes[0][0][0] === 'h@example.com' && /send details/i.test(pushes[0][1]), 'Harvey gets an instant alert');
-G(rena, 'grLog', { id, outcome: 'Send details', cemail: 'sam@example.com' });
+G(rena, 'grLog', { id, outcome: 'Send details', said: 'chased', cemail: 'sam@example.com' });
 check(pushes.length === 1 && R.length === 2 && P[1 + Number(id.slice(1)) - 1][col('Intro by')] === 'Rena', 'second time: no second register row, intro never overwritten');
 check(!G({ Email: 'x@example.com', offers: ['Garrard Construction'] }, 'grLog', { id, outcome: 'No answer' }).ok, 'cannot log someone else\'s firm');
 r = G(rena, 'grLog', { id: id2, outcome: 'No answer' }); check(r.ok && r.firm.tries === 1 && r.firm.due > Date.now(), 'No answer: tries +1, back next day');
 check(!G(rena, 'grLog', { id: id2, outcome: 'Call back' }).ok, 'Call back needs a time');
+// call log + history + check-ins
+const LG = tabs['Garrard call log'].g;
+check(LG.length === 5 && LG[1][LG[0].indexOf('What they said')] === 'uses 2 builders, small jobs get stuck' && LG[1][LG[0].indexOf('Spoke to')] === 'Sam Example', 'every call goes in the call log with what they said and who');
+let fm = G(rena, 'grFirms').firms.find(f => f.id === id);
+check(fm.said === 'chased' && fm.by === 'Rena' && fm.spoken > 0, 'firm carries last spoken, last said, who');
+let hs = G(rena, 'grHistory', { id });
+check(hs.ok && hs.history.length === 3 && hs.history[0].said === 'chased' && hs.history[2].what === 'Spoke', 'history, newest first');
+check(!G({ Email: 'x@example.com', offers: ['Garrard Construction'] }, 'grHistory', { id }).ok, 'another rep can\'t read that history');
+check(!G(fin, 'grNote', { id, how: 'Email', said: '' }).ok, 'a check-in needs what was said');
+r = G(fin, 'grNote', { id, how: 'Email', said: 'sent portfolio, they said thanks', next: new Date(Date.now() + 14 * 864e5).toISOString() });
+check(r.ok && r.firm.said === 'sent portfolio, they said thanks' && r.firm.by === 'Fin' && r.firm.due > Date.now() + 13 * 864e5, 'check-in by Fin: last said + next check-in date');
 check(!G(rena, 'grAdmin').ok && !G(rena, 'grJob', { firmId: id, job: 'x' }).ok, 'reps can\'t see the pipeline or log jobs');
 check(!G(fin, 'grJob', { firmId: id, job: 'x' }).ok, 'only Harvey logs jobs');
 // staff stage change stamps intro for a firm with none
 const g12 = 'G12';
 r = G(fin, 'grSaveFirm', { id: g12, firm: { stage: 'Details sent', contact: 'Jo' } }); check(r.ok && r.firm.stage === 'Details sent' && r.firm.introBy === 'Fin', 'staff setting Details sent stamps intro');
 check(R.length === 3, 'register row for that too');
+check(G(fin, 'grHistory', { id: g12 }).history.some(h => h.what === 'Moved to Details sent'), 'stage moves go in the history');
 check(!G(fin, 'grSaveFirm', { id: g12, firm: { stage: 'Banana' } }).ok, 'unknown stage refused');
 // jobs
 check(!G(harvey, 'grJob', { firmId: id, job: '' }).ok, 'job needs a description');

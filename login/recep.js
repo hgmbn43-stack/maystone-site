@@ -121,8 +121,8 @@
   /* ---------- offer picker / switch (used when a rep is on more than one offer) ---------- */
   function offerBar(list, cur) {
     css();
-    var info = { trades: ['🇬🇧', 'Trades websites', 'UK tradespeople · free preview'], nuvora: ['🇺🇸', 'Nuvora Scaling', 'US clinics · afternoons &amp; evenings'], recep: ['🤖', 'AI Receptionist', 'UK trades who missed our call · book a demo'] };
-    return '<div class="rc-offers" role="tablist" aria-label="Which offer">' + list.map(function (k) { var x = info[k]; return '<button type="button" class="rc-offer' + (k === cur ? ' on' : '') + '" data-offer="' + k + '" aria-selected="' + (k === cur) + '"><i>' + x[0] + '</i><span><b>' + x[1] + '</b><small>' + x[2] + '</small></span></button>'; }).join('') + '</div>';
+    var info = { trades: ['🇬🇧', 'Trades websites', 'UK tradespeople · free preview'], nuvora: ['🇺🇸', 'Nuvora Scaling', 'US clinics · afternoons &amp; evenings'], recep: ['🤖', 'AI Receptionist', 'UK trades who missed our call · book a demo'], garrard: ['🏗️', 'Garrard Construction', 'Sussex managing agents · get Garrard on their list'] };
+    return '<div class="rc-offers" role="tablist" aria-label="Which offer">' + list.map(function (k) { var x = info[k] || ['•', k, '']; return '<button type="button" class="rc-offer' + (k === cur ? ' on' : '') + '" data-offer="' + k + '" aria-selected="' + (k === cur) + '"><i>' + x[0] + '</i><span><b>' + x[1] + '</b><small>' + x[2] + '</small></span></button>'; }).join('') + '</div>';
   }
 
   /* ---------- rep screen ---------- */

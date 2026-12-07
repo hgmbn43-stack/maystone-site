@@ -14,14 +14,18 @@
     hgm: { match: /hgm/i, offer: 'Trades websites', subs: [['closer', 'Closer'], ['previews', 'Previews'], ['sales', 'Sales'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },
     nuvora: { match: /nuvora/i, offer: 'Nuvora', subs: [['nuvora', 'Dialler & bookings'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },
     recep: { match: /receptionist/i, offer: 'AI Receptionist', subs: [['p-recep', 'Demos booked'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },   // 4 Dec, test copy
+    garrard: { match: /garrard/i, offer: 'Garrard Construction', subs: [['p-garrard', 'Pipeline'], ['p-grtenders', 'Tenders'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },   // 5 Dec, test copy
     soon: { match: /$^/, offer: '', subs: [['p-soon', 'Coming soon']] }
   };
   var SOON = [{ name: 'Garrard Construction', what: 'Construction', status: 'Coming soon', soon: true }];   // placeholder cards: nothing is built inside them
+  var TEST_GARRARD = { name: 'Garrard Construction', what: 'Building firm, Sompting · we find their work for 10% (test card: no Partners row yet)', status: 'Test' };
   var TEST_RECEP = { name: 'AI Receptionist', what: 'AI receptionist for UK trades (test card: no Partners row yet)', status: 'Test' };
   var S = { top: 'overview', partner: null, sub: null, nv: null, nvAt: 0, busy: false };
-  var kindOf = function (p) { if (!p || p.soon) return KINDS.soon; return KINDS.hgm.match.test(p.name) ? KINDS.hgm : KINDS.nuvora.match.test(p.name) ? KINDS.nuvora : KINDS.recep.match.test(p.name) ? KINDS.recep : KINDS.soon; };
+  var kindOf = function (p) { if (!p || p.soon) return KINDS.soon; return KINDS.hgm.match.test(p.name) ? KINDS.hgm : KINDS.nuvora.match.test(p.name) ? KINDS.nuvora : KINDS.recep.match.test(p.name) ? KINDS.recep : KINDS.garrard.match.test(p.name) ? KINDS.garrard : KINDS.soon; };
   var isHarvey = function () { return !document.body.classList.contains('mgr'); };
-  function partners() { var o = (B().admin && B().admin()) || {}, list = (o.partners || []).slice(); SOON.forEach(function (x) { if (!list.some(function (p) { return p.name.toLowerCase() === x.name.toLowerCase(); })) list.push(x); });
+  function partners() { var o = (B().admin && B().admin()) || {}, list = (o.partners || []).slice(), test = /login-test/.test(location.pathname);
+    if (test && !list.some(function (p) { return KINDS.garrard.match.test(p.name); })) list.push(TEST_GARRARD);   // test copy: the real pipeline card instead of "coming soon", until the Partners row is added at the switch
+    SOON.forEach(function (x) { if (!list.some(function (p) { return p.name.toLowerCase() === x.name.toLowerCase(); })) list.push(x); });
     if (/login-test/.test(location.pathname) && !list.some(function (p) { return KINDS.recep.match.test(p.name); })) list.push(TEST_RECEP);   // test copy only, until the real Partners row is added at the switch
     return list; }
   function users() { var o = (B().admin && B().admin()) || {}; return (o.users || []).filter(function (u) { return u.role !== 'Admin' && !/^Partner/.test(u.role); }); }
@@ -39,7 +43,7 @@
   function build() {
     var v = $('v-admin'), tabs = $('tabs'); if (!v || !tabs || $('pn-top')) return;
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    ['p-home', 'p-reps', 'p-train', 'p-tree', 'p-soon', 'p-recep'].forEach(function (k) {   // new panes + matching (hidden) old-style tab buttons, so the page's own tab code shows and hides them
+    ['p-home', 'p-reps', 'p-train', 'p-tree', 'p-soon', 'p-recep', 'p-garrard', 'p-grtenders'].forEach(function (k) {   // new panes + matching (hidden) old-style tab buttons, so the page's own tab code shows and hides them
       var b = document.createElement('button'); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', 'false'); b.setAttribute('data-tab', k); tabs.appendChild(b);
       var p = document.createElement('div'); p.setAttribute('data-pane', k); p.hidden = true; p.innerHTML = '<div id="pn-' + k + '"></div>'; v.appendChild(p);
     });
@@ -73,7 +77,7 @@
     else if (top === 'team') sub = sub || 'team';
     else if (!S.partner) sub = 'p-home';
     else sub = sub || kindOf(S.partner).subs[0][0];
-    S.sub = sub; if (sub === 'myview' && B().previewOffer) B().previewOffer(S.partner && kindOf(S.partner) === KINDS.nuvora ? 'nuvora' : S.partner && kindOf(S.partner) === KINDS.recep ? 'recep' : 'trades');   // show the rep view for THIS partner's offer
+    S.sub = sub; if (sub === 'myview' && B().previewOffer) B().previewOffer(S.partner && kindOf(S.partner) === KINDS.nuvora ? 'nuvora' : S.partner && kindOf(S.partner) === KINDS.recep ? 'recep' : S.partner && kindOf(S.partner) === KINDS.garrard ? 'garrard' : 'trades');   // show the rep view for THIS partner's offer
     press(sub); bars(); fill();
     if (sub === 'training') { if (B().rerender) B().rerender(); var nt = $('pn-train-note'); if (!nt) { nt = document.createElement('p'); nt.id = 'pn-train-note'; nt.className = 'note'; nt.style.margin = '0 0 12px'; var tp = document.querySelector('[data-pane="training"]'); if (tp) tp.insertBefore(nt, tp.firstChild); } if (nt) { nt.hidden = !(S.partner && kindOf(S.partner) === KINDS.nuvora); nt.innerHTML = 'Reps on Nuvora also get the <b>Nuvora track in the Academy</b> (5 modules, unlocked in order). Add decks, docs or videos for this offer below.'; } }
   }
@@ -81,6 +85,8 @@
     if (S.sub === 'p-home') cards();
     if (S.sub === 'p-reps') reps();
     if (S.sub === 'p-recep') { if (window.MSRecep) MSRecep.mountAdmin($('pn-p-recep')); else $('pn-p-recep').innerHTML = '<p class="note">The AI Receptionist screen didn\'t load. Refresh the page.</p>'; }
+    if (S.sub === 'p-grtenders') { if (window.MSGarrard) MSGarrard.mountTenders($('pn-p-grtenders')); }
+    if (S.sub === 'p-garrard') { if (window.MSGarrard) MSGarrard.mountAdmin($('pn-p-garrard')); else $('pn-p-garrard').innerHTML = '<p class="note">The Garrard screen didn\'t load. Refresh the page.</p>'; }
     if (S.sub === 'p-soon') $('pn-p-soon').innerHTML = '<p class="pn-empty"><b>' + esc(S.partner.name) + '</b><br>Coming soon. Nothing is set up here yet.</p>';
     if (S.sub === 'p-train') $('pn-p-train').innerHTML = '<div class="panel"><h2>Nuvora training</h2><p class="note" style="margin-top:8px">Reps on Nuvora get the Nuvora track in their Academy: 5 modules (the offer, the call, objections, pain points and the numbers, follow-ups), unlocked in order. Progress per rep is under <b>Academy</b>.</p></div>';
     if (S.sub === 'p-tree') { var on = users().filter(function (u) { return u.status !== 'Left' && onOffer(u, S.partner); });
@@ -101,6 +107,11 @@
       var st = {}; ((r && r.reps) || []).forEach(function (x) { st[String(x.name).toLowerCase()] = x; });
       $('pn-p-reps').innerHTML = '<div class="scroll"><table><thead><tr><th>Name</th><th>Status</th><th class="num">Leads held</th><th class="num">Called today</th><th class="num">Demos booked</th><th class="num">Not interested</th></tr></thead><tbody>' +
         (list.map(function (u) { var x = st[String(u.name).toLowerCase()] || {}; return '<tr><td><b>' + esc(u.name) + '</b></td><td><span class="st ' + esc(u.status) + '">' + esc(u.status) + '</span></td><td class="num">' + (x.leads || 0) + '</td><td class="num"><b>' + (x.today || 0) + '</b></td><td class="num">' + (x.demos || 0) + '</td><td class="num">' + (x.no || 0) + '</td></tr>'; }).join('') || '<tr><td colspan="6" class="empty">No reps on this offer yet. Tick <b>AI Receptionist</b> under Offers on their login (Team).</td></tr>') +
+        '</tbody></table></div><p class="note" style="margin-top:10px">Add or change logins under <b>Team</b>.</p>'; }); }
+    if (kindOf(p) === KINDS.garrard && window.MSGarrard) { $('pn-p-reps').innerHTML = '<p class="note">Loading…</p>'; return MSGarrard.loadAdmin().then(function (r) { if (S.sub !== 'p-reps' || S.partner !== p) return;
+      var st = {}; ((r && r.reps) || []).forEach(function (x) { st[String(x.email || '').toLowerCase()] = x; st[String(x.name).toLowerCase()] = st[String(x.name).toLowerCase()] || x; });
+      $('pn-p-reps').innerHTML = '<div class="scroll"><table><thead><tr><th>Name</th><th>Status</th><th class="num">Firms held</th><th class="num">Called today</th><th class="num">Spoke</th><th class="num">Interested</th><th class="num">Not interested</th></tr></thead><tbody>' +
+        (list.map(function (u) { var x = st[String(u.email).toLowerCase()] || st[String(u.name).toLowerCase()] || {}; return '<tr><td><b>' + esc(u.name) + '</b></td><td><span class="st ' + esc(u.status) + '">' + esc(u.status) + '</span></td><td class="num">' + (x.firms || 0) + '</td><td class="num"><b>' + (x.today || 0) + '</b></td><td class="num">' + (x.spoke || 0) + '</td><td class="num">' + (x.details || 0) + '</td><td class="num">' + (x.no || 0) + '</td></tr>'; }).join('') || '<tr><td colspan="7" class="empty">No reps on this offer yet. Tick <b>Garrard Construction</b> under Offers on their login (Team).</td></tr>') +
         '</tbody></table></div><p class="note" style="margin-top:10px">Add or change logins under <b>Team</b>.</p>'; }); }
     if (nv) { $('pn-p-reps').innerHTML = '<p class="note">Loading who\'s on Nuvora…</p>'; return nvCall('nvAdmin').then(function (r) { if (S.sub !== 'p-reps' || S.partner !== p) return;
       var on = r.ok ? (r.dialers || []).filter(function (d) { return d.on && !users().some(function (u) { return u.status === 'Left' && (d.email ? String(u.email).toLowerCase() === String(d.email).toLowerCase() : String(u.name).split(' ')[0].toLowerCase() === String(d.name || '').split(' ')[0].toLowerCase()); }); }) : [];
@@ -124,6 +135,10 @@
     } else if (k === KINDS.recep && window.MSRecep) {
       var rn = MSRecep.nums(); nums = rn ? num('Reps on it', us.filter(function (u) { return u.status === 'Active'; }).length) + num('On the list', rn.list) + num('Called today', rn.calledToday) + num('Demos booked', rn.demos) + num('Not interested', rn.notInterested) : '<p class="note">Loading numbers…</p>';
       if (!rn && !S.rcAsked) { S.rcAsked = true; MSRecep.loadAdmin().then(function () { S.rcAsked = false; if (S.partner && kindOf(S.partner) === KINDS.recep && MSRecep.nums()) head(); }); }
+    }
+    else if (k === KINDS.garrard && window.MSGarrard) {
+      var g = MSGarrard.nums(); nums = g ? num('Reps on it', us.filter(function (u) { return u.status === 'Active'; }).length) + num('Firms', (g.firms || []).length) + num('Interested', (g.stages['Send details'] || 0) + (g.stages['Details sent'] || 0) + (g.stages['On their list'] || 0)) + num('Jobs open', g.money.open) + num('Won', g.stages['Won'] || 0) + num('Maystone 10%', money(g.money.cut), 'pn-money') : '<p class="note">Loading numbers…</p>';
+      if (!g && !S.grAsked) { S.grAsked = true; MSGarrard.loadAdmin().then(function () { S.grAsked = false; if (S.partner && kindOf(S.partner) === KINDS.garrard && MSGarrard.nums()) head(); }); }
     }
     var terms = p.soon ? '' : '<div class="pn-terms"><div><b>Rep pay</b>' + esc(p.repPay || (k === KINDS.hgm && p.commission ? money(p.commission) + ' per sale' : 'Not recorded yet')) + '</div><div><b>Maystone gets</b>' + esc(p.maystone || 'Not recorded yet') + '</div><div><b>Status</b>' + esc(p.status || '–') + (p.started ? ' · since ' + esc(p.started) : '') + '</div><div><b>Agreement signed</b>' + esc(p.signed || 'Not recorded yet') + '</div></div>';
     h.innerHTML = '<div class="pn-head"><button type="button" class="pn-back" data-pnback="1">← All partners</button><h2>' + esc(p.name) + (p.status ? '<span class="pn-st ' + esc(p.status) + '">' + esc(p.status) + '</span>' : '') + '</h2>' + (p.what ? '<small style="color:var(--muted)">' + esc(p.what) + '</small>' : '') + (nums ? '<div class="pn-nums">' + nums + '</div>' : '') + terms + '</div>';

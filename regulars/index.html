@@ -20,7 +20,7 @@
    PICTURE: one large realistic phone running the live app with a Wallet-style pass
    COLOUR and TYPE: white, near-black, Maystone orange #D94A12 as the only accent; Space Grotesk + Inter
    LAYOUT: thin nav, split hero, three ruled columns, one dark proof band, simple footer */
-:root{color-scheme:light;--ink:#0b0b0c;--ink2:#55565b;--ink3:#8a8b90;--line:#e7e7ea;--soft:#f5f5f7;--acc:#D94A12}
+:root{color-scheme:light;--ink:#142D4C;--ink2:#4A5A70;--ink3:#667385;--line:#E4DED3;--soft:#F6F3EE;--acc:#D94A12}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:#fff;color:var(--ink);font:17px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;letter-spacing:-.035em;line-height:1.02;margin:0;text-wrap:balance}
@@ -41,7 +41,7 @@ nav a{color:var(--ink);text-decoration:none;font-weight:500;font-size:15px}
 .hero{padding:clamp(48px,7vw,104px) 0 clamp(56px,7vw,96px)}
 .hg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:clamp(32px,6vw,96px);align-items:center}
 .hero h1{font-size:clamp(46px,6.6vw,84px)}
-.hero h1 em{font-style:normal;color:var(--ink3)}
+.hero h1 em{font-style:normal;color:var(--acc)}
 .hero p.sub{font-size:20px;color:var(--ink2);max-width:40ch;margin:24px 0 36px}
 .try{max-width:460px;border-top:1px solid var(--line);padding-top:24px}
 .try .lbl{font-size:13px;font-weight:600;color:var(--ink3);margin:0 0 10px}
@@ -76,13 +76,13 @@ nav a{color:var(--ink);text-decoration:none;font-weight:500;font-size:15px}
 .devwrap{display:flex;justify-content:center}
 .dev{position:relative;width:min(372px,100%);aspect-ratio:372/780;border-radius:62px;padding:13px;background:linear-gradient(145deg,#3a3a3d,#1c1c1e 40%,#2c2c2e);box-shadow:0 0 0 1.5px #5a5a5e inset,0 60px 100px -40px rgba(0,0,0,.45),0 24px 40px -24px rgba(0,0,0,.35)}
 .dev::before{content:"";position:absolute;right:-3px;top:180px;width:3px;height:90px;border-radius:0 2px 2px 0;background:#2c2c2e}
-.scr{position:relative;height:100%;border-radius:50px;overflow:hidden;background:#f2f2f7;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,sans-serif}
+.scr{position:relative;height:100%;border-radius:50px;overflow:hidden;background:#F6F3EE;color:#142D4C;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,sans-serif}
 .isl{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:108px;height:32px;border-radius:20px;background:#000;z-index:3}
 .sb{display:flex;justify-content:space-between;align-items:center;padding:16px 30px 0 34px;height:52px;font-weight:600;font-size:15px;flex:none}
 .sb svg{height:12px}
 .ah{padding:8px 18px 10px;flex:none}
 .ah .t{font-size:30px;font-weight:700;letter-spacing:-.02em}
-.seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:#e3e3e8;border-radius:9px;padding:2px;margin-top:10px}
+.seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:#E9E3D8;border-radius:9px;padding:2px;margin-top:10px}
 .seg i{position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/3);background:#fff;border-radius:7px;box-shadow:0 2px 6px rgba(0,0,0,.12);transition:transform .45s cubic-bezier(.16,1,.3,1)}
 .seg button{position:relative;border:0;background:none;height:30px;font-size:13px;font-weight:600;cursor:pointer}
 .body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:6px 16px 28px;scrollbar-width:none}
@@ -91,10 +91,10 @@ nav a{color:var(--ink);text-decoration:none;font-weight:500;font-size:15px}
 .pane[hidden]{display:none}
 @keyframes pin{from{opacity:0;transform:translateY(8px)}}
 .grp{background:#fff;border-radius:12px;overflow:hidden;margin-top:14px}
-.cap{font-size:12px;color:#6d6d72;text-transform:uppercase;letter-spacing:.02em;margin:18px 4px 6px}
-.fld{display:block;padding:11px 14px;border-bottom:1px solid #ececf0}
+.cap{font-size:12px;color:#6E675B;text-transform:uppercase;letter-spacing:.02em;margin:18px 4px 6px}
+.fld{display:block;padding:11px 14px;border-bottom:1px solid #E4DED3}
 .fld:last-child{border:0}
-.fld span{display:block;font-size:12px;color:#8a8a8e}
+.fld span{display:block;font-size:12px;color:#667385}
 .fld input{width:100%;border:0;padding:2px 0;font-size:17px;background:none;outline:0}
 .tog{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 14px;font-size:15px}
 .tog input{appearance:none;flex:none;width:51px;height:31px;border-radius:16px;background:#e3e3e8;position:relative;cursor:pointer;transition:background .25s}
@@ -104,7 +104,7 @@ nav a{color:var(--ink);text-decoration:none;font-weight:500;font-size:15px}
 .btn:active{transform:scale(.98)}
 .btn.lite{background:#fff;color:var(--acc)}
 .err{color:#d70015;font-size:13px;min-height:18px;margin:8px 4px 0}
-.mini{font-size:12px;color:#8a8a8e;margin:8px 4px 0;line-height:1.4}
+.mini{font-size:12px;color:#667385;margin:8px 4px 0;line-height:1.4}
 </style>
 <div class="devwrap fade">
 <div class="dev"><div class="scr">
@@ -134,31 +134,40 @@ nav a{color:var(--ink);text-decoration:none;font-weight:500;font-size:15px}
 .d.on{background:#fff;border-color:#fff}
 .d.on svg{opacity:1;transform:scale(1)}
 .d svg{width:50%;height:50%;opacity:0;transform:scale(.4);transition:opacity .35s,transform .5s cubic-bezier(.34,1.56,.64,1)}
-.d.new{animation:dn .7s cubic-bezier(.16,1,.3,1)}
-@keyframes dn{0%{transform:scale(.6);background:transparent}100%{transform:scale(1)}}
+.d{position:relative}
+.d.new{animation:dn .6s cubic-bezier(.34,1.7,.64,1)}
+@keyframes dn{0%{transform:scale(0) rotate(-40deg)}60%{transform:scale(1.25) rotate(6deg)}100%{transform:scale(1)}}
+.d.new::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #fff;animation:ring .7s ease-out forwards}
+@keyframes ring{from{transform:scale(1);opacity:.9}to{transform:scale(2.1);opacity:0}}
+.pass{transition:transform .5s cubic-bezier(.16,1,.3,1)}
+.pass.full{animation:glow 1.8s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 14px 30px -14px rgba(0,0,0,.45),0 0 0 4px rgba(217,74,18,.35)}}
+.pass.bump{transform:scale(1.03) rotate(-.6deg)}
+.cf{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;z-index:5;pointer-events:none;animation:fall var(--t) cubic-bezier(.2,.6,.4,1) forwards}
+@keyframes fall{to{transform:translate(var(--x),620px) rotate(var(--r));opacity:.2}}
 .pf{display:flex;justify-content:space-between;gap:10px;border-top:1px solid rgba(255,255,255,.18);padding-top:12px}
 .code{margin-top:14px;background:#fff;border-radius:16px;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .code b{font-size:20px;letter-spacing:.06em}
 .code .o{font-size:28px;font-weight:700;color:var(--acc);letter-spacing:-.02em}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid #ececf0;font-size:15px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid #E4DED3;font-size:15px}
 .row:last-child{border:0}
-.row .s{font-size:13px;color:#8a8a8e}
+.row .s{font-size:13px;color:#667385}
 .row .v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.av{width:34px;height:34px;flex:none;border-radius:50%;background:#e3e3e8;display:grid;place-items:center;font-weight:600;font-size:14px;margin-right:10px;color:#3a3a3c}
+.av{width:34px;height:34px;flex:none;border-radius:50%;background:#E9E3D8;display:grid;place-items:center;font-weight:600;font-size:14px;margin-right:10px;color:#142D4C}
 .who{display:flex;align-items:center}
-.act{border:0;border-radius:16px;height:32px;padding:0 14px;font-weight:600;font-size:14px;cursor:pointer;background:#e9e9ee;color:var(--ink);transition:transform .15s,background .2s;flex:none}
+.act{border:0;border-radius:16px;height:32px;padding:0 14px;font-weight:600;font-size:14px;cursor:pointer;background:#E9E3D8;color:var(--ink);transition:transform .15s,background .2s;flex:none}
 .act:active{transform:scale(.94)}
 .act.go{background:var(--acc);color:#fff}
-.srch{display:flex;align-items:center;gap:8px;background:#e3e3e8;border-radius:10px;padding:0 10px;height:38px;margin-top:6px}
+.srch{display:flex;align-items:center;gap:8px;background:#E9E3D8;border-radius:10px;padding:0 10px;height:38px;margin-top:6px}
 .srch input{flex:1;border:0;background:none;outline:0;font-size:16px}
 .kp{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-radius:12px;margin-top:6px}
-.kp div{padding:12px 10px;border-right:1px solid #ececf0}.kp div:last-child{border:0}
+.kp div{padding:12px 10px;border-right:1px solid #E4DED3}.kp div:last-child{border:0}
 .kp b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.kp span{font-size:12px;color:#8a8a8e}
+.kp span{font-size:12px;color:#667385}
 .sel{width:100%;border:0;background:none;font-size:15px;padding:11px 14px;outline:0}
 .msgs{background:#fff;border-radius:12px;padding:14px;margin-top:6px}
 .bub{background:#e9e9eb;border-radius:18px;padding:9px 13px;font-size:15px;line-height:1.35;max-width:88%;white-space:pre-wrap;animation:pin .4s cubic-bezier(.16,1,.3,1)}
-.num{width:64px;border:0;text-align:right;font-size:15px;font-weight:600;background:#f2f2f7;border-radius:6px;padding:4px 6px}
+.num{width:64px;border:0;text-align:right;font-size:15px;font-weight:600;background:#F6F3EE;color:#142D4C;border-radius:6px;padding:4px 6px}
 .toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-20px);background:rgba(30,30,32,.92);backdrop-filter:blur(10px);color:#fff;font-size:15px;font-weight:500;padding:11px 18px;border-radius:14px;opacity:0;transition:opacity .3s,transform .5s cubic-bezier(.16,1,.3,1);pointer-events:none;z-index:9;max-width:90vw}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -175,10 +184,10 @@ nav a{color:var(--ink);text-decoration:none;font-weight:500;font-size:15px}
 .dark{background:var(--ink);color:#fff;padding:clamp(56px,8vw,112px) 0}
 .dg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(32px,6vw,96px);align-items:end}
 .dark h2{font-size:clamp(34px,4.4vw,56px)}
-.dark p{color:#a1a1a6;font-size:19px;margin:20px 0 0;max-width:44ch}
-.terms{list-style:none;padding:0;margin:0;border-top:1px solid #2c2c2e}
-.terms li{display:flex;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid #2c2c2e;font-size:17px}
-.terms li span:last-child{color:#a1a1a6;text-align:right}
+.dark p{color:#c3ccd8;font-size:19px;margin:20px 0 0;max-width:44ch}
+.terms{list-style:none;padding:0;margin:0;border-top:1px solid #2d4666}
+.terms li{display:flex;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid #2d4666;font-size:17px}
+.terms li span:last-child{color:#c3ccd8;text-align:right}
 @media(max-width:860px){.dg{grid-template-columns:minmax(0,1fr)}}
 footer{padding:28px 0;font-size:14px;color:var(--ink3)}
 footer .in{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
@@ -215,7 +224,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ICON={cafe:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="COL" d="M4 8h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm12 1h1.5a2.5 2.5 0 0 1 0 5H16v-1.6h1.5a.9.9 0 0 0 0-1.8H16V9ZM3 20h15v1.5H3V20Z"/></svg>',
  take:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="COL" d="M6 7h12l-1.2 13H7.2L6 7Zm3-1a3 3 0 0 1 6 0h-1.6a1.4 1.4 0 0 0-2.8 0H9Z"/></svg>'};
-const PASS={cafe:'#2b1d16',take:'#b3261e'};
+const PASS={cafe:'#142D4C',take:'#B23A0A'};
 const COPY={
  cafe:{h:'Turn first visits into <em>regulars.</em>',s:'A digital stamp card for independent cafés. Customers join in seconds from a code on the counter. You get a list of regulars you can bring back on a quiet day.',
   c1h:'They scan and join',c1p:'A small card by the till with a QR code. Name and number, and the card lives on their phone. No app to download.',
@@ -241,23 +250,23 @@ function pass(c){
  const col=PASS[S.kind],ic=ICON[S.kind].replace('COL',col);let d='';
  for(let i=0;i<S.need;i++)d+=`<div class="d ${i<c.s?'on':''} ${i===fresh?'new':''}">${ic}</div>`;
  const left=Math.max(0,S.need-c.s);
- return `<div class="pass" style="background:${col}"><div class="pt"><div class="pn">${esc(name())}</div><div style="text-align:right"><div class="pk">${S.kind==='take'?'Orders':'Stamps'}</div><div class="pv">${c.s}/${S.need}</div></div></div>
+ return `<div class="pass ${left===0?'full':''}" id="pass" style="background:${col}"><div class="pt"><div class="pn">${esc(name())}</div><div style="text-align:right"><div class="pk">${S.kind==='take'?'Orders':'Stamps'}</div><div class="pv">${c.s}/${S.need}</div></div></div>
  <div class="dots">${d}</div>
  <div class="pf"><div><div class="pk">Member</div><div class="pv">${esc(c.n)}</div></div><div style="text-align:right"><div class="pk">Reward</div><div class="pv">${left===0?'Ready now':left+' to go'}</div></div></div></div>`;
 }
 function renderC(){
  const c=S.c.find(x=>x.id===S.me),p=$('#p-c');$('#apT').textContent=c?'Your card':'Join';
- if(!c){p.innerHTML=`<p class="mini" style="margin-top:8px;font-size:15px;color:#3a3a3c">Join ${esc(name())} and your ${S.need+1}${['th'][0]} ${item()} is free.</p>
+ if(!c){p.innerHTML=`<p class="mini" style="margin-top:8px;font-size:15px;color:#142D4C">Join ${esc(name())} and your ${S.need+1}${['th'][0]} ${item()} is free.</p>
  <form id="jf" novalidate><div class="grp"><label class="fld"><span>First name</span><input id="jn" autocomplete="given-name" maxlength="30"></label><label class="fld"><span>Mobile</span><input id="jp" inputmode="tel" autocomplete="tel" placeholder="07700 900123" maxlength="16"></label></div>
  <div class="grp"><label class="tog"><span>Send me offers by text</span><input type="checkbox" id="jo"></label></div>
  <p class="mini">You can reply STOP to any text.</p><p class="err" id="je"></p><button class="btn">Add card</button></form>`;return}
  p.innerHTML=(S.kind==='take'?`<div class="code" style="margin:6px 0 14px"><div><div class="mini" style="margin:0">Next order direct</div><b>WELCOME10</b></div><div class="o">10% off</div></div>`:'')+pass(c)+
- `<p class="mini" style="margin-top:14px">Switch to Staff and add ${S.kind==='take'?'an order':'a stamp'} for ${esc(c.n)} to see it land here.</p><button class="btn lite" id="out">Join as someone else</button>`;
+ `<button class="btn" id="tapStamp" style="margin-top:14px">${c.s>=S.need?'Claim the free '+item():S.kind==='take'?'Tap to add an order':'Tap to add a stamp'}</button><p class="mini">Demo shortcut. In real life only staff can do this, from the Staff tab.</p><button class="btn lite" id="out" style="margin-top:10px">Join as someone else</button>`;
 }
 function renderS(){
  const p=$('#p-s');$('#apT').textContent='Till';
  if(!unlocked){p.innerHTML=`<form id="pf"><div class="grp"><label class="fld"><span>Staff PIN</span><input id="pin" inputmode="numeric" maxlength="6" autocomplete="off" type="password"></label></div><p class="err" id="pe"></p><button class="btn">Unlock</button></form>`;return}
- if(!$('#q'))p.innerHTML=`<div class="srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a8a8e" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Name or last 4 digits" autocomplete="off" aria-label="Find customer"></div><div class="grp" id="res"></div><button class="btn lite" id="relock">Lock</button>`;
+ if(!$('#q'))p.innerHTML=`<div class="srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#667385" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Name or last 4 digits" autocomplete="off" aria-label="Find customer"></div><div class="grp" id="res"></div><button class="btn lite" id="relock">Lock</button>`;
  const q=$('#q').value.trim().toLowerCase().replace(/\s/g,'');
  const list=S.c.filter(c=>!q||c.n.toLowerCase().includes(q)||c.p.replace(/\s/g,'').endsWith(q));
  $('#res').innerHTML=list.length?list.map(c=>{const full=c.s>=S.need;return `<div class="row"><div class="who"><span class="av">${esc(c.n[0])}</span><div><div>${esc(c.n)}</div><div class="s">•••• ${esc(c.p.replace(/\s/g,'').slice(-4))} · ${c.s}/${S.need}</div></div></div><button class="act ${full?'go':''}" data-a="${full?'redeem':'stamp'}" data-id="${c.id}">${full?'Redeem':S.kind==='take'?'+ Order':'+ Stamp'}</button></div>`}).join(''):'<div class="row"><span class="s">No match. Ask them to scan the code to join.</span></div>';
@@ -305,14 +314,21 @@ $('#p-c').addEventListener('submit',e=>{e.preventDefault();
  if(!/^(07\d{9}|\+447\d{9})$/.test(p)){$('#je').textContent='Enter a UK mobile number.';return}
  const norm=p.startsWith('+44')?'0'+p.slice(3):p;
  if(S.c.some(c=>c.p.replace(/\s/g,'')===norm)){$('#je').textContent='That number already has a card.';return}
- const id=Date.now();S.c.push({id,n,p:norm.slice(0,5)+' '+norm.slice(5),s:0,r:0,o:$('#jo').checked,last:0});S.me=id;render();toast('Card added')});
-$('#p-c').addEventListener('click',e=>{if(e.target.id==='out'){S.me=null;render()}});
+ const id=Date.now();S.c.push({id,n,p:norm.slice(0,5)+' '+norm.slice(5),s:0,r:0,o:$('#jo').checked,last:0});S.me=id;render();confetti();toast('Welcome, '+n)});
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function confetti(){if(calm)return;const scr=$('.scr'),cols=['#D94A12','#142D4C','#F2B84B','#ffffff','#E9E3D8'];
+ for(let i=0;i<46;i++){const b=document.createElement('i');b.className='cf';b.style.left=(Math.random()*100)+'%';b.style.background=cols[i%5];b.style.setProperty('--x',(Math.random()*120-60)+'px');b.style.setProperty('--r',(Math.random()*900-450)+'deg');b.style.setProperty('--t',(1.1+Math.random()*.9)+'s');b.style.animationDelay=(Math.random()*.25)+'s';scr.appendChild(b);setTimeout(()=>b.remove(),2400)}}
+$('#p-c').addEventListener('click',e=>{if(e.target.id==='out'){S.me=null;render();return}
+ if(e.target.id==='tapStamp'){const c=S.c.find(x=>x.id===S.me);if(!c)return;
+  if(c.s>=S.need){c.s=0;c.r++;render();confetti();toast('Enjoy your free '+item());return}
+  c.s++;c.last=0;fresh=c.s-1;render();const ps=$('#pass');if(ps&&!calm){ps.classList.add('bump');setTimeout(()=>ps.classList.remove('bump'),220)}
+  if(c.s>=S.need){confetti();toast('Card full. Free '+item()+' unlocked')}}});
 $('#p-s').addEventListener('submit',e=>{e.preventDefault();if($('#pin').value==='1234'){unlocked=true;$('#p-s').innerHTML='';renderS()}else $('#pe').textContent='Incorrect PIN. The demo PIN is 1234.'});
 $('#p-s').addEventListener('input',e=>{if(e.target.id==='q')renderS()});
 $('#p-s').addEventListener('click',e=>{
  if(e.target.id==='relock'){unlocked=false;renderS();return}
  const b=e.target.closest('button[data-id]');if(!b)return;const c=S.c.find(x=>x.id===+b.dataset.id);if(!c)return;
- if(b.dataset.a==='stamp'){c.s=Math.min(S.need,c.s+1);c.last=0;if(c.id===S.me)S.fresh=c.s-1;toast(`${c.n}: ${c.s} of ${S.need}`)}else{c.s=0;c.r++;c.last=0;toast(`Reward redeemed for ${c.n}`)}
+ if(b.dataset.a==='stamp'){c.s=Math.min(S.need,c.s+1);c.last=0;if(c.id===S.me)S.fresh=c.s-1;toast(`${c.n}: ${c.s} of ${S.need}`);if(c.s>=S.need)confetti()}else{c.s=0;c.r++;c.last=0;confetti();toast(`Reward redeemed for ${c.n}`)}
  renderS();save()});
 $('#p-o').addEventListener('change',e=>{if(e.target.id==='tpl'){tpl=e.target.value;renderO()}if(e.target.id==='need'){S.need=+e.target.value;render()}});
 $('#p-o').addEventListener('input',e=>{if(e.target.id==='avg'||e.target.id==='pct'){S[e.target.id]=Math.max(0,+e.target.value||0);const n=Object.values(S.codes).reduce((a,b)=>a+b,0);$('#saved').textContent='£'+Math.round(n*S.avg*S.pct/100);save()}});

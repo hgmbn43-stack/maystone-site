@@ -203,7 +203,7 @@ function rcLookupSync() {
     var r = sbFetch_('POST', 'rc_lookup?on_conflict=phone10', rows.slice(i, i + 500), { Prefer: 'resolution=merge-duplicates,return=minimal' });
     if (r.code >= 300) throw new Error('rc_lookup copy ' + r.code + ' ' + String(r.text || '').slice(0, 160));
   }
-  var d = rows.length ? sbFetch_('DELETE', 'rc_lookup?synced_at=lt.' + encodeURIComponent(now), null, { Prefer: 'return=minimal' }) : { code: 0 };
+  var d = rows.length ? sbFetch_('DELETE', 'rc_lookup?synced_at=lt.' + encodeURIComponent(now), undefined, { Prefer: 'return=minimal' }) : { code: 0 };
   var msg = rows.length + ' numbers copied' + (d.code >= 300 ? ' (old rows not cleared: ' + d.code + ')' : '');
   console.log(msg); return msg;
 }

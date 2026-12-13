@@ -116,6 +116,7 @@ function garrard_(me, a, req, lock) {
   if (a === 'grLog') { lock.waitLock(20000); return grLog_(me, staff, req); }
   if (a === 'grHistory') return grHistory_(me, staff, req);
   if (a === 'grNote') { lock.waitLock(20000); return grNote_(me, staff, req); }
+  if (a.indexOf('grs') === 0) return grsRoute_(me, staff, a, req, lock);   // lead scanner (GarrardScan.gs, 13 Dec)
   if (!staff) return { ok: false, error: 'Only the admin can do that.' };
   if (a === 'grAdmin') return grAdmin_();
   if (a === 'grSaveFirm') { lock.waitLock(20000); return grSaveFirm_(me, req); }

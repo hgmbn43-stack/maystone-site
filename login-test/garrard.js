@@ -148,7 +148,14 @@
       '<h4>Never</h4><p style="margin:0">' + esc(KIT.donts) + '</p></div></details>';
   }
   function mount(root, m, preview) {
-    css(); GR.root = root; root.classList.add('gr'); if (preview) GR.demo = true;
+    css(); root.classList.add('gr'); if (preview) GR.demo = true;
+    if (window.MSGarrardLeads) {   // 13 Dec: two lists for reps: the firms to sign up + the job leads from the daily scanner
+      root.innerHTML = '<div class="gr-view gr-switch"><button type="button" data-grv="firms" class="' + (GR.view !== 'jobs' ? 'on' : '') + '">Firms</button><button type="button" data-grv="jobs" class="' + (GR.view === 'jobs' ? 'on' : '') + '">Job leads</button></div><div class="gr-firms"' + (GR.view === 'jobs' ? ' hidden' : '') + '></div><div class="gr-jobs"' + (GR.view === 'jobs' ? '' : ' hidden') + '></div>';
+      var outer = root; root.querySelectorAll('[data-grv]').forEach(function (b) { b.onclick = function () { GR.view = b.getAttribute('data-grv'); mount(outer, m, preview); }; });
+      if (GR.view === 'jobs') { MSGarrardLeads.mountRep(root.querySelector('.gr-jobs'), !!preview); return; }
+      root = root.querySelector('.gr-firms'); root.classList.add('gr');
+    }
+    GR.root = root;
     if (!GR.firms) root.innerHTML = '<div class="ms-empty">Loading the Garrard list…</div>'; else draw();
     call('grFirms').then(function (r) {
       if (!r.ok) { root.innerHTML = '<div class="ms-empty">' + esc(r.error || 'Couldn\'t load the list.') + '</div>'; return; }
@@ -371,5 +378,5 @@
     root.querySelectorAll('[data-grtwin]').forEach(function (b) { b.onclick = function () { b.disabled = true; tCall('grtWinner', { id: b.getAttribute('data-grtwin') }).then(function (x) { if (msg(x, x.added ? x.name + ' added to the Garrard call list. Find their number.' : x.name + ' is already on the call list.')) { GR.admin = null; } b.disabled = false; }); }; });
   }
 
-  window.MSGarrard = { on: on, mount: mount, mountAdmin: mountAdmin, mountTenders: mountTenders, loadAdmin: loadAdmin, nums: nums, practice: isPractice, kit: KIT, _t: { digits: digits, demo: demo } };
+  window.MSGarrard = { css: css, on: on, mount: mount, mountAdmin: mountAdmin, mountTenders: mountTenders, loadAdmin: loadAdmin, nums: nums, practice: isPractice, kit: KIT, _t: { digits: digits, demo: demo } };
 })();

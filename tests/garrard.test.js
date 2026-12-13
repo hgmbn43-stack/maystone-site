@@ -29,10 +29,12 @@ function rc(q) {
   if (q.action === 'rcAdmin') return { ok: true, nums: { list: 700, claimed: 30, calledToday: 12, demos: 2, notInterested: 5 }, reps: [{ name: 'Rena Example', leads: 15, today: 12, demos: 2, no: 5 }], demos: [{ id: 'L9003', business: 'Example Roof (example)', trade: 'Roofer', town: 'Lancing', phone: '01632960003', contact: 'Bob', mobile: '07700900003', rep: 'Rena Example', booked: '4 Dec', callAt: '5 Dec 10:00', result: '' }], settings: RCB.set };
   return { ok: true };
 }
-let GR_LIVE = false; const GRB = { saved: [], firms: [{ id: 'G1', firm: 'Example Agents (example)', type: 'Managing agent', town: 'Hove', phone: '01632960101', tier: 'A', stage: 'To call', tries: 0, due: 0 }] };
+let GR_LIVE = false; const GRB = { lsaved: [], leads: [{ id: 'GL1', found: Date.now(), source: 'Planning', kind: 'Approved', ref: 'X 1', title: 'Single storey rear extension (example)', job: 'Extension', trades: 'building, plastering', size: 'M', place: '1 Example Road, Exampleton', km: 3, deadline: 0, council: 'Example Council', contact: 'A. Example', company: 'Example Architects (example)', caddr: '1 Example St', phone: '', email: '', link: 'https://example.org/a', score: 80, why: 'Approved', status: 'New', lastCall: 0, next: 0, by: '', spoke: '', said: '', notes: '', intro: '' }, { id: 'GL2', found: Date.now(), source: 'Planning', kind: 'Submitted (early)', ref: 'X 2', title: 'Loft conversion (example)', job: 'Loft conversion', trades: 'carpentry', size: 'M', place: '2 Example Road', km: 9, deadline: 0, council: 'Example Council', contact: '', company: 'Example Design (example)', caddr: '', phone: '', email: '', link: '', score: 50, why: 'Submitted', status: 'New', lastCall: 0, next: 0, by: '', spoke: '', said: '', notes: '', intro: '' }], saved: [], firms: [{ id: 'G1', firm: 'Example Agents (example)', type: 'Managing agent', town: 'Hove', phone: '01632960101', tier: 'A', stage: 'To call', tries: 0, due: 0 }] };
 function gr(q) {
   if (!GR_LIVE) return { ok: false, error: 'Unknown action.' };
   if (q.action === 'grFirms') return { ok: true, free: 3, firms: GRB.firms };
+  if (q.action === 'grsList') return { ok: true, statuses: ['New', 'Called', 'Interested', 'Quoting', 'Won', 'Lost', 'Overflow'], leads: GRB.leads.map(x => Object.assign({}, x)) };
+  if (q.action === 'grsSave') { GRB.lsaved.push(q); if (q.status === 'Interested' && !q.spoke) return { ok: false, error: 'Who did you speak to? It goes in the intro register.' }; const l = GRB.leads.find(x => x.id === q.id); Object.assign(l, { status: q.status || l.status, spoke: q.spoke, said: q.said, intro: q.status === 'Interested' ? 'now' : '' }); return { ok: true, lead: Object.assign({}, l) }; }
   if (q.action === 'grLog') { GRB.saved.push(q); if (q.outcome === 'Send details' && !q.cemail) return { ok: false, error: 'Add the email Harvey should send Garrard\'s details to.' }; return { ok: true, firm: Object.assign({}, GRB.firms[0], { stage: q.outcome === 'Send details' ? 'Send details' : 'Spoke', tries: 1, contact: q.contact, cemail: q.cemail, intro: 'now', introBy: 'Rena' }) }; }
   return { ok: true };
 }
@@ -96,7 +98,7 @@ async function run(b, role, device, fn) {
     const card = p.locator('.pn-card', { hasText: 'Garrard Construction' });
     check(await card.count() === 1 && !(await card.getAttribute('class')).includes('soon'), 'Garrard card is live on the test copy (not "coming soon")');
     await card.click(); await p.waitForSelector('.pn-head');
-    check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Pipeline|Tenders|Reps|Training|What reps see|Team tree' && await vis() === 'p-garrard', 'card has Pipeline, Tenders, Reps, Training, What reps see, Team tree; opens on Pipeline');
+    check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Pipeline|Leads|Tenders|Reps|Training|What reps see|Team tree' && await vis() === 'p-garrard', 'card has Pipeline, Leads, Tenders, Reps, Training, What reps see, Team tree; opens on Pipeline');
     await p.waitForSelector('#pn-p-garrard .gr-board');
     const t = await p.locator('#pn-p-garrard').innerText();
     const cols = (await p.locator('#pn-p-garrard .gr-colh b').allInnerTexts()).join('|');
@@ -144,6 +146,23 @@ async function run(b, role, device, fn) {
     check(await p.locator('#pn-p-grtenders .grt').count() === 0, '"Not for us" hides it'); await shot('g3-tenders');
     await p.locator('[data-grthide]').uncheck(); await p.locator('[data-grtmore]').first().click();
     check(/procurement@example\.com/.test(await p.locator('#pn-p-grtenders').innerText()), 'contact + notes open up');
+    await p.locator('[data-pnsub="p-grleads"]').click(); await p.waitForSelector('#pn-p-grleads .gl-card', { timeout: 5000 });
+    const lt = await p.locator('#pn-p-grleads').innerText(), lcols = (await p.locator('#pn-p-grleads .gr-colh b').allInnerTexts()).join('|');
+    check(/Practice copy/.test(lt) && lcols === 'New|Called|Interested|Quoting|Won|Overflow|Lost', 'Leads board: New → Called → Interested → Quoting → Won, plus Overflow and Lost (' + lcols + ')');
+    check(/Ryan.s capacity/.test(lt) && /Live jobs/.test(lt) && /Overflow \(for builder no.2\)/.test(lt) && /Brighton: PlanIt copy stops/.test(await p.locator('#pn-p-grleads .gl-health').innerHTML()), 'capacity tiles + scan health (Brighton flagged)');
+    check(await p.locator('#pn-p-grleads .gl-card.g').count() > 0 && await p.locator('#pn-p-grleads .gl-card.r').count() > 0, 'red/amber/green on the cards');
+    check(/carpentry 1/.test(await p.locator('[data-glcol=Overflow]').innerText()), 'Overflow shows counts by trade');
+    await p.locator('[data-glf=Tender]').click(); check(await p.locator('#pn-p-grleads .gl-card').count() === 1 && /Closes/.test(await p.locator('#pn-p-grleads').innerText()), 'filter by source: tenders with their deadline');
+    await p.locator('[data-glf=all]').click();
+    await p.locator('[data-gls=maxLive]').evaluate(e => e.closest('details').open = true); await p.locator('[data-gls=maxLive]').fill('2'); await p.locator('[data-glsetsave]').click(); await p.waitForTimeout(300);
+    check(/Full/.test(await p.locator('#pn-p-grleads .gl-cap').innerText()), 'max live jobs 2 → Ryan shows Full');
+    await p.locator('[data-glcol=New] .gl-card').first().click(); await p.waitForSelector('.ms-drawer');
+    check(/On the call/.test(await p.locator('.ms-drawer').innerText()) && await p.locator('.ms-drawer a[href*="google.com/search"]').count() === 1, 'lead card: what to say to the architect + Find their number');
+    await p.locator('.ms-drawer [data-glto=Interested]').click(); await p.waitForTimeout(300);
+    check(/speak to/.test(await p.locator('.ms-drawer .ms-err').innerText()), 'Interested needs who you spoke to');
+    await p.locator('.ms-drawer [name=spoke]').fill('Sam (architect)'); await p.locator('.ms-drawer [name=said]').fill('happy for them to price it'); await p.locator('.ms-drawer [data-glto=Interested]').click(); await p.waitForTimeout(400);
+    check(await p.locator('[data-glcol=Overflow] .gl-card').count() === 2, 'Ryan full: Interested goes to Overflow'); await shot('g4-leads');
+    await p.locator('[data-gls=maxLive]').evaluate(e => e.closest('details').open = true); await p.locator('[data-gls=maxLive]').fill(''); await p.locator('[data-glsetsave]').click(); await p.waitForTimeout(300);
     await p.locator('[data-pnsub="myview"]').click(); await p.waitForTimeout(1200);
     await p.locator('#a-myview [data-go=leads]').first().click(); await p.waitForSelector('#a-myview #gr-root .ms-lrow2', { timeout: 8000 });
     check(await p.locator('#a-myview #ms-leads').count() === 0 && await p.locator('#a-myview #gr-root .ms-lfil').count() === 1, 'What reps see: the Garrard call list (same layout as websites)');
@@ -173,6 +192,16 @@ async function run(b, role, device, fn) {
     await p.locator('.ms-drawer [data-box="Send details"] [data-grsave]').click(); await p.waitForTimeout(500);
     const sv = GRB.saved.filter(x => x.outcome === 'Send details').pop();
     check(sv && sv.contact === 'Sam' && sv.cemail === 'sam@example.com' && sv.jobsPm === '5' && sv.said === 'send it over' && sv.id === 'G1', 'Send details saves the answers with the call');
+    await p.locator('.ms-drawer .ms-x').click().catch(() => {}); await p.waitForTimeout(200);
+    await p.locator('#gr-root:visible [data-grv=jobs]').click(); await p.waitForSelector('#gr-root:visible .gr-jobs .gl-row', { timeout: 5000 });
+    const jt = await p.locator('#gr-root:visible .gr-jobs').innerText();
+    check(await p.locator('#gr-root:visible .gr-jobs .gl-row').count() === 2 && /architect or agent/.test(jt) && !/£|capacity/i.test(jt), 'Job leads: ranked list for the rep, no money or capacity');
+    await p.locator('#gr-root:visible .gr-jobs .gl-row').first().click(); await p.waitForSelector('.ms-drawer [data-glto]');
+    check(await p.locator('.ms-drawer [name=st]').count() === 0 && await p.locator('.ms-drawer [data-glto]').count() === 4, 'rep card: Interested / Called / Not for us / Save notes only');
+    await p.locator('.ms-drawer [data-glto=Interested]').click(); await p.waitForTimeout(300);
+    check(/speak to/.test(await p.locator('.ms-drawer .ms-err').innerText()), 'rep: Interested refused without a name');
+    await p.locator('.ms-drawer [name=spoke]').fill('Sam'); await p.locator('.ms-drawer [name=said]').fill('price it'); await p.locator('.ms-drawer [data-glto=Interested]').click(); await p.waitForTimeout(400);
+    const ls = GRB.lsaved.pop(); check(ls && ls.id === 'GL1' && ls.status === 'Interested' && ls.spoke === 'Sam' && ls.said === 'price it', 'rep passes the top lead on with who + what they said'); await shot('g5-rep-jobs');
     check(!calls.includes('getLeads') && !calls.includes('saveLead') && !calls.includes('grAdmin'), 'rep never loads the pipeline; trades leads untouched');
     check(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'fits a phone (no sideways scroll)');
   });

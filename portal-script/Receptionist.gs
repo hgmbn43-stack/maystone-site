@@ -189,3 +189,23 @@ function rcLookupSelfTest() {
   out.push(['made-up number found:', ask('07700 900123').found]); out.push(['wrong key found:', JSON.parse(rcLookupHttp_({ parameter: { rclookup: 'nope' }, postData: { contents: JSON.stringify({ phone: rows[0] && rows[0].Phone }) } }).getContent()).found]);
   console.log(JSON.stringify(out)); return out;
 }
+
+/* ---------- Copy for the Supabase lookup (13 Dec 2026) ----------
+   Grok can't follow the web app's 302, so the demo line uses the Supabase edge function rc-lookup instead
+   (https://rtvxprqetgqajcmcfsrx.supabase.co/functions/v1/rc-lookup). This copies ONLY last-10-digits + business + trade
+   from the "AI receptionist list" tab into table rc_lookup, and removes numbers no longer on the tab.
+   Timer: installRcLookupSync() (every 15 min). Off: removeRcLookupSync(). Uses sbFetch_ (Supabase.gs). */
+function rcLookupSync() {
+  var t = rcSheet_(true); if (!t) return 'no AI receptionist list tab';
+  var seen = {}, rows = [], now = new Date().toISOString();
+  rcRows_(t).forEach(function (o) { var k = rcKey10_(o.Phone), b = str_(o.Business, 80); if (k && b && !seen[k]) { seen[k] = 1; rows.push({ phone10: k, business: b, trade: str_(o.Trade, 40), synced_at: now }); } });
+  for (var i = 0; i < rows.length; i += 500) {
+    var r = sbFetch_('POST', 'rc_lookup?on_conflict=phone10', rows.slice(i, i + 500), { Prefer: 'resolution=merge-duplicates,return=minimal' });
+    if (r.code >= 300) throw new Error('rc_lookup copy ' + r.code + ' ' + String(r.text || '').slice(0, 160));
+  }
+  var d = rows.length ? sbFetch_('DELETE', 'rc_lookup?synced_at=lt.' + encodeURIComponent(now), null, { Prefer: 'return=minimal' }) : { code: 0 };
+  var msg = rows.length + ' numbers copied' + (d.code >= 300 ? ' (old rows not cleared: ' + d.code + ')' : '');
+  console.log(msg); return msg;
+}
+function installRcLookupSync() { removeRcLookupSync(); ScriptApp.newTrigger('rcLookupSync').timeBased().everyMinutes(15).create(); return 'rc lookup copy every 15 min'; }
+function removeRcLookupSync() { var n = 0; ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'rcLookupSync') { ScriptApp.deleteTrigger(t); n++; } }); return n + ' removed'; }

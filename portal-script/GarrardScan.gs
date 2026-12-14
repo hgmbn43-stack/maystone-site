@@ -34,7 +34,8 @@ var GRS_COLS = ['Lead ID', 'Found', 'Source', 'Kind', 'Ref', 'Title', 'Job type'
 var GRS_STATUS = ['New', 'Called', 'Interested', 'Quoting', 'Won', 'Lost', 'Overflow'];
 var GRS_REP_SET = ['Called', 'Interested', 'Lost'];                 // what a rep can move a lead to
 var GRS_HOME = [50.8356, -0.3420];                                  // Garrard, 1 Downlands Close, Sompting BN15 0JL
-var GRS_DEF = { maxLive: '', maxMonth: '', full: false, radiusM: 25, radiusS: 10, days: 3, maxTender: 300000 };   // maxTender: bigger public contracts are main-contractor work (first live dry run 14 Dec showed a £45m one)
+// days: PlanIt runs a few days behind the councils (14 Dec: newest Adur & Worthing decision was 9 Dec), so look back 10 days; repeats are skipped by ref.
+var GRS_DEF = { maxLive: '', maxMonth: '', full: false, radiusM: 25, radiusS: 10, days: 10, maxTender: 300000 };   // maxTender: bigger public contracts are main-contractor work (first live dry run 14 Dec showed a £45m one)
 var GRS_PLANIT = 'https://www.planit.org.uk/api/applics/json';
 var GRS_AREAS = ['Adur and Worthing', 'Arun', 'Chichester', 'Crawley', 'Horsham', 'Mid Sussex', 'Lewes', 'Eastbourne', 'Wealden',
   'Hastings', 'South Downs', 'Brighton', 'Rother'];

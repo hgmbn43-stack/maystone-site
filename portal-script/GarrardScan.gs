@@ -34,7 +34,7 @@ var GRS_COLS = ['Lead ID', 'Found', 'Source', 'Kind', 'Ref', 'Title', 'Job type'
 var GRS_STATUS = ['New', 'Called', 'Interested', 'Quoting', 'Won', 'Lost', 'Overflow'];
 var GRS_REP_SET = ['Called', 'Interested', 'Lost'];                 // what a rep can move a lead to
 var GRS_HOME = [50.8356, -0.3420];                                  // Garrard, 1 Downlands Close, Sompting BN15 0JL
-var GRS_DEF = { maxLive: '', maxMonth: '', full: false, radiusM: 25, radiusS: 10, days: 3 };
+var GRS_DEF = { maxLive: '', maxMonth: '', full: false, radiusM: 25, radiusS: 10, days: 3, maxTender: 300000 };   // maxTender: bigger public contracts are main-contractor work (first live dry run 14 Dec showed a £45m one)
 var GRS_PLANIT = 'https://www.planit.org.uk/api/applics/json';
 var GRS_AREAS = ['Adur and Worthing', 'Arun', 'Chichester', 'Crawley', 'Horsham', 'Mid Sussex', 'Lewes', 'Eastbourne', 'Wealden',
   'Hastings', 'South Downs', 'Brighton', 'Rother'];
@@ -151,6 +151,7 @@ function grsTenders_(s) {
     .map(function (o) {
       var title = String(o.Title || ''), v = Number(o['Value £'] || 0);
       if (GRS_SPECIALIST.test(title) && !GRS_BUILD.test(title) && !/repair|maintenance|void/i.test(title)) return null;
+      if (v && Number(s.maxTender || GRS_DEF.maxTender) && v > Number(s.maxTender || GRS_DEF.maxTender)) return null;
       var size = v >= 50000 ? 'L' : v >= 15000 ? 'M' : v > 0 ? 'S' : 'M', c = grsClassify_(title, ''), dl = o['Bids close'] || o['Engagement by'] || o['Tender expected'] || '';
       return { 'Source': 'Tender', 'Kind': o.Kind === 'Open now' ? 'Open tender' : 'Tender coming up', 'Ref': 'Tender ' + String(o['Notice ID']), 'Title': str_(title, 300),
         'Job type': c.job || str_(o['Work type'], 60) || 'Repairs / maintenance', 'Trades': c.trades || 'building, plastering, carpentry, plumbing, decorating', 'Size': size, 'Value £': v || '',

@@ -39,7 +39,7 @@ var GRS_DEF = { maxLive: '', maxMonth: '', full: false, radiusM: 25, radiusS: 10
 var GRS_PLANIT = 'https://www.planit.org.uk/api/applics/json';
 var GRS_AREAS = ['Adur and Worthing', 'Arun', 'Chichester', 'Crawley', 'Horsham', 'Mid Sussex', 'Lewes', 'Eastbourne', 'Wealden',
   'Hastings', 'South Downs', 'Brighton', 'Rother'];
-var GRS_STALE = {};   // was Brighton + Rother (PlanIt copies stop Feb / Jul 2026): read direct since 14 Dec, see GRS_DIRECT
+var GRS_STALE = { 'Brighton': 'not covered: PlanIt copy stops Feb 2026 and the council site blocks automated reads', 'Rother': 'not covered: PlanIt copy stops Jul 2026 and the council site blocks automated reads' };
 /* Never Garrard: noise and specialist-only work (unless the same description also has real building work). */
 var GRS_NOISE = /(adjoining authorit|neighbouring authorit|consultation from|approval of details reserved|details reserved by condition|discharge of condition|non[- ]material amendment|variation of condition|removal of condition|lawful(ness)? (development )?certificate for (an )?existing|existing use|\btrees?\b|\btpo\b|\bfell(ing)?\b|crown (lift|reduc)|hedge|dropped kerb|vehicle crossover|telecom|\bmast\b|antenna|satellite dish|prior notification.*(agricultur|telecom|demolition))/i;
 var GRS_SPECIALIST = /(re-?roof|roof covering|roof tiles|replacement roof|solar|photovoltaic|\bpv\b|heat pump|ev charg|electric(al)? (works|upgrade|rewire)|rewir|boiler|heating system|drainage|groundworks?|piling|demolition of|swimming pool|lift (installation|replacement)|fence|fencing|gates?\b|cladding replacement|window replacement|replacement windows|upvc windows)/i;
@@ -133,6 +133,7 @@ function grsPlanning_(s, areas) {
       catch (e) { health[area] = 'direct read failed: ' + String(e && e.message || e).slice(0, 80); }
       return;
     }
+    if (GRS_STALE[area]) { health[area] = GRS_STALE[area]; return; }   // PlanIt's copy is stale: don't spend requests on it
     ['decided_start=' + since, 'start_date=' + since].forEach(function (q) {
       for (var page = 1; page <= 5 && !limited; page++) {
         var j = grsFetch_(GRS_PLANIT + '?auth=' + encodeURIComponent(area) + '&' + q + '&pg_sz=200&page=' + page);
@@ -145,7 +146,7 @@ function grsPlanning_(s, areas) {
       }
       Utilities.sleep(3000);
     });
-    if (!health[area]) health[area] = GRS_STALE[area] ? GRS_STALE[area] + ' (direct read not built yet)' : got + ' read' + (newest ? ', newest ' + newest : '');
+    if (!health[area]) health[area] = GRS_STALE[area] ? GRS_STALE[area] : got + ' read' + (newest ? ', newest ' + newest : '');
   });
   return { leads: out, health: health, dropped: dropped, limited: limited };
 }
@@ -191,7 +192,9 @@ function grsCompanies_(s) {
    url, _km, other_fields:{agent_name, agent_company, agent_address, agent_phone, agent_email}}) so grsFromPlanit_ does the rest.
    Only applications that pass the job filter get their detail pages read. Applications already on the board aren't re-read
    (except a submitted one that's now in the decided list). Read-only; public pages; a few requests a day. */
-var GRS_DIRECT = { 'Brighton': grsBrighton_, 'Rother': grsRother_ };
+/* 14 Dec: both councils' bot protection refuses Google's servers (Brighton 403, Rother captcha). We don't route around that.
+   Readers kept for if a council allows it (or for parsing their alert emails); OFF until then. */
+var GRS_DIRECT = {};   // e.g. { 'Brighton': grsBrighton_, 'Rother': grsRother_ }
 function grsHttp_(url, opt) {
   opt = opt || {}; var o = { muteHttpExceptions: true, followRedirects: opt.follow !== false, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Maystone lead scanner; harvey@maystone.uk)' } };
   if (opt.cookie) o.headers.Cookie = opt.cookie; if (opt.payload) { o.method = 'post'; o.payload = opt.payload; o.contentType = 'application/x-www-form-urlencoded'; }
@@ -361,8 +364,6 @@ function grsScan() {
 }
 /** Editor: what the scan would add for ONE area (default Adur and Worthing). Writes nothing. Logs no names, only counts + job types. */
 function grsDry(area) { var r = grsRun_(true, { areas: [area || 'Adur and Worthing'], extras: true }); Logger.log(JSON.stringify(r.sum)); Logger.log(r.leads.slice(0, 15).map(function (L) { return L.Score + ' · ' + L.Kind + ' · ' + L['Job type'] + ' · ' + L.Size + ' · ' + (L.Km === '' ? '?' : L.Km + ' km') + ' · ' + (L['Contact company'] || L.Contact ? 'has agent' : 'no agent'); }).join('\n')); return r.sum; }
-function grsDryBrighton() { return grsDry('Brighton'); }   // editor: check the direct reads from Google's servers (writes nothing)
-function grsDryRother() { return grsDry('Rother'); }
 function installGarrardScan() { removeGarrardScan(); ScriptApp.newTrigger('grsScan').timeBased().everyMinutes(15).create(); return 'Garrard lead scan on (every 15 min from 06:00, one council at a time, done by ~09:30)'; }
 function removeGarrardScan() { ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'grsScan') ScriptApp.deleteTrigger(tr); }); return 'Garrard lead scan off'; }
 

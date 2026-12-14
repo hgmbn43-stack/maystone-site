@@ -86,36 +86,35 @@ feed['Horsham'] = [app({ uid: 'H1', area: 'Horsham', desc: 'Single storey rear e
 let r = ctx.grsRun_(true);
 check(r.sum.dry && !tabs['Garrard leads'], 'dry run writes nothing');
 const refs = r.leads.map(l => l.Ref.split(' ').pop()).sort().join(',');
-check(refs === 'A1,A2,A5,BH2026/00001,H2,RR/2026/0007/P', 'kept A1 A2 A5 H2 + Brighton + Rother (dropped far-small, roofing, same-address, refused, far-medium): got ' + refs);
+check(refs === 'A1,A2,A5,H2', 'kept A1 A2 A5 H2 (dropped far-small, roofing, same-address, refused, far-medium): got ' + refs);
 r = ctx.grsRun_(false);
 const sh = tabs['Garrard leads'], head = sh.g[0], rows = sh.g.slice(1).map(x => Object.fromEntries(head.map((h, i) => [h, x[i]])));
-check(rows.length === 6 && rows.every(x => x.Status === 'New' && /^GL\d+$/.test(x['Lead ID'])), 'scan adds 4 leads, status New, IDs GL…');
+check(rows.length === 4 && rows.every(x => x.Status === 'New' && /^GL\d+$/.test(x['Lead ID'])), 'scan adds 4 leads, status New, IDs GL…');
 const a5 = rows.find(x => /A5$/.test(x.Ref)), a2 = rows.find(x => /A2$/.test(x.Ref)), h2 = rows.find(x => /H2$/.test(x.Ref));
 check(a5.Kind === 'Submitted (early)' && rows.find(x => /A1$/.test(x.Ref)).Kind === 'Approved', 'approved vs submitted (early) kinds');
 check(a2.Score > h2.Score, 'close large job from a repeat architect outranks a far one with no agent');
 check(a2['Contact company'] === 'Repeat Design Ltd' && a2.Trades.indexOf('plumbing') !== -1 && a2.Size === 'L', 'architect company, trades, size on the row');
 check(rows.every(x => x['Value £'] === ''), 'planning leads carry no made-up £ value');
-check(!JSON.stringify(sh.g.filter(x => !/BH2026\/00001/.test(x.join('|')))).match(/0\d{9,10}/), 'no phone numbers invented (only the one Brighton publishes)');
+check(!JSON.stringify(sh.g).match(/0\d{9,10}/), 'no phone numbers invented');
 // second run: nothing new; A5 approved since → moves to Approved
 feed['Adur and Worthing'].find(x => x.uid === 'A5').app_state = 'Permitted';
 r = ctx.grsRun_(false);
 const rows2 = sh.g.slice(1).map(x => Object.fromEntries(head.map((h, i) => [h, x[i]])));
-check(r.sum.added === 0 && rows2.length === 6, 'second run adds nothing (dedupe by ref)');
+check(r.sum.added === 0 && rows2.length === 4, 'second run adds nothing (dedupe by ref)');
 check(rows2.find(x => /A5$/.test(x.Ref)).Kind === 'Approved' && r.sum.updated === 1, 'submitted lead moves to Approved when the council decides');
-check(fetched.every(u => /planit\.org\.uk.*pg_sz=200|brighton-hove\.gov\.uk|online\.rother\.gov\.uk|postcodes\.io/.test(u)) && !fetched.some(u => /planit.*auth=(Brighton|Rother)/.test(u)), 'reads PlanIt, Brighton + Rother direct, postcodes.io; never PlanIt for Brighton/Rother (Companies House skipped without a key)');
-{ const bh = rows2.find(x => /^Brighton BH2026\/00001$/.test(x.Ref)), ro = rows2.find(x => /^Rother RR\/2026\/0007\/P$/.test(x.Ref));
-  check(bh && bh.Kind === 'Approved' && bh['Contact company'] === 'Example Design Studio Ltd' && bh.Phone === '01273000000' && bh.Email === 'hello@example.com' && bh.Km === 13.8, 'Brighton direct: approved extension with the architect, phone, email, km from the postcode');
-  check(!rows2.some(x => /BH2026\/0000[23]/.test(x.Ref)), 'Brighton: trees dropped, refused loft dropped');
-  check(ro && ro.Kind === 'Approved' && ro['Contact company'] === 'Example Rye Architects' && ro.Contact === 'A Example' && ro.Km === 10 && ro.Size === 'L', 'Rother direct: approved two-storey with agent + company, km from the grid reference');
-  check(!rows2.some(x => /\/NA$/.test(x.Ref)), 'Rother: other councils\' consultations (/NA) dropped');
-  check(/read direct/.test(r.sum.health.Brighton) && /read direct/.test(r.sum.health.Rother), 'health says Brighton + Rother are read direct'); }
+check(fetched.every(u => /planit\.org\.uk.*pg_sz=200/.test(u)) && !fetched.some(u => /auth=(Brighton|Rother)|brighton-hove|rother\.gov/.test(u)), 'reads PlanIt only; Brighton + Rother skipped (stale copy, council sites block automated reads)');
+check(/not covered/.test(r.sum.health.Brighton) && /not covered/.test(r.sum.health.Rother), 'board says Brighton + Rother are not covered');
+// the direct readers are OFF (GRS_DIRECT empty) but kept working, in case a council allows it
+{ const sv = ctx.grsSettings_(), b = ctx.grsBrighton_(sv), ro = ctx.grsRother_(sv), bh = b.records[0], rr = ro.records[0];
+  check(b.records.length === 1 && bh.app_state === 'Permitted' && bh.other_fields.agent_company === 'Example Design Studio Ltd' && bh.other_fields.agent_phone === '01273 000000' && bh._km === 13.8, 'Brighton reader (off): approved extension, architect + phone, km from postcode; trees + refused dropped');
+  check(ro.records.length === 1 && rr.other_fields.agent_company === 'Example Rye Architects' && rr._km === 10, 'Rother reader (off): agent + company, km from grid ref; /NA consultations dropped'); }
 check(ctx.grsClassify_('Adjoining Authority Consultation - Arun DC - Erection of 2 No. semi-detached dwellings').no, 'adjoining authority consultations dropped');
 // actions
 const kyle = { Email: 'kyle@example.com', Name: 'Kyle', offers: ['Garrard Construction'] }, harvey = { Email: 'h@example.com', Name: 'Harvey', staff: true, admin: true }, other = { Email: 'x@example.com', Name: 'X', offers: ['HGM Leads'] };
 const lock = { waitLock: () => {} }, act = (me, a, q) => ctx.garrard_(me, a, q || {}, lock);
 check(act(other, 'grsList').ok === false, 'rep not on Garrard: refused');
 let L = act(kyle, 'grsList');
-check(L.ok && L.leads.length === 6 && L.leads.every(x => x.value === undefined) && !L.capacity, 'Kyle sees the 6 new leads, no money, no capacity');
+check(L.ok && L.leads.length === 4 && L.leads.every(x => x.value === undefined) && !L.capacity, 'Kyle sees the 4 new leads, no money, no capacity');
 check(L.leads[0].score >= L.leads[L.leads.length - 1].score, 'ranked best first');
 const top = L.leads[0].id;
 { const e = act(kyle, 'grsSave', { id: top, status: 'Interested', said: 'send me details' }); check(/speak/i.test(e.error || ''), 'Interested needs who you spoke to: ' + JSON.stringify(e).slice(0, 120)); }

@@ -33,15 +33,15 @@ var GRS_COLS = ['Lead ID', 'Found', 'Source', 'Kind', 'Ref', 'Title', 'Job type'
   'Last call', 'Called by', 'Spoke to', 'What they said', 'Next date', 'Notes', 'Intro date', 'Intro by', 'Firm ID', 'Job ID', 'Updated'];
 var GRS_STATUS = ['New', 'Called', 'Interested', 'Quoting', 'Won', 'Lost', 'Overflow'];
 var GRS_REP_SET = ['Called', 'Interested', 'Lost'];                 // what a rep can move a lead to
-var GRS_HOME = [50.8356, -0.3420];                                  // Garrard, 1 Downlands Close, Sompting BN15 0JL
+var GRS_HOME = [50.836657, -0.335351], GRS_HOME_EN = [517312, 105446];   // Garrard, 1 Downlands Close, Sompting BN15 0JL (postcodes.io)
 // days: PlanIt runs a few days behind the councils (14 Dec: newest Adur & Worthing decision was 9 Dec), so look back 10 days; repeats are skipped by ref.
 var GRS_DEF = { maxLive: '', maxMonth: '', full: false, radiusM: 25, radiusS: 10, days: 10, maxTender: 300000 };   // maxTender: bigger public contracts are main-contractor work (first live dry run 14 Dec showed a £45m one)
 var GRS_PLANIT = 'https://www.planit.org.uk/api/applics/json';
 var GRS_AREAS = ['Adur and Worthing', 'Arun', 'Chichester', 'Crawley', 'Horsham', 'Mid Sussex', 'Lewes', 'Eastbourne', 'Wealden',
   'Hastings', 'South Downs', 'Brighton', 'Rother'];
-var GRS_STALE = { 'Brighton': 'PlanIt copy stops Feb 2026', 'Rother': 'PlanIt copy stops Jul 2026' };
+var GRS_STALE = {};   // was Brighton + Rother (PlanIt copies stop Feb / Jul 2026): read direct since 14 Dec, see GRS_DIRECT
 /* Never Garrard: noise and specialist-only work (unless the same description also has real building work). */
-var GRS_NOISE = /(approval of details reserved|details reserved by condition|discharge of condition|non[- ]material amendment|variation of condition|removal of condition|lawful(ness)? (development )?certificate for (an )?existing|existing use|\btrees?\b|\btpo\b|\bfell(ing)?\b|crown (lift|reduc)|hedge|dropped kerb|vehicle crossover|telecom|\bmast\b|antenna|satellite dish|prior notification.*(agricultur|telecom|demolition))/i;
+var GRS_NOISE = /(adjoining authorit|neighbouring authorit|consultation from|approval of details reserved|details reserved by condition|discharge of condition|non[- ]material amendment|variation of condition|removal of condition|lawful(ness)? (development )?certificate for (an )?existing|existing use|\btrees?\b|\btpo\b|\bfell(ing)?\b|crown (lift|reduc)|hedge|dropped kerb|vehicle crossover|telecom|\bmast\b|antenna|satellite dish|prior notification.*(agricultur|telecom|demolition))/i;
 var GRS_SPECIALIST = /(re-?roof|roof covering|roof tiles|replacement roof|solar|photovoltaic|\bpv\b|heat pump|ev charg|electric(al)? (works|upgrade|rewire)|rewir|boiler|heating system|drainage|groundworks?|piling|demolition of|swimming pool|lift (installation|replacement)|fence|fencing|gates?\b|cladding replacement|window replacement|replacement windows|upvc windows)/i;
 var GRS_BUILD = /(extension|loft|dormer|conversion|convert|refurb|fit[- ]?out|alteration|outbuilding|annexe|garden room|erection of (a|one|1|two|2) |change of use|shopfront|shop front|internal|kitchen|bathroom|remodel|reconfigur|garage)/i;
 /* Job types in order: first match wins. [name, test, size S/M/L, trades] */
@@ -113,14 +113,14 @@ function grsFetch_(url) {
 function grsFromPlanit_(r, area, s) {
   var o = r.other_fields || {}, c = grsClassify_(r.description, r.app_type || o.application_type);
   if (c.no) return { drop: c.no };
-  var km = grsKm_(r.location_y != null ? r.location_y : o.lat, r.location_x != null ? r.location_x : o.lng);
+  var km = r._km !== undefined ? r._km : grsKm_(r.location_y != null ? r.location_y : o.lat, r.location_x != null ? r.location_x : o.lng);
   if (!grsSizeOk_(c.size, km, s)) return { drop: 'too small for the distance' };
   var st = String(r.app_state || ''), kind = c.kind || (st === 'Permitted' || st === 'Conditions' ? 'Approved' : st === 'Undecided' ? 'Submitted (early)' : '');
   if (!kind) return { drop: st.toLowerCase() || 'decided' };
   return { lead: { 'Source': 'Planning', 'Kind': kind, 'Ref': String(r.area_name || area) + ' ' + String(r.uid || r.reference || r.name || ''), 'Title': str_(r.description, 300),
     'Job type': c.job, 'Trades': c.trades, 'Size': c.size, 'Value £': '', 'Place': str_(r.address, 160), 'Postcode': grsPc_(r.postcode || r.address), 'Km': km == null ? '' : km,
     'Deadline': '', 'Council': str_(r.area_name || area, 60), 'Contact': str_(o.agent_name, 100), 'Contact company': str_(o.agent_company, 120), 'Contact address': str_(o.agent_address, 200),
-    'Phone': '', 'Email': '', 'Link': str_(r.url || r.link, 300), 'Why': (kind === 'Approved' ? 'Approved ' + String(r.decided_date || '') : 'Submitted ' + String(r.start_date || '')) + ' · ' + c.job } };
+    'Phone': grDigits_(o.agent_phone), 'Email': str_(o.agent_email, 120), 'Link': str_(r.url || r.link, 300), 'Why': (kind === 'Approved' ? 'Approved ' + String(r.decided_date || '') : 'Submitted ' + String(r.start_date || '')) + ' · ' + c.job } };
 }
 /** Planning for every Sussex area: decided in the last few days + newly submitted. Returns {leads, health, dropped}. */
 function grsPlanning_(s, areas) {
@@ -128,6 +128,11 @@ function grsPlanning_(s, areas) {
   (areas || GRS_AREAS).forEach(function (area) {
     var got = 0, newest = '';
     if (limited) return;
+    if (GRS_DIRECT[area]) {   // council read direct (PlanIt's copy is stale)
+      try { var dr = GRS_DIRECT[area](s); dr.records.forEach(function (r) { var x = grsFromPlanit_(r, area, s); if (x.lead) out.push(x.lead); else dropped[x.drop] = (dropped[x.drop] || 0) + 1; }); Object.keys(dr.dropped).forEach(function (k) { dropped[k] = (dropped[k] || 0) + dr.dropped[k]; }); health[area] = 'read direct: ' + dr.listed + ' listed, ' + dr.records.length + ' checked'; }
+      catch (e) { health[area] = 'direct read failed: ' + String(e && e.message || e).slice(0, 80); }
+      return;
+    }
     ['decided_start=' + since, 'start_date=' + since].forEach(function (q) {
       for (var page = 1; page <= 5 && !limited; page++) {
         var j = grsFetch_(GRS_PLANIT + '?auth=' + encodeURIComponent(area) + '&' + q + '&pg_sz=200&page=' + page);
@@ -178,6 +183,109 @@ function grsCompanies_(s) {
       'Phone': '', 'Email': '', 'Link': 'https://find-and-update.company-information.service.gov.uk/company/' + it.company_number, 'Why': 'Incorporated ' + String(it.date_of_creation || '') + ' · SIC ' + (it.sic_codes || []).join(' ') });
   });
   return { leads: out, note: out.length + ' Sussex of ' + items.length };
+}
+
+
+/* ---------- councils read direct (PlanIt's copy is stale) ----------
+   Both return PlanIt-shaped records ({uid, area_name, app_state, description, address, postcode, decided_date, start_date,
+   url, _km, other_fields:{agent_name, agent_company, agent_address, agent_phone, agent_email}}) so grsFromPlanit_ does the rest.
+   Only applications that pass the job filter get their detail pages read. Applications already on the board aren't re-read
+   (except a submitted one that's now in the decided list). Read-only; public pages; a few requests a day. */
+var GRS_DIRECT = { 'Brighton': grsBrighton_, 'Rother': grsRother_ };
+function grsHttp_(url, opt) {
+  opt = opt || {}; var o = { muteHttpExceptions: true, followRedirects: opt.follow !== false, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Maystone lead scanner; harvey@maystone.uk)' } };
+  if (opt.cookie) o.headers.Cookie = opt.cookie; if (opt.payload) { o.method = 'post'; o.payload = opt.payload; o.contentType = 'application/x-www-form-urlencoded'; }
+  var r = UrlFetchApp.fetch(url, o), h = r.getAllHeaders ? r.getAllHeaders() : {}, sc = h['Set-Cookie'] || h['set-cookie'] || [];
+  if (!Array.isArray(sc)) sc = [sc];
+  return { code: r.getResponseCode(), text: r.getContentText(), cookies: sc.map(function (c) { return String(c).split(';')[0]; }).filter(Boolean) };
+}
+function grsJar_(jar, add) { (add || []).forEach(function (c) { var k = c.split('=')[0]; jar = jar.filter(function (x) { return x.split('=')[0] !== k; }); jar.push(c); }); return jar; }
+function grsTxt_(h) { return String(h || '').replace(/<br\s*\/?>/gi, ', ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim(); }
+function grsMondays_(n, fmt) { var out = [], d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); for (var i = 0; i < n; i++) { out.push(Utilities.formatDate(new Date(d.getTime() - i * 7 * 86400000), 'Europe/London', fmt)); } return out; }
+function grsKmEN_(e, n) { e = Number(e); n = Number(n); return isFinite(e) && isFinite(n) && e > 0 && n > 0 ? Math.round(Math.sqrt(Math.pow(e - GRS_HOME_EN[0], 2) + Math.pow(n - GRS_HOME_EN[1], 2)) / 100) / 10 : null; }
+function grsPcKm_(pcs) {   // postcode → km from Sompting via postcodes.io (free, no key), 100 at a time
+  var out = {}, list = pcs.filter(function (p, i) { return p && pcs.indexOf(p) === i; });
+  for (var i = 0; i < list.length; i += 100) {
+    try { var r = UrlFetchApp.fetch('https://api.postcodes.io/postcodes', { method: 'post', contentType: 'application/json', payload: JSON.stringify({ postcodes: list.slice(i, i + 100) }), muteHttpExceptions: true });
+      if (r.getResponseCode() === 200) (JSON.parse(r.getContentText()).result || []).forEach(function (x) { if (x.result) out[x.query] = grsKmEN_(x.result.eastings, x.result.northings); }); } catch (e) {}
+  }
+  return out;
+}
+function grsBoardRefs_() { var m = {}; try { grRows_(grsTab_(true), 'Lead ID').forEach(function (o) { m[String(o.Ref)] = String(o.Kind || ''); }); } catch (e) {} return m; }
+function grsDecision_(d) {
+  d = String(d || '');
+  if (/refus|withdr|declin|invalid|not lawful|dismiss/i.test(d)) return 'Rejected';
+  if (/approv|grant|permit|not required|lawful|allowed/i.test(d)) return 'Permitted';
+  if (/objection|no comment|observations|completed|raise no|consult/i.test(d)) return 'Consultation';
+  return d ? 'Other' : 'Undecided';
+}
+/** Brighton & Hove: Idox Public Access weekly lists (decided + validated, this week + last), then summary + contacts tabs. */
+function grsBrighton_(s) {
+  var base = 'https://publicaccess.brighton-hove.gov.uk/online-applications', known = grsBoardRefs_(), recs = [], dropped = {}, listed = 0, seen = {};
+  grsMondays_(2, 'dd MMM yyyy').forEach(function (wk) {
+    ['DC_Decided', 'DC_Validated'].forEach(function (dt) {
+      var g = grsHttp_(base + '/search.do?action=weeklyList'), jar = grsJar_([], g.cookies), csrf = (g.text.match(/name="_csrf"\s+value="([^"]+)"/) || [])[1];
+      if (!csrf) throw new Error('Brighton weekly list blocked (' + g.code + ')');
+      var p = grsHttp_(base + '/weeklyListResults.do?action=firstPage', { cookie: jar.join('; '), payload: { _csrf: csrf, 'searchCriteria.parish': '', 'searchCriteria.ward': '', week: wk, dateType: dt, searchType: 'Application' } });
+      jar = grsJar_(jar, p.cookies);
+      var pg = grsHttp_(base + '/pagedSearchResults.do?action=page&searchCriteria.page=1&searchCriteria.resultsPerPage=100', { cookie: jar.join('; ') }), html = /searchresult/.test(pg.text) ? pg.text : p.text;
+      var re = /<li class="searchresult">([\s\S]*?)<\/li>/g, m;
+      while ((m = re.exec(html))) {
+        var li = m[1], key = (li.match(/keyVal=([A-Z0-9]+)/) || [])[1], desc = grsTxt_((li.match(/summaryLinkTextClamp">([\s\S]*?)<\/div>/) || [])[1]),
+          addr = grsTxt_((li.match(/<p class="address">([\s\S]*?)<\/p>/) || [])[1]), ref = (grsTxt_((li.match(/<p class="metaInfo">([\s\S]*?)<\/p>/) || [])[1]).match(/Ref\. No:\s*(\S+)/) || [])[1] || key;
+        if (!key || seen[ref]) continue; seen[ref] = 1; listed++;
+        var c = grsClassify_(desc, ''); if (c.no) { dropped[c.no] = (dropped[c.no] || 0) + 1; continue; }
+        var old = known['Brighton ' + ref]; if (old && !(dt === 'DC_Decided' && /^Submitted/.test(old))) continue;
+        var state = 'Undecided', dec = '', got = '';
+        if (dt === 'DC_Decided') {
+          Utilities.sleep(400);
+          var sm = grsHttp_(base + '/applicationDetails.do?activeTab=summary&keyVal=' + key, { cookie: jar.join('; ') }).text, f = {};
+          sm.replace(/<th[^>]*>\s*([\s\S]*?)\s*<\/th>\s*<td[^>]*>\s*([\s\S]*?)\s*<\/td>/g, function (z, k, v) { f[grsTxt_(k)] = grsTxt_(v); });
+          state = grsDecision_(f.Decision); dec = f['Decision Issued Date'] || ''; got = f['Application Validated'] || '';
+          if (state !== 'Permitted') { dropped[state === 'Rejected' ? 'Rejected' : 'not approved'] = (dropped[state === 'Rejected' ? 'Rejected' : 'not approved'] || 0) + 1; continue; }
+        }
+        Utilities.sleep(400);
+        var ct = grsHttp_(base + '/applicationDetails.do?activeTab=contacts&keyVal=' + key, { cookie: jar.join('; ') }).text, ag = (ct.match(/<div class="agents">([\s\S]*?)<\/div>/) || [])[1] || '', af = {};
+        ag.replace(/<th[^>]*>\s*([\s\S]*?)\s*<\/th>\s*<td[^>]*>\s*([\s\S]*?)\s*<\/td>/g, function (z, k, v) { af[grsTxt_(k).toLowerCase()] = grsTxt_(v); });
+        var who = grsTxt_((ag.match(/<p>([\s\S]*?)<\/p>/) || [])[1]), firm = /\b(ltd|limited|llp|architect|design|planning|associates|studio|consult|surveyor|partnership|& co)\b/i.test(who);
+        recs.push({ uid: ref, area_name: 'Brighton', app_state: state, app_type: '', description: desc, address: addr, postcode: grsPc_(addr), decided_date: dec, start_date: got,
+          url: base + '/applicationDetails.do?activeTab=summary&keyVal=' + key,
+          other_fields: { agent_name: firm ? '' : who, agent_company: firm ? who : '', agent_address: '', agent_phone: af.phone || af.telephone || '', agent_email: af['e-mail'] || af.email || '' } });
+      }
+      Utilities.sleep(800);
+    });
+  });
+  var km = grsPcKm_(recs.map(function (r) { return r.postcode; })); recs.forEach(function (r) { r._km = km[r.postcode] !== undefined ? km[r.postcode] : null; });
+  return { records: recs, dropped: dropped, listed: listed };
+}
+/** Rother: council weekly lists (determined + received, this week + last), then the application page for the agent + grid reference. */
+function grsRother_(s) {
+  var base = 'https://online.rother.gov.uk/planning/index.html', known = grsBoardRefs_(), recs = [], dropped = {}, listed = 0, seen = {};
+  grsMondays_(2, 'dd/MM/yyyy').forEach(function (wk) {
+    ['getDeterminedWeeklyList', 'getReceivedWeeklyList'].forEach(function (fa) {
+      var t = grsHttp_(base + '?fa=' + fa, { payload: { week: wk, fa: fa } }).text;
+      if (!/data-label="Proposal"/.test(t) && !/<tbody/.test(t)) throw new Error('Rother weekly list didn\'t load');
+      var re = /<tr>([\s\S]*?)<\/tr>/g, m;
+      while ((m = re.exec(t))) {
+        var f = {}; m[1].replace(/<td data-label="([^"]+)"[^>]*>([\s\S]*?)<\/td>/g, function (z, k, v) { f[k] = grsTxt_(v); });
+        var id = (m[1].match(/getApplication&(?:amp;)?id=(\d+)/) || [])[1], ref = f.Application; if (!ref || !id || seen[ref]) continue; seen[ref] = 1; listed++;
+        if (/\/(NA|LBC|DPO|CON|DOC|NMA|TPO|TCA|ADV)$/i.test(ref)) { dropped['not a build'] = (dropped['not a build'] || 0) + 1; continue; }   // other councils' consultations, listed-building twins, conditions, trees, adverts
+        var c = grsClassify_(f.Proposal, ''); if (c.no) { dropped[c.no] = (dropped[c.no] || 0) + 1; continue; }
+        var state = fa === 'getReceivedWeeklyList' ? 'Undecided' : grsDecision_(f.Decision);
+        if (state !== 'Permitted' && state !== 'Undecided') { dropped[state === 'Rejected' ? 'Rejected' : 'not approved'] = (dropped[state === 'Rejected' ? 'Rejected' : 'not approved'] || 0) + 1; continue; }
+        var old = known['Rother ' + ref]; if (old && !(state === 'Permitted' && /^Submitted/.test(old))) continue;
+        Utilities.sleep(500);
+        var d = grsHttp_(base + '?fa=getApplication&id=' + id).text, g = {};
+        d.replace(/<strong>\s*([^<:]+?)\s*:\s*<\/strong>\s*<\/div>\s*<div[^>]*>([\s\S]*?)<\/div>/g, function (z, k, v) { g[k.trim()] = grsTxt_(v); });
+        var ag = String(g.Agent || ''), am = ag.match(/^(.*?)\s*\(([^)]*)\)\s*$/), en = String(g['Grid Reference'] || '').split(/[,\s]+/);
+        recs.push({ uid: ref, area_name: 'Rother', app_state: state, app_type: '', description: f.Proposal, address: f['Location Details'] || g.Location || '', postcode: grsPc_(f['Location Details'] || g.Location),
+          decided_date: g['Decision Date'] || '', start_date: g['Received Date'] || g['Valid Date'] || '', url: base + '?fa=getApplication&id=' + id, _km: grsKmEN_(en[0], en[1]),
+          other_fields: { agent_name: am ? am[1] : ag, agent_company: am ? am[2] : '', agent_address: '' } });
+      }
+      Utilities.sleep(800);
+    });
+  });
+  return { records: recs, dropped: dropped, listed: listed };
 }
 
 /* ---------- the daily scan ---------- */
@@ -253,6 +361,8 @@ function grsScan() {
 }
 /** Editor: what the scan would add for ONE area (default Adur and Worthing). Writes nothing. Logs no names, only counts + job types. */
 function grsDry(area) { var r = grsRun_(true, { areas: [area || 'Adur and Worthing'], extras: true }); Logger.log(JSON.stringify(r.sum)); Logger.log(r.leads.slice(0, 15).map(function (L) { return L.Score + ' · ' + L.Kind + ' · ' + L['Job type'] + ' · ' + L.Size + ' · ' + (L.Km === '' ? '?' : L.Km + ' km') + ' · ' + (L['Contact company'] || L.Contact ? 'has agent' : 'no agent'); }).join('\n')); return r.sum; }
+function grsDryBrighton() { return grsDry('Brighton'); }   // editor: check the direct reads from Google's servers (writes nothing)
+function grsDryRother() { return grsDry('Rother'); }
 function installGarrardScan() { removeGarrardScan(); ScriptApp.newTrigger('grsScan').timeBased().everyMinutes(15).create(); return 'Garrard lead scan on (every 15 min from 06:00, one council at a time, done by ~09:30)'; }
 function removeGarrardScan() { ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'grsScan') ScriptApp.deleteTrigger(tr); }); return 'Garrard lead scan off'; }
 

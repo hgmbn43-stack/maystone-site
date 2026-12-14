@@ -167,7 +167,7 @@ function grsTenders_(s) {
     }).filter(Boolean);
 }
 /** New property management / lettings companies with a Sussex registered office, incorporated in the last 30 days. Needs CH_KEY. */
-var GRS_SIC = ['68320', '68310', '68209', '81100'];   // property management fee/contract · estate/letting agents · letting own property · combined facilities support
+var GRS_SIC = ['68320', '68310', '81100'];   // property management fee/contract · estate/letting agents · combined facilities support (68209 'letting own property' dropped 14 Dec: mostly one-landlord buy-to-let companies)
 function grsCompanies_(s) {
   var key = PropertiesService.getScriptProperties().getProperty('CH_KEY'); if (!key) return { leads: [], note: 'no Companies House key yet' };
   var from = Utilities.formatDate(new Date(Date.now() - 30 * 86400000), 'Europe/London', 'yyyy-MM-dd'), out = [];

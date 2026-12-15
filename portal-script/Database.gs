@@ -11,8 +11,8 @@
      "On trial" switch isn't in the database yet (step 4). Explicit lists and "None" come from the database.
    Not in the database (still sheet only): Partner, Commission per sale, Joined, Last login, Push ID. */
 var DB_REQ = false, DB_MEMO = null, DB_CK = 'dbp1', DB_TTL = 60;
-var DB_OFFER_NAME = { hgm: 'HGM Leads', nuvora: 'Nuvora Scaling', garrard: 'Garrard Construction' };
-var DB_OFFER_ID = { 'hgm leads': 'hgm', 'nuvora scaling': 'nuvora', 'garrard construction': 'garrard' };
+var DB_OFFER_NAME = { hgm: 'HGM Leads', nuvora: 'Nuvora Scaling', garrard: 'Garrard Construction', receptionist: 'AI Receptionist' };   // 15 Dec: + AI Receptionist
+var DB_OFFER_ID = { 'hgm leads': 'hgm', 'nuvora scaling': 'nuvora', 'garrard construction': 'garrard', 'ai receptionist': 'receptionist' };   // a partner added later MUST be added here + to offers (else its tick silently drops)
 var DB_FIELDS = { 'Name': 'name', 'Role': 'role', 'Status': 'status', 'Phone': 'phone', 'Call list tab': 'call_list_tab', 'Notes': 'notes' };
 var DB_AUDIT = ['marked left', 'offers set'];
 
@@ -82,7 +82,9 @@ function dbPersonId_(email) {
 function dbSetOffers_(email, value) {
   try {
     var raw = String(value == null ? '' : value).trim(), ids = [];
-    if (raw && !/^none$/i.test(raw)) raw.split(',').forEach(function (n) { var id = DB_OFFER_ID[n.trim().toLowerCase()]; if (id && ids.indexOf(id) === -1) ids.push(id); });
+    var unknown = [];
+    if (raw && !/^none$/i.test(raw)) raw.split(',').forEach(function (n) { var id = DB_OFFER_ID[n.trim().toLowerCase()]; if (!id && n.trim()) unknown.push(n.trim()); if (id && ids.indexOf(id) === -1) ids.push(id); });
+    if (unknown.length) dbWarn_('offers for ' + email, new Error('no database offer for: ' + unknown.join(', ') + ' (add it to DB_OFFER_ID + the offers table)'));
     if (!raw) return;   // blank = never set: leave the database as it is
     var pid = dbPersonId_(email); if (!pid) throw new Error('no person row');
     var d = sbFetch_('DELETE', 'person_offers?person_id=eq.' + pid); if (d.code >= 300) throw new Error('clear ' + d.code);
@@ -507,4 +509,18 @@ function dbDupMove_(dry) {
     try { log_(ADMIN_EMAIL, 'duplicates moved', plan.length + ' rows to "Duplicates moved 4 Dec"'); } catch (e) {}
     console.log(JSON.stringify(res)); return res;
   } finally { lock.releaseLock(); }
+}
+
+/** 15 Dec one-off (editor): the AI Receptionist offer row in the database. Ticking "AI Receptionist" on a login saved to the
+    sheet but not the database (no offer id), so it read back as HGM only. Adds the row (copies 'kind' from the hgm row), then
+    re-copies the sheet's Offers cell for anyone on AI Receptionist. Safe to run twice. */
+function dbAddRecepOffer() {
+  var got = sbFetch_('GET', 'offers?select=*&order=id'), rows = []; try { rows = JSON.parse(got.text || '[]'); } catch (e) {}
+  var hgm = rows.filter(function (r) { return r.id === 'hgm'; })[0] || {}, row = { id: 'receptionist', name: 'AI Receptionist' };
+  if ('kind' in hgm) row.kind = hgm.kind; if ('active' in hgm) row.active = true;
+  var up = sbFetch_('POST', 'offers?on_conflict=id', [row], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+  var fixed = [];
+  table_('Users').forEach(function (u) { if (/ai receptionist/i.test(String(u.Offers || ''))) { dbSetOffers_(u.Email, u.Offers); fixed.push(cleanEmail_(u.Email)); } });
+  var out = 'offers before: ' + rows.map(function (r) { return r.id; }).join(',') + ' · upsert ' + up.code + ' · re-copied offers for ' + fixed.length + ' login(s)';
+  Logger.log(out); return out;
 }

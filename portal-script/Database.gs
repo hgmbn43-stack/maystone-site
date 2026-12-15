@@ -520,7 +520,8 @@ function dbAddRecepOffer() {
   if ('kind' in hgm) row.kind = hgm.kind; if ('active' in hgm) row.active = true;
   var up = sbFetch_('POST', 'offers?on_conflict=id', [row], { Prefer: 'resolution=merge-duplicates,return=minimal' });
   var fixed = [];
-  table_('Users').forEach(function (u) { if (/ai receptionist/i.test(String(u.Offers || ''))) { dbSetOffers_(u.Email, u.Offers); fixed.push(cleanEmail_(u.Email)); } });
+  var uv = sheet_('Users').getDataRange().getValues(), oc = uv[0].map(function (x) { return String(x).trim(); }).indexOf('Offers');   // the SHEET cell (table_ reads people through the database)
+  for (var i = 1; oc !== -1 && i < uv.length; i++) if (/ai receptionist/i.test(String(uv[i][oc] || ''))) { dbSetOffers_(uv[i][0], uv[i][oc]); fixed.push(cleanEmail_(uv[i][0])); }
   var out = 'offers before: ' + rows.map(function (r) { return r.id; }).join(',') + ' · upsert ' + up.code + ' · re-copied offers for ' + fixed.length + ' login(s)';
   Logger.log(out); return out;
 }

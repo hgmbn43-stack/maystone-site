@@ -524,3 +524,15 @@ function dbAddRecepOffer() {
   var out = 'offers before: ' + rows.map(function (r) { return r.id; }).join(',') + ' · upsert ' + up.code + ' · re-copied offers for ' + fixed.length + ' login(s)';
   Logger.log(out); return out;
 }
+/** Editor, read-only: one login's offers in the sheet vs the database, + the latest offer/db log lines. dbWhyOffers() = Jordan (15 Dec). */
+function dbWhyOffers(email) {
+  email = cleanEmail_(email || 'jsargeant9@outlook.com');
+  var sh = sheet_('Users'), v = sh.getDataRange().getValues(), h = v[0].map(function (x) { return String(x).trim(); }), oc = h.indexOf('Offers'), pc = h.indexOf('Partner'), cell = '(no row)';
+  for (var i = 1; i < v.length; i++) if (cleanEmail_(v[i][0]) === email) cell = 'row ' + (i + 1) + ' Offers="' + (oc === -1 ? '(no column)' : v[i][oc]) + '" Partner="' + (pc === -1 ? '' : v[i][pc]) + '"';
+  var pid = dbPersonId_(email), po = pid ? sbFetch_('GET', 'person_offers?select=offer_id&person_id=eq.' + pid) : { text: '(no person row)' };
+  var of = sbFetch_('GET', 'offers?select=id,name');
+  var lg = sheet_('Log'), n = lg.getLastRow(), rows = n > 1 ? lg.getRange(Math.max(2, n - 300), 1, Math.min(300, n - 1), Math.min(4, lg.getLastColumn())).getValues() : [];
+  var hits = rows.filter(function (r) { var s = r.join(' '); return /offers set|db problem|updated login/i.test(s) && (s.toLowerCase().indexOf(email) !== -1 || /db problem/i.test(s)); }).slice(-8).map(function (r) { return r.join(' | ').slice(0, 220); });
+  var out = ['sheet: ' + cell, 'db person ' + pid + ' offers: ' + po.text, 'db offers: ' + of.text, 'log:'].concat(hits).join('\n');
+  Logger.log(out); return out;
+}

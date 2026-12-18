@@ -96,6 +96,28 @@ function pipeLinkSave_(me, req) {
   return { ok: true, code: code, url: 'https://maystone.uk/go/' + code };
 }
 
+/* Confirmation email to a new applicant (18 Dec, Harvey: "do the confirmation email").
+   Called from publicForm_ in Code.gs, only on the first application from that email address within the hour:
+     if (kind === 'apply' && n === 0) { try { applyConfirm_(f, email, phone); } catch (err) { log_('system', 'apply confirm failed', err.message); } }
+   Sent as the script owner (harvey@maystone.uk), replies come back to Harvey. Plain text, no links, no claims. */
+function applyConfirm_(f, email, phone) {
+  var first = String(f.first || '').trim().slice(0, 60) || 'there';
+  var m = String(f.note || '').match(/\bMS-[A-Z2-9]{5}\b/), ref = m ? m[0] : '';
+  var subject = 'Your Maystone application' + (ref ? ' (' + ref + ')' : '');
+  var body = 'Hi ' + first + ',\n\n'
+    + 'Thanks for applying to Maystone. Your application is in and we\'ll read it ourselves.\n\n'
+    + 'If it looks like a fit, we\'ll call you on ' + phone + ' for a quick chat about how it all works.\n\n'
+    + (ref ? 'Your reference is ' + ref + ' if you need it.\n\n' : '')
+    + 'Speak soon,\nHarvey\nMaystone Sales Group';
+  GmailApp.sendEmail(email, subject, body, { name: 'Harvey at Maystone', replyTo: ADMIN_EMAIL });
+  log_(email, 'apply', 'confirmation sent');
+}
+
+/* Editor test: sends the confirmation to Harvey's own inbox only, so he can see it. */
+function applyConfirmTest() {
+  applyConfirm_({ first: 'Harvey', note: 'Ref MS-TEST2 | Found us: test' }, ADMIN_EMAIL, '07700 900123');
+}
+
 /* Editor check, read-only: run pipeSelfTest from the Apps Script editor. */
 function pipeSelfTest() {
   var o = pipeList_();

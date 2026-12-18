@@ -55,7 +55,7 @@ async function run(b, role, device, fn) {
   const b = await chromium.launch(), URL = 'http://localhost:' + PORT + '/' + COPY + '/';
   await run(b, 'admin', 'Desktop Chrome', async (p, shot, vis) => {
     await p.setViewportSize({ width: 1280, height: 900 }); await p.goto(URL); await p.waitForSelector('#pn-top button', { timeout: 10000 });
-    check((await p.locator('#pn-top button').allInnerTexts()).join('|') === 'Overview|Partners|Team|Academy', 'main tabs are Overview · Partners · Team · Academy');
+    check((await p.locator('#pn-top button').allInnerTexts()).join('|') === 'Overview|Pipeline|Partners|Team|Academy', 'main tabs are Overview · Pipeline · Partners · Team · Academy');
     check(await p.locator('#tabs').isHidden(), 'the old row of 12 tabs is gone');
     check(await vis() === 'overview', 'opens on the whole-business Overview'); await shot('1-overview');
     await p.locator('[data-pntop=partners]').click(); await p.waitForSelector('.pn-card');

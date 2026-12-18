@@ -7,7 +7,7 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var money = function (n) { n = Number(n || 0); return '£' + n.toLocaleString('en-GB', { maximumFractionDigits: 0 }); };
   var B = function () { return window.MSBridge || {}; };
-  var TOP = [['overview', 'Overview'], ['partners', 'Partners'], ['team', 'Team'], ['academy', 'Academy']];
+  var TOP = [['overview', 'Overview'], ['pipeline', 'Pipeline'], ['partners', 'Partners'], ['team', 'Team'], ['academy', 'Academy']];
   var TEAM = [['team', 'Logins'], ['teammap', 'Team map'], ['events', 'Group calls']];
   /* What sits inside each kind of partner. key = an existing pane (data-pane) or one of the new p-* panes below. */
   var KINDS = {
@@ -43,7 +43,7 @@
   function build() {
     var v = $('v-admin'), tabs = $('tabs'); if (!v || !tabs || $('pn-top')) return;
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    ['p-home', 'p-reps', 'p-train', 'p-tree', 'p-soon', 'p-recep', 'p-garrard', 'p-grleads', 'p-grtenders'].forEach(function (k) {   // new panes + matching (hidden) old-style tab buttons, so the page's own tab code shows and hides them
+    ['p-home', 'p-reps', 'p-train', 'p-tree', 'p-soon', 'p-recep', 'p-garrard', 'p-grleads', 'p-grtenders', 'p-pipe'].forEach(function (k) {   // new panes + matching (hidden) old-style tab buttons, so the page's own tab code shows and hides them
       var b = document.createElement('button'); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', 'false'); b.setAttribute('data-tab', k); tabs.appendChild(b);
       var p = document.createElement('div'); p.setAttribute('data-pane', k); p.hidden = true; p.innerHTML = '<div id="pn-' + k + '"></div>'; v.appendChild(p);
     });
@@ -59,6 +59,7 @@
   function adopt(tab) {
     var ps = partners(), hit = null;
     if (tab === 'overview' || tab === 'academy') { S.top = tab; S.partner = null; }
+    else if (tab === 'p-pipe' || tab === 'pipeline') { S.top = 'pipeline'; S.partner = null; tab = 'p-pipe'; }
     else if (TEAM.some(function (t) { return t[0] === tab; })) { S.top = 'team'; S.partner = null; }
     else if (tab === 'partners' || tab === 'p-home') { S.top = 'partners'; S.partner = null; }
     else { S.top = 'partners'; if (!S.partner || !kindOf(S.partner).subs.some(function (s) { return s[0] === tab; })) { ps.forEach(function (p) { if (!hit && kindOf(p).subs.some(function (s) { return s[0] === tab; })) hit = p; }); S.partner = hit || S.partner; } }
@@ -74,6 +75,7 @@
   function go(top, partner, sub) {
     S.top = top; S.partner = partner || null;
     if (top === 'overview' || top === 'academy') sub = top;
+    else if (top === 'pipeline') sub = 'p-pipe';
     else if (top === 'team') sub = sub || 'team';
     else if (!S.partner) sub = 'p-home';
     else sub = sub || kindOf(S.partner).subs[0][0];
@@ -83,6 +85,7 @@
   }
   function fill() {
     if (S.sub === 'p-home') cards();
+    if (S.sub === 'p-pipe') { if (window.MSPipeline) MSPipeline.mount($('pn-p-pipe')); else $('pn-p-pipe').innerHTML = '<p class="note">The pipeline didn\'t load. Refresh the page.</p>'; }
     if (S.sub === 'p-reps') reps();
     if (S.sub === 'p-recep') { if (window.MSRecep) MSRecep.mountAdmin($('pn-p-recep')); else $('pn-p-recep').innerHTML = '<p class="note">The AI Receptionist screen didn\'t load. Refresh the page.</p>'; }
     if (S.sub === 'p-grleads') { if (window.MSGarrardLeads) MSGarrardLeads.mountAdmin($('pn-p-grleads')); else $('pn-p-grleads').innerHTML = '<p class="note">The leads board didn\'t load. Refresh the page.</p>'; }

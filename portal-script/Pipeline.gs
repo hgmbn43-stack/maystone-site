@@ -1,0 +1,77 @@
+/* ---------------- Recruitment pipeline (18 Dec 2026) ----------------
+   Reads the live pipeline from the database (tables pipeline_people / pipeline_events / view pipeline_stats in maystone-db,
+   filled by the apply form + the pipeline-hook edge function). Staff only (Harvey + managers). Uses the portal's own
+   database key (sbFetch_ in Supabase.gs), so nothing new to paste.
+   Router line for Code.gs (before the isStaff_ check, next to the gr/rc ones):
+     if (a.indexOf('pipe') === 0) return json_(pipe_(me, a, req));   // Pipeline.gs
+   Actions: pipeList (everything for the board), pipeMove (move someone a stage / mark left), pipeNudge (stamp a nudge),
+            pipeNote (save notes). Reps never reach any of this. Nothing here sends a message: WhatsApp opens on Harvey's phone. */
+var PIPE_STAGES = ['applied', 'booked', 'attended', 'onboarded', 'trial', 'first_sale', 'pro', 'coach', 'team_leader', 'partner'];
+var PIPE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function pipe_(me, a, req) {
+  if (!isStaff_(me)) return { ok: false, error: 'Only Harvey and managers can see the pipeline.' };
+  try {
+    if (a === 'pipeList') return pipeList_();
+    if (a === 'pipeMove') return pipeMove_(me, req);
+    if (a === 'pipeNudge') return pipeNudge_(me, req);
+    if (a === 'pipeNote') return pipeNote_(me, req);
+  } catch (e) { return { ok: false, error: 'Pipeline problem: ' + String(e && e.message || e).slice(0, 160) }; }
+  return { ok: false, error: 'Unknown action.' };
+}
+
+function pipeGet_(path) {
+  var r = sbFetch_('GET', path);
+  if (r.code !== 200 || !Array.isArray(r.json)) throw new Error(path.split('?')[0] + ' ' + r.code + ' ' + String(r.text || '').slice(0, 120));
+  return r.json;
+}
+
+function pipeList_() {
+  var people = pipeGet_('pipeline_people?select=id,name,phone,email,town,area,stage,stage_at,status,source,campaign,ad,whatsapp_optin,checkin_pref,booking_at,first_sale_at,last_nudged_at,flag,notes,created_at' +
+    '&status=in.(active,dormant)&order=created_at.desc&limit=2000');
+  var events = pipeGet_('pipeline_events?select=pipeline_id,type,from_stage,to_stage,source,details,at&order=at.desc&limit=400');
+  var stats = pipeGet_('pipeline_stats?select=stage,status,source,ad,furthest_step,first_sale_at,days_to_first_sale_or_now&limit=10000');
+  return { ok: true, people: people, events: events, stats: stats, stages: PIPE_STAGES, at: new Date().toISOString() };
+}
+
+function pipeWho_(me) { return String(me.Name || me.Email || 'staff').split(' ')[0]; }
+
+function pipeEvent_(id, type, details) {
+  sbFetch_('POST', 'pipeline_events', [{ pipeline_id: id, type: type, source: 'portal', details: details || {} }], { Prefer: 'return=minimal' });
+}
+
+function pipeMove_(me, req) {
+  var id = String(req.id || ''), stage = String(req.stage || '');
+  if (!PIPE_UUID.test(id)) return { ok: false, error: 'Who?' };
+  var patch;
+  if (stage === 'left') patch = { status: 'left' };
+  else if (PIPE_STAGES.indexOf(stage) !== -1) patch = { stage: stage, status: 'active', flag: null };
+  else return { ok: false, error: 'Unknown stage.' };
+  var r = sbFetch_('PATCH', 'pipeline_people?id=eq.' + id, patch, { Prefer: 'return=minimal' });
+  if (r.code >= 300) return { ok: false, error: 'Could not save (' + r.code + ').' };
+  pipeEvent_(id, stage === 'left' ? 'left' : 'moved', { by: pipeWho_(me), to: stage });
+  return { ok: true };
+}
+
+function pipeNudge_(me, req) {
+  var id = String(req.id || '');
+  if (!PIPE_UUID.test(id)) return { ok: false, error: 'Who?' };
+  var r = sbFetch_('PATCH', 'pipeline_people?id=eq.' + id, { last_nudged_at: new Date().toISOString() }, { Prefer: 'return=minimal' });
+  if (r.code >= 300) return { ok: false, error: 'Could not save (' + r.code + ').' };
+  pipeEvent_(id, 'nudge', { by: pipeWho_(me) });
+  return { ok: true };
+}
+
+function pipeNote_(me, req) {
+  var id = String(req.id || '');
+  if (!PIPE_UUID.test(id)) return { ok: false, error: 'Who?' };
+  var r = sbFetch_('PATCH', 'pipeline_people?id=eq.' + id, { notes: String(req.notes || '').slice(0, 2000) || null }, { Prefer: 'return=minimal' });
+  if (r.code >= 300) return { ok: false, error: 'Could not save (' + r.code + ').' };
+  return { ok: true };
+}
+
+/* Editor check, read-only: run pipeSelfTest from the Apps Script editor. */
+function pipeSelfTest() {
+  var o = pipeList_();
+  Logger.log('pipeline: ' + o.people.length + ' people, ' + o.events.length + ' events, ' + o.stats.length + ' stats rows');
+}

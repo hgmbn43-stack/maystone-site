@@ -130,8 +130,10 @@
   }
   function drop() {
     var F = S.data.funnel || [], by = {}; F.forEach(function (r) { by[r.step] = r; });
-    var N = ['Opened the page', 'Step 1 · You', 'Step 2 · Where you\'re at', 'Step 3 · What you want', 'Step 4 · Last bit', 'Sent it'], top = (by[0] && by[0].visits) || 0;
-    var rows = N.map(function (n, i) { var v = (by[i] && by[i].visits) || 0, prev = i ? ((by[i - 1] && by[i - 1].visits) || 0) : v;
+    // "reached" counts: anyone who got to a later step also passed the earlier ones (a resumed visit can skip a beacon), so never over 100%
+    var R = [0, 0, 0, 0, 0, 0], mx = 0; for (var k = 5; k >= 0; k--) { mx = Math.max(mx, (by[k] && by[k].visits) || 0); R[k] = mx; }
+    var N = ['Opened the page', 'Step 1 · You', 'Step 2 · Where you\'re at', 'Step 3 · What you want', 'Step 4 · Last bit', 'Sent it'], top = R[0];
+    var rows = N.map(function (n, i) { var v = R[i], prev = i ? R[i - 1] : v;
       return '<div class="sr"><span>' + n + '</span><div class="bt"><div class="bs" style="width:' + (top ? v / top * 100 : 0) + '%;background:' + (i === 5 ? '#3fd08f' : '#ff6a2b') + '"></div></div><b>' + v + '</b><em style="color:' + (i && prev && v / prev < 0.6 ? '#ff6a2b' : '#3fd08f') + '">' + (i ? (prev ? Math.round(v / prev * 100) : 0) + '%' : '') + '</em></div>'; }).join('');
     return '<section class="pn lk"><div class="pt"><h2>Application drop-off</h2><span class="mu" style="font-size:12px">how far visitors get · % = of the step before · orange = big drop</span></div>' + (top ? rows : '<p class="empty">Fills in as people open maystone.uk/apply.</p>') + '</section>';
   }

@@ -1,21 +1,260 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Apply to join Maystone Sales Group</title>
-<meta name="description" content="Commission-only, fully remote sales roles with free coaching. Apply in 2 minutes and we'll call you.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Apply to Maystone Sales Group</title>
+<meta name="description" content="Commission-only, fully remote sales roles with free coaching. Apply in 2 minutes. We read every application ourselves.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Maystone Sales Group">
-<meta property="og:title" content="Apply to join Maystone – get paid to sell">
-<meta property="og:description" content="Remote sales, free training, no set hours. Apply in 2 minutes and we'll call you to chat.">
+<meta property="og:title" content="Apply to Maystone">
+<meta property="og:description" content="Remote sales, real training, a ladder you can climb. Apply in 2 minutes.">
 <meta property="og:url" content="https://maystone.uk/apply/">
 <meta property="og:image" content="https://maystone.uk/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="https://maystone.uk/#apply">
-<meta http-equiv="refresh" content="0; url=/?go=apply#apply">
-<script>location.replace('/?go=apply' + (location.search ? '&' + location.search.slice(1) : '') + '#apply');</script>
-<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#F6F3EE;color:#142D4C;display:grid;place-items:center;min-height:100vh}a{color:#D94A12}</style>
+<meta name="theme-color" content="#0B1A2E">
+<link rel="canonical" href="https://maystone.uk/apply/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+@font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url(/fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-weight:600;font-display:swap;src:url(/fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Montserrat';font-weight:600;font-display:swap;src:url(/fonts/montserrat-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Montserrat';font-weight:800;font-display:swap;src:url(/fonts/montserrat-latin-800-normal.woff2) format('woff2')}
+:root{--deep:#0B1A2E;--navy:#142D4C;--or:#E2551C;--or2:#FF6A2B;--cream:#F5F0E7;--stone:#D6CBB5;--mu:#93A3B8;--ln:rgba(255,255,255,.12);--card:rgba(255,255,255,.045);--hd:Montserrat,system-ui,sans-serif;--bd:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{min-height:100vh;min-height:100dvh;background:radial-gradient(70% 50% at 90% -10%,rgba(226,85,28,.22),transparent 60%),radial-gradient(60% 50% at -10% 110%,rgba(214,203,181,.08),transparent 60%),var(--deep);color:var(--cream);font:17px/1.55 var(--bd);-webkit-font-smoothing:antialiased}
+a{color:var(--or2)}
+.wrap{max-width:620px;margin:0 auto;padding:22px max(20px,env(safe-area-inset-left)) 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:28px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font:800 15px var(--hd);letter-spacing:3px}
+.brand small{display:block;font:600 9px var(--hd);letter-spacing:3.5px;color:var(--mu)}
+.ref{font:600 12px var(--bd);color:var(--mu);border:1px solid var(--ln);border-radius:999px;padding:6px 11px;white-space:nowrap}
+.bar{display:flex;gap:6px;margin-bottom:26px}.bar i{flex:1;height:4px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;position:relative}.bar i b{position:absolute;inset:0;width:0;background:linear-gradient(90deg,var(--or),var(--or2));transition:width .45s ease}
+.kick{font:600 12px var(--hd);letter-spacing:2.5px;text-transform:uppercase;color:var(--or2);margin:0 0 10px}
+h1{font:800 clamp(2rem,7vw,2.9rem)/1.04 var(--hd);margin:0 0 14px;color:#fff;letter-spacing:-.5px}
+h2{font:800 clamp(1.6rem,5.5vw,2.1rem)/1.1 var(--hd);margin:0 0 8px;color:#fff}
+.lede{color:#C9D3E0;margin:0 0 24px}
+.step{display:none;animation:in .35s ease}.step.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.facts{display:grid;gap:10px;margin:22px 0 26px}
+.fact{display:grid;grid-template-columns:38px 1fr;gap:12px;align-items:start;background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:14px 16px}
+.fact span{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:rgba(226,85,28,.16);color:var(--or2);font:800 15px var(--hd)}
+.fact b{display:block;color:#fff;font:600 15px var(--hd)}.fact p{margin:2px 0 0;color:var(--mu);font-size:14.5px}
+label.f{display:block;margin:0 0 16px}
+label.f>span{display:block;font:600 14px var(--bd);color:#DCE3EC;margin-bottom:7px}
+label.f>span small{color:var(--mu);font-weight:400}
+input[type=text],input[type=email],input[type=tel],textarea{width:100%;font:17px var(--bd);color:#fff;background:rgba(255,255,255,.06);border:1.5px solid var(--ln);border-radius:14px;padding:14px 15px;outline:0;transition:border-color .2s,background .2s}
+input:focus,textarea:focus{border-color:var(--or2);background:rgba(255,255,255,.09)}
+textarea{min-height:96px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:480px){.two{grid-template-columns:1fr}}
+.q{margin:0 0 22px}.q>p{font:600 15px var(--bd);color:#DCE3EC;margin:0 0 10px}.q>p small{color:var(--mu);font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{font:600 15px var(--bd);color:#E3E9F1;background:rgba(255,255,255,.05);border:1.5px solid var(--ln);border-radius:999px;padding:11px 16px;min-height:46px;cursor:pointer;transition:all .15s}
+.chips button:hover{border-color:rgba(255,255,255,.3)}
+.chips button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff}
+.tick{display:grid;grid-template-columns:24px 1fr;gap:12px;align-items:start;margin:0 0 14px;font-size:15px;color:#DCE3EC;cursor:pointer}
+.tick input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--or)}
+.err{color:#FF9B7A;font-size:14px;margin:-8px 0 14px;display:none}.bad .err,.err.show{display:block}
+.bad input,.bad textarea{border-color:#FF9B7A}
+.nav{display:flex;gap:10px;align-items:center;margin-top:28px}
+.go{flex:1;font:800 16px var(--hd);letter-spacing:.3px;color:#fff;background:linear-gradient(180deg,var(--or2),var(--or));border:0;border-radius:16px;padding:17px 20px;min-height:56px;cursor:pointer;box-shadow:0 10px 30px rgba(226,85,28,.28);transition:transform .15s,filter .15s}
+.go:hover{filter:brightness(1.06)}.go:active{transform:scale(.99)}.go[disabled]{opacity:.6;cursor:wait}
+.back{font:600 15px var(--bd);color:var(--mu);background:none;border:1.5px solid var(--ln);border-radius:16px;padding:0 18px;min-height:56px;cursor:pointer}
+.small{color:var(--mu);font-size:13.5px;margin-top:16px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.done{text-align:left}
+.seal{width:76px;height:76px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(160deg,var(--or2),var(--or));box-shadow:0 14px 40px rgba(226,85,28,.35);margin:6px 0 22px;animation:pop .6s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:18px;margin:20px 0}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:15px}.card dt{color:var(--mu)}.card dd{margin:0;color:#fff;font-weight:600;text-align:right}
+.next{counter-reset:n;list-style:none;padding:0;margin:0}
+.next li{counter-increment:n;display:grid;grid-template-columns:34px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--ln)}.next li:first-child{border-top:0}
+.next li::before{content:counter(n);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--or2);color:var(--or2);font:800 13px var(--hd)}
+.next b{color:#fff;display:block;font:600 15px var(--hd)}.next p{margin:2px 0 0;color:var(--mu);font-size:14.5px}
+footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </head>
-<body><p>Opening the application form… <a href="/?go=apply#apply">Tap here if it doesn't open</a>.</p></body>
+<body>
+<div class="wrap">
+<header><a class="brand" href="/" aria-label="Maystone home"><svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="23" width="9" height="9" rx="2.5" fill="#F5F0E7"/><rect x="12.5" y="23" width="9" height="9" rx="2.5" fill="#F5F0E7"/><rect x="12.5" y="12" width="9" height="9" rx="2.5" fill="#F5F0E7"/><rect x="24" y="23" width="9" height="9" rx="2.5" fill="#F5F0E7"/><rect x="24" y="12" width="9" height="9" rx="2.5" fill="#F5F0E7"/><rect x="24" y="1" width="9" height="9" rx="2.5" fill="#E2551C"/></svg><span>MAYSTONE<small>SALES GROUP</small></span></a><span class="ref" id="ref">Application</span></header>
+<div class="bar" id="bar" aria-hidden="true"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+
+<form id="f" novalidate autocomplete="on">
+<!-- 0 -->
+<section class="step on" data-step="0">
+  <p class="kick">Applications open</p>
+  <h1>Apply to join Maystone.</h1>
+  <p class="lede">Remote sales with real training and a ladder you can actually climb. Takes about 2 minutes. Harvey or Fin reads every application themselves.</p>
+  <div class="facts">
+    <div class="fact"><span>1</span><div><b>Four short steps</b><p>Who you are, where you're at, what you want, and how you found us.</p></div></div>
+    <div class="fact"><span>2</span><div><b>An intro call</b><p>If it looks like a fit, we'll call you for a chat. No pressure, no hard sell.</p></div></div>
+    <div class="fact"><span>3</span><div><b>Your login</b><p>Get accepted and you get your own portal, training and a starter offer to learn on.</p></div></div>
+  </div>
+  <div class="nav"><button type="button" class="go" data-next>Start my application →</button></div>
+  <p class="small">Self-employed, commission-only and fully remote. You pick your own hours. UK, 18+.</p>
+</section>
+
+<!-- 1 -->
+<section class="step" data-step="1">
+  <p class="kick">Step 1 of 4 · You</p>
+  <h2>Who are you?</h2>
+  <p class="lede">So we know who we're talking to.</p>
+  <div class="two"><label class="f"><span>First name</span><input type="text" name="first" autocomplete="given-name" required><div class="err">Your first name, please.</div></label>
+  <label class="f"><span>Last name</span><input type="text" name="last" autocomplete="family-name" required><div class="err">Your last name, please.</div></label></div>
+  <label class="f"><span>Mobile</span><input type="tel" name="phone" autocomplete="tel" inputmode="tel" required><div class="err">A mobile we can call (at least 10 digits).</div></label>
+  <label class="f"><span>Email</span><input type="email" name="email" autocomplete="email" inputmode="email" required><div class="err">A real email address, please.</div></label>
+  <label class="f"><span>Town or city</span><input type="text" name="town" autocomplete="address-level2" required><div class="err">Where you're based.</div></label>
+  <div class="nav"><button type="button" class="back" data-back>Back</button><button type="button" class="go" data-next>Next →</button></div>
+</section>
+
+<!-- 2 -->
+<section class="step" data-step="2">
+  <p class="kick">Step 2 of 4 · Where you're at</p>
+  <h2>Where are you at right now?</h2>
+  <p class="lede">No wrong answers. Most people start with no sales experience.</p>
+  <div class="q" data-q="status"><p>Right now I'm…</p><div class="chips"><button type="button">Working full-time</button><button type="button">Working part-time</button><button type="button">Studying</button><button type="button">Between jobs</button><button type="button">Self-employed</button></div><div class="err">Pick one.</div></div>
+  <div class="q" data-q="experience"><p>Sales experience</p><div class="chips"><button type="button">None yet</button><button type="button">Under 1 year</button><button type="button">1 to 3 years</button><button type="button">3+ years</button></div><div class="err">Pick one.</div></div>
+  <div class="q" data-q="hours"><p>Time you'd like to put in a week <small>(your call, it's flexible)</small></p><div class="chips"><button type="button">Under 10 hours</button><button type="button">10 to 20 hours</button><button type="button">20+ hours</button><button type="button">Not sure yet</button></div><div class="err">Pick one.</div></div>
+  <div class="nav"><button type="button" class="back" data-back>Back</button><button type="button" class="go" data-next>Next →</button></div>
+</section>
+
+<!-- 3 -->
+<section class="step" data-step="3">
+  <p class="kick">Step 3 of 4 · What you want</p>
+  <h2>What are you after?</h2>
+  <p class="lede">Helps us put you on the right path from day one.</p>
+  <div class="q" data-q="after" data-multi="2"><p>Pick up to two</p><div class="chips"><button type="button">Extra money on the side</button><button type="button">A full-time income</button><button type="button">Learn to sell properly</button><button type="button">Build and lead my own team</button><button type="button">Run my own agency one day</button></div><div class="err">Pick at least one.</div></div>
+  <label class="f"><span>In a sentence or two, why you? <small>(this is the bit we read closest)</small></span><textarea name="why" maxlength="300" placeholder="e.g. I'm good with people and I want something I can grow in." required></textarea><div class="err">A sentence is plenty.</div></label>
+  <div class="nav"><button type="button" class="back" data-back>Back</button><button type="button" class="go" data-next>Next →</button></div>
+</section>
+
+<!-- 4 -->
+<section class="step" data-step="4">
+  <p class="kick">Step 4 of 4 · Last bit</p>
+  <h2>Nearly there.</h2>
+  <p class="lede">Two quick ones, then it's with us.</p>
+  <div class="q" data-q="found" id="q-found"><p>How did you find us?</p><div class="chips"><button type="button">Instagram</button><button type="button">TikTok</button><button type="button">Snapchat</button><button type="button">A friend or one of our reps</button><button type="button">LinkedIn</button><button type="button">Indeed</button><button type="button">Google</button><button type="button">Other</button></div><div class="err">Pick one.</div></div>
+  <label class="f"><span>Who sent you? <small>(optional: name or @)</small></span><input type="text" name="sentby"></label>
+  <div class="q" data-q="best_time"><p>Best time to call you</p><div class="chips"><button type="button" aria-pressed="true">Any time</button><button type="button">Morning</button><button type="button">Afternoon</button><button type="button">Evening</button></div></div>
+  <label class="tick"><input type="checkbox" name="wa"><span>Send me booking links and reminders on WhatsApp <small style="color:var(--mu)">(optional, reply STOP any time)</small></span></label>
+  <label class="tick" id="ok-l"><input type="checkbox" name="ok"><span>I'm happy for Maystone to call me about joining.</span></label>
+  <div class="err" id="ok-e">Please tick this so we can call you.</div>
+  <label class="hp" aria-hidden="true">Leave blank<input name="website" tabindex="-1" autocomplete="off"></label>
+  <div class="err" id="send-e"></div>
+  <div class="nav"><button type="button" class="back" data-back>Back</button><button type="submit" class="go" id="send">Submit application</button></div>
+  <p class="small">We use your details to consider your application. <a href="/#privacy">Privacy</a></p>
+</section>
+</form>
+
+<!-- done -->
+<section class="step done" data-step="5" aria-live="polite">
+  <div class="seal"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <p class="kick">Application received</p>
+  <h1 id="done-h">You're in the running.</h1>
+  <p class="lede">Your application is with us. Harvey or Fin will read it themselves, and if it looks like a fit we'll call you.</p>
+  <div class="card"><dl><dt>Reference</dt><dd id="d-ref"></dd><dt>Name</dt><dd id="d-name"></dd><dt>We'll call</dt><dd id="d-phone"></dd><dt>Submitted</dt><dd id="d-when"></dd></dl></div>
+  <div class="card"><ol class="next">
+    <li><div><b>We read it</b><p>Every application, by a real person.</p></div></li>
+    <li><div><b>Intro call</b><p>A relaxed chat about how it works and whether it suits you.</p></div></li>
+    <li><div><b>Your login</b><p>Get accepted and you get your portal, your training and your starter offer.</p></div></li>
+  </ol></div>
+  <p class="small">Keep an eye on your phone. Questions? <a href="mailto:hello@maystone.uk">hello@maystone.uk</a></p>
+</section>
+
+<footer>© 2026 Maystone Sales Group · Self-employed, commission-only roles. Pay depends on sales; nothing is guaranteed.</footer>
+</div>
+
+<script>
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbyTMyA_Ut2nhNpUGAPh0Yt-DcIBOSwLOyFFeKCAOWDEAsJX8HpJdHxuADivs71IWXY/exec';
+  var PIPE = 'https://rtvxprqetgqajcmcfsrx.supabase.co/functions/v1/pipeline-hook?src=apply';
+  var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
+  var f = $('#f'), steps = $$('.step'), cur = 0, LAST = 4;
+
+  /* where they came from: this page's own link, else what the home page saw (same tab) */
+  var T = {}; try { T = JSON.parse(sessionStorage.getItem('ms_utm') || '{}'); } catch (e) {}
+  var q = new URLSearchParams(location.search), got = 0;
+  ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ref', 'go'].forEach(function (k) { var v = q.get(k); if (v) { T[k] = v.slice(0, 100); got = 1; } });
+  if (got) try { sessionStorage.setItem('ms_utm', JSON.stringify(T)); } catch (e) {}
+  var tracked = !!(T.utm_source || T.go);
+  if (tracked) $('#q-found').hidden = true;   // we already know: don't ask
+  if (T.ref && !$('[name=sentby]').value) $('[name=sentby]').value = T.ref;
+  if (q.get('note') === 'coach') { var w = $('[name=why]'); w.value = 'I\'d like to ask about the Coach role. '; }
+
+  function pick(qn) { return $$('[data-q="' + qn + '"] button[aria-pressed=true]').map(function (b) { return b.textContent; }); }
+  $$('.q').forEach(function (box) {
+    var multi = +box.getAttribute('data-multi') || 1;
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (multi === 1) { $$('button', box).forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+      else { var on = b.getAttribute('aria-pressed') === 'true'; if (!on && pick(box.getAttribute('data-q')).length >= multi) { var first = $('button[aria-pressed=true]', box); first.setAttribute('aria-pressed', 'false'); } b.setAttribute('aria-pressed', on ? 'false' : 'true'); }
+      box.classList.remove('bad');
+    });
+  });
+  f.elements.ok.addEventListener('change', function () { if (f.elements.ok.checked) $('#ok-e').classList.remove('show'); });
+  $$('input,textarea', f).forEach(function (i) { i.addEventListener('input', function () { var l = i.closest('label.f'); if (l) l.classList.remove('bad'); }); });
+
+  function valid(n) {
+    var s = steps[n], ok = true, firstBad = null;
+    $$('label.f', s).forEach(function (l) {
+      var i = $('input,textarea', l); if (!i || !i.required) return;
+      var v = i.value.trim(), bad = !v || (i.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) || (i.type === 'tel' && v.replace(/\D/g, '').length < 10);
+      l.classList.toggle('bad', bad); if (bad && !firstBad) firstBad = i; if (bad) ok = false;
+    });
+    $$('.q', s).forEach(function (box) {
+      if (box.hidden || !$('.err', box)) return;
+      var bad = !pick(box.getAttribute('data-q')).length; box.classList.toggle('bad', bad); if (bad) { ok = false; if (!firstBad) firstBad = box; }
+    });
+    if (firstBad) { firstBad.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (firstBad.focus && firstBad.tagName !== 'DIV') firstBad.focus({ preventScroll: true }); }
+    return ok;
+  }
+  function show(n) {
+    cur = n; steps.forEach(function (s) { s.classList.toggle('on', +s.getAttribute('data-step') === n); });
+    $$('#bar b').forEach(function (b, i) { b.style.width = n > i ? '100%' : '0'; });
+    $('#bar').style.visibility = n === 0 ? 'hidden' : 'visible';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    var first = $('.step.on input:not([type=checkbox]):not([name=website])'); if (first && n === 1 && matchMedia('(pointer:fine)').matches) setTimeout(function () { first.focus(); }, 300);
+  }
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-next]')) { if (cur === 0 || valid(cur)) show(cur + 1); }
+    if (e.target.closest('[data-back]')) show(Math.max(0, cur - 1));
+  });
+  show(0);
+
+  function code() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = ''; for (var i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return 'MS-' + s; }
+
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!valid(4)) return;
+    var ok = f.elements.ok.checked; $('#ok-e').classList.toggle('show', !ok); if (!ok) return;
+    var v = function (n) { return (f.elements[n] && f.elements[n].value || '').trim(); };
+    var found = tracked ? (T.utm_source || 'link') + (T.utm_content ? ' · ' + T.utm_content : '') : (pick('found')[0] || '');
+    var A = { status: pick('status')[0], experience: pick('experience')[0], hours: pick('hours')[0], after: pick('after'), found: found, best_time: pick('best_time')[0] || 'Any time', why: v('why') };
+    var ref = code();
+    var note = 'Ref ' + ref + ' | Found us: ' + found + (v('sentby') ? ' (sent by ' + v('sentby') + ')' : '') + ' | Now: ' + A.status + ' | Hours: ' + A.hours + ' | After: ' + A.after.join(', ') + ' | Why: ' + A.why;
+    var sheet = { first: v('first'), last: v('last'), email: v('email'), phone: v('phone'), based: v('town'), experience: A.experience, time: A.best_time, note: note, consent: true, website: v('website') };
+    var btn = $('#send'); btn.disabled = true; btn.textContent = 'Sending…'; $('#send-e').classList.remove('show');
+    fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'apply', form: sheet }) })
+      .then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: 'Couldn\'t send. Check your connection and try again, or email hello@maystone.uk.' }; })
+      .then(function (r) {
+        if (!r || !r.ok) { btn.disabled = false; btn.textContent = 'Submit application'; var er = $('#send-e'); er.textContent = (r && r.error) || 'Something went wrong. Try again.'; er.classList.add('show'); return; }
+        try {
+          fetch(PIPE, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, keepalive: true, body: JSON.stringify({
+            name: (sheet.first + ' ' + sheet.last).trim(), email: sheet.email, phone: sheet.phone, town: sheet.based,
+            utm_source: T.utm_source || ('form: ' + found), utm_medium: T.utm_medium || null, utm_campaign: T.utm_campaign || null, utm_content: T.utm_content || null,
+            ref: T.ref || v('sentby') || null, go: T.go || null, whatsapp_optin: !!f.elements.wa.checked, answers: A,
+            why: [ 'Ref ' + ref, 'Found us: ' + found, v('sentby') && 'Sent by: ' + v('sentby'), 'Best time: ' + A.best_time ].filter(Boolean).join(' | '), website: sheet.website }) }).catch(function () {});
+        } catch (x) {}
+        $('#d-ref').textContent = ref; $('#ref').textContent = ref; $('#d-name').textContent = sheet.first + ' ' + sheet.last; $('#d-phone').textContent = sheet.phone;
+        $('#d-when').textContent = new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        $('#done-h').textContent = 'You\'re in the running, ' + sheet.first + '.';
+        f.hidden = true; show(5); $('#bar').style.visibility = 'hidden';
+      });
+  });
+})();
+</script>
+</body>
 </html>

@@ -10,6 +10,8 @@
   var LIM = [2, 3, 3, 3, 5, 14, 30, 30, 45, 60];   // days in a stage before it turns orange (same as pipeline_flag in the database)
   var WHY = ['Hasn\'t booked a call', 'Call coming up / missed', 'Not onboarded yet', 'Onboarded, no calls yet', 'No sale yet', 'No sale this month', 'No rank move', 'No rank move', 'No rank move', 'No rank move'];
   var C = { g: '#3fd08f', a: '#f5b94a', r: '#ff6a2b' };
+  var PLAT = [['tt', 'TikTok post'], ['ig', 'Instagram post / bio'], ['sc', 'Snapchat'], ['meta', 'Meta ad'], ['ttad', 'TikTok ad'], ['yt', 'YouTube'], ['li', 'LinkedIn'], ['fb', 'Facebook'], ['wa', 'WhatsApp'], ['em', 'Email'], ['web', 'Webinar'], ['qr', 'QR code / flyer'], ['r', 'Rep or friend (referral)']];
+  var slug = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30); };
   var S = { el: null, data: null, F: { q: '', src: '', push: false, stage: -1 }, open: null, timer: null, loading: false, err: '' };
 
   var CSS = '.pl{--pbg:#08111f;--p1:rgba(255,255,255,.05);--p2:rgba(255,255,255,.09);--ln:rgba(255,255,255,.1);--pink:#e8eef7;--mu:#8fa0b7;background:radial-gradient(60% 40% at 85% -5%,rgba(255,106,43,.18),transparent 60%),radial-gradient(50% 50% at 0 100%,rgba(63,208,143,.08),transparent 60%),var(--pbg);color:var(--pink);border-radius:22px;padding:18px;font:15px/1.5 var(--body,Inter,system-ui,sans-serif)}' +
@@ -33,6 +35,9 @@
     '.pl .bt{position:relative;height:10px;border-radius:999px;background:var(--p1)}.pl .bf,.pl .bs{position:absolute;inset:0 auto 0 0;border-radius:999px}.pl .bf{background:rgba(255,255,255,.24)}.pl .bs{background:#3fd08f}.pl .sr b{text-align:right;color:#fff}.pl .sr em{font-style:normal;text-align:right;color:#3fd08f;font-weight:600}' +
     '.pl .feed{max-height:260px;overflow-y:auto;font-size:13px}.pl .feed>div{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;padding:7px 0;border-top:1px solid rgba(255,255,255,.07)}.pl .feed span{color:var(--mu);font-size:12px}' +
     '.pl .tag{font:600 10px var(--body);border-radius:999px;padding:2px 7px;margin-left:4px;background:var(--p2);color:#cdd6e3}.pl .empty{padding:26px 6px;text-align:center;color:var(--mu)}' +
+    '.pl .lk{margin-top:12px}.pl .lkf{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.pl .lkf select,.pl .lkf input{height:40px;border-radius:10px;border:1px solid var(--ln);background:var(--p1);color:var(--pink);font:15px var(--body);padding:0 12px;width:auto;margin:0}.pl .lkf input{flex:1;min-width:160px}.pl .lkf select option{color:#000}.pl .lkf .mk{background:#ff6a2b;border-color:#ff6a2b;color:#170700}' +
+    '.pl .lkn{background:rgba(63,208,143,.1);border:1px solid rgba(63,208,143,.35);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pl .lkn code{font:600 15px ui-monospace,Menlo,monospace;color:#fff;word-break:break-all}' +
+    '.pl table.lt{width:100%;border-collapse:collapse;font-size:13.5px}.pl .lt th{text-align:left;color:var(--mu);font:600 12px var(--body);padding:6px 8px;border-bottom:1px solid var(--ln)}.pl .lt td{padding:8px;border-bottom:1px solid rgba(255,255,255,.06);color:#dfe6ef}.pl .lt td.n{text-align:right;font-variant-numeric:tabular-nums}.pl .lt th.n{text-align:right}.pl .lt code{color:#fff;font:600 13px ui-monospace,Menlo,monospace}.pl .lt button{min-height:30px;padding:4px 10px;font-size:12px}.pl .ltw{overflow-x:auto}' +
     '#pl-dr{position:fixed;top:0;right:0;width:min(440px,100vw);height:100vh;background:#0c1729;color:#e8eef7;border-left:1px solid rgba(255,255,255,.1);transform:translateX(105%);transition:transform .25s;z-index:9000;overflow-y:auto;padding:22px;font:15px/1.5 var(--body,Inter,sans-serif)}#pl-dr.open{transform:none}' +
     '#pl-dr h3{font:800 24px var(--head,Montserrat);margin:0;color:#fff}#pl-dr .x{float:right}#pl-dr button,#pl-dr select{width:auto;margin:0;font:600 13px var(--body);color:#e8eef7;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 12px;min-height:38px;cursor:pointer}#pl-dr select option{color:#000}' +
     '#pl-dr .bd{display:inline-block;font:600 12px var(--body);border-radius:999px;padding:3px 10px;margin:8px 6px 0 0;background:rgba(255,255,255,.09)}' +
@@ -109,10 +114,23 @@
       '<section class="pn"><div class="pt"><h2>Which ads bring people who sell</h2><span class="mu" style="font-size:12px">people · first-sale rate · kept forever, no names</span></div>' +
       (sk.length ? sk.map(function (x) { var o = ss[x]; return '<div class="sr"><span title="' + esc(x) + '">' + esc(x) + '</span><div class="bt"><div class="bf" style="width:' + (o.n / mx * 100) + '%"></div><div class="bs" style="width:' + (o.sold / mx * 100) + '%"></div></div><b>' + o.n + '</b><em>' + Math.round(o.sold / o.n * 100) + '%</em></div>'; }).join('') : '<p class="empty">Fills in as people apply. Ads tagged with utm_content show up by name.</p>') + '</section>' +
       '<section class="pn"><div class="pt"><h2>Live activity</h2><span class="mu" style="font-size:12px">what happened automatically</span></div><div class="feed">' +
-      (ev.map(function (e) { var p = byId[e.pipeline_id]; return '<div><span>' + esc(ago(e.at)) + '</span><div><b data-id="' + p.id + '" style="cursor:pointer">' + esc(p.nm) + '</b> ' + esc(evText(e)) + ' <span class="tag">' + esc(e.source || '') + '</span></div></div>'; }).join('') || '<p class="empty">Nothing yet.</p>') + '</div></section></div></div>';
+      (ev.map(function (e) { var p = byId[e.pipeline_id]; return '<div><span>' + esc(ago(e.at)) + '</span><div><b data-id="' + p.id + '" style="cursor:pointer">' + esc(p.nm) + '</b> ' + esc(evText(e)) + ' <span class="tag">' + esc(e.source || '') + '</span></div></div>'; }).join('') || '<p class="empty">Nothing yet.</p>') + '</div></section></div>' + links() + '</div>';
     el.innerHTML = h;
     var s = document.getElementById('pl-s'); if (s) { s.oninput = function (e) { S.F.q = e.target.value.toLowerCase().trim(); var pos = e.target.selectionStart; render(); var n = document.getElementById('pl-s'); n.focus(); n.setSelectionRange(pos, pos); }; }
     var sr = document.getElementById('pl-src'); if (sr) sr.onchange = function (e) { S.F.src = e.target.value; render(); };
+  }
+  function links() {
+    var L = S.data.links || [], CL = S.data.clicks || [], by = {}, rows = [];
+    CL.forEach(function (c) { by[c.code] = c; });
+    L.forEach(function (l) { rows.push({ code: l.code, label: l.label, platform: l.platform, c: by[l.code] || {} }); delete by[l.code]; });
+    Object.keys(by).forEach(function (k) { rows.push({ code: k, label: '', platform: '', c: by[k] }); });
+    rows.sort(function (a, b) { return (b.c.clicks || 0) - (a.c.clicks || 0); });
+    var made = S.made ? '<div class="lkn">New link: <code>maystone.uk/go/' + esc(S.made) + '</code><button data-pl="copylink" data-code="' + esc(S.made) + '">Copy link</button></div>' : '';
+    return '<section class="pn lk"><div class="pt"><h2>Tracked links</h2><span class="mu" style="font-size:12px">one link per post, ad, bio or rep · clicks → applied → sold</span></div>' +
+      '<div class="lkf"><select id="pl-lp" aria-label="Where it goes">' + PLAT.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join('') + '</select><input id="pl-ln" placeholder="Name it, e.g. gym video, bio, kyle" aria-label="Name"><button class="mk" data-pl="mklink">Make link</button></div>' + made +
+      (rows.length ? '<div class="ltw"><table class="lt"><thead><tr><th>Link</th><th>What it is</th><th class="n">Clicks</th><th class="n">7 days</th><th class="n">Applied</th><th class="n">Sold</th><th class="n">Click → apply</th><th></th></tr></thead><tbody>' +
+        rows.map(function (r) { var c = r.c; return '<tr><td><code>/go/' + esc(r.code) + '</code></td><td>' + esc(r.label || r.platform || '–') + '</td><td class="n">' + (c.clicks || 0) + '</td><td class="n">' + (c.clicks_7d || 0) + '</td><td class="n">' + (c.applied || 0) + '</td><td class="n">' + (c.sold || 0) + '</td><td class="n">' + (c.clicks ? Math.round((c.applied || 0) / c.clicks * 100) + '%' : '–') + '</td><td><button data-pl="copylink" data-code="' + esc(r.code) + '">Copy</button></td></tr>'; }).join('') + '</tbody></table></div>'
+        : '<p class="empty">No links yet. Make one for each post, ad, bio and rep, and you\'ll see exactly which ones bring people who sell.</p>') + '</section>';
   }
   function evText(e) {
     var L = function (k) { var i = KEYS.indexOf(k); return i < 0 ? k : ST[i].toLowerCase(); };
@@ -141,6 +159,7 @@
       '<span class="bd" style="color:' + C[c] + '">● ' + (p.status === 'dormant' ? 'Dormant' : c === 'r' ? 'Needs a push' : c === 'a' ? 'Slowing' : 'On track') + '</span><span class="bd">' + ST[p.st] + '</span><span class="bd">' + p.d + ' days in stage</span>' +
       '<div class="dg"><div><small>Phone</small><b>' + esc(p.phone || '–') + '</b></div><div><small>Email</small><b>' + esc(p.email || '–') + '</b></div><div><small>Came from</small><b>' + esc(srcOf(p)) + (p.ad ? ' · ' + esc(p.ad) : '') + '</b></div><div><small>Town</small><b>' + esc(p.town || '–') + '</b></div>' +
       '<div><small>Applied</small><b>' + esc(ago(p.created_at)) + '</b></div><div><small>WhatsApp OK?</small><b>' + (p.whatsapp_optin ? 'Yes' : 'No') + '</b></div>' + (p.booking_at ? '<div><small>Call booked for</small><b>' + esc(new Date(p.booking_at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</b></div>' : '') + (p.last_nudged_at ? '<div><small>Last nudged</small><b>' + esc(ago(p.last_nudged_at)) + '</b></div>' : '') + '</div>' +
+      answersHtml(p) +
       '<h4>Drafted check-in</h4><div class="msg">' + esc(msg) + '</div><div class="acts">' +
       (p.phone ? '<a class="wa call" href="tel:' + esc(String(p.phone).replace(/\s/g, '')) + '">Call</a>' : '') +
       (wa ? '<a class="wa" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') +
@@ -150,6 +169,11 @@
       '<h4>Notes</h4><textarea id="pl-notes" placeholder="Anything worth remembering">' + esc(notesNow) + '</textarea><div class="acts"><button data-pl="note">Save notes</button></div>' +
       '<h4>History</h4><div class="tl">' + (hist.map(function (e) { return '<div>' + esc(evText(e)) + ' <span class="mu">· ' + esc(ago(e.at)) + '</span></div>'; }).join('') || '<div class="mu">Nothing logged yet.</div>') + '</div>';
     d.classList.add('open');
+  }
+  function answersHtml(p) {
+    var A = p.answers || {}, rows = [['Right now', A.status], ['Experience', A.experience], ['Time a week', A.hours], ['After', Array.isArray(A.after) ? A.after.join(', ') : A.after], ['Best time to call', A.best_time], ['Link', p.link_code ? '/go/' + p.link_code : '']].filter(function (r) { return r[1]; });
+    if (!rows.length && !A.why) return '';
+    return '<h4>Their application</h4><div class="dg">' + rows.map(function (r) { return '<div><small>' + r[0] + '</small><b>' + esc(r[1]) + '</b></div>'; }).join('') + '</div>' + (A.why ? '<div class="msg" style="margin-bottom:6px"><small class="mu">Why them</small><br>' + esc(A.why) + '</div>' : '');
   }
   function act(a, q, ok) {
     if (!B().api) return; B().api(a, q).then(function (r) { toast(r && r.ok ? ok : (r && r.error) || 'Couldn\'t save.'); if (r && r.ok) load(true); });
@@ -165,6 +189,10 @@
     if (a === 'nudge') { act('pipeNudge', { id: S.open }, 'Marked as nudged'); return; }
     if (a === 'move') { act('pipeMove', { id: S.open, stage: document.getElementById('pl-mv').value }, 'Stage saved'); return; }
     if (a === 'left') { if (t.getAttribute('data-sure')) act('pipeMove', { id: S.open, stage: 'left' }, 'Marked as left'); else { t.setAttribute('data-sure', '1'); t.textContent = 'Tap again to confirm'; } return; }
+    if (a === 'copylink') { var u = 'https://maystone.uk/go/' + pl.getAttribute('data-code'); if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { toast('Link copied'); }, function () { toast(u); }); else toast(u); return; }
+    if (a === 'mklink') { var pf = document.getElementById('pl-lp').value, nm = slug(document.getElementById('pl-ln').value); if (!nm) { toast('Give it a name first'); return; }
+      var cd = (pf + '-' + nm).slice(0, 40), lab = (PLAT.filter(function (x) { return x[0] === pf; })[0] || [0, pf])[1] + ': ' + document.getElementById('pl-ln').value.trim();
+      B().api('pipeLinkSave', { code: cd, platform: pf, label: lab }).then(function (r) { if (r && r.ok) { S.made = r.code; toast('Link made'); load(true); } else toast((r && r.error) || 'Couldn\'t save.'); }); return; }
     if (a === 'note') { act('pipeNote', { id: S.open, notes: document.getElementById('pl-notes').value }, 'Notes saved'); return; }
     var idEl = t.closest && t.closest('[data-id]'); if (idEl) { openP(idEl.getAttribute('data-id')); return; }
     var st = t.closest && t.closest('.st'); if (st && S.el && S.el.contains(st)) { var s = +st.getAttribute('data-s'); S.F.stage = S.F.stage === s ? -1 : s; render(); }

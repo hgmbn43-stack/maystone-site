@@ -57,7 +57,7 @@ const day = 864e5, iso = t => new Date(Date.now() - t).toISOString();
 const PIPE_KEYS = ['applied','booked','attended','onboarded','trial','first_sale','pro','coach','team_leader','partner'];
 const uuid = i => '0000000' + i + '-0000-4000-8000-' + String(i).padStart(12, '0');
 const PEOPLE = [
-  { name: 'Sam Example', phone: '07700900001', email: 'sam@example.com', stage: 'applied', stage_at: iso(5 * day), source: 'meta', ad: 'gym_hook', whatsapp_optin: true },
+  { name: 'Sam Example', phone: '07700900001', email: 'sam@example.com', stage: 'applied', stage_at: iso(5 * day), source: 'meta', ad: 'gym_hook', whatsapp_optin: true, link_code: 'meta-gym', answers: { status: 'Studying', hours: '10 to 20 hours', after: ['Learn to sell properly'], why: 'I love talking to people.' } },
   { name: 'Ava Example', phone: '+447700900002', email: 'ava@example.com', stage: 'booked', stage_at: iso(1 * day), source: 'form: Instagram', booking_at: new Date(Date.now() + day).toISOString() },
   { name: 'Leo Example', phone: '07700900003', stage: 'trial', stage_at: iso(9 * day), source: 'meta', ad: 'car_hook' },
   { name: 'Mia Example', phone: '07700900004', stage: 'first_sale', stage_at: iso(2 * day), source: 'referral', first_sale_at: iso(2 * day) },
@@ -67,8 +67,10 @@ const pipeCalls = [];
 function pipeBack(q, role) {
   pipeCalls.push(q);
   if (role === 'nopipe') return { ok: false, error: 'Unknown action: ' + q.action };
+  if (q.action === 'pipeLinkSave') return { ok: true, code: q.code, url: 'https://maystone.uk/go/' + q.code };
   if (q.action === 'pipeList') return { ok: true, people: PEOPLE, stages: PIPE_KEYS,
     events: [{ pipeline_id: uuid(1), type: 'applied', source: 'apply_form', details: { ad: 'gym_hook' }, at: iso(5 * day) }, { pipeline_id: uuid(2), type: 'booked', source: 'calcom', details: {}, at: iso(day) }, { pipeline_id: uuid(4), type: 'stage', from_stage: 'trial', to_stage: 'first_sale', source: 'stripe', at: iso(2 * day) }],
+    links: [{ code: 'meta-gym', platform: 'meta', label: 'Meta ad: gym' }], clicks: [{ code: 'meta-gym', clicks: 40, clicks_7d: 12, applied: 1, sold: 0 }, { code: 'r-kyle', clicks: 5, clicks_7d: 5, applied: 0, sold: 0 }],
     stats: [{ source: 'meta', ad: 'gym_hook', furthest_step: 1 }, { source: 'meta', ad: 'car_hook', furthest_step: 5 }, { source: 'referral', furthest_step: 6, first_sale_at: iso(2 * day), days_to_first_sale_or_now: 6 }, { source: 'old anonymous', ad: 'x', furthest_step: 2 }] };
   return { ok: true };
 }
@@ -87,6 +89,7 @@ function pipeBack(q, role) {
     await shot('pipe-1-board');
     await p.click('#pl-q b[data-id="' + uuid(1) + '"]'); await p.waitForSelector('#pl-dr.open');
     const wa = await p.locator('#pl-dr a.wa:not(.call)').getAttribute('href'); check(/^https:\/\/wa\.me\/447700900001\?text=hey%20sam/.test(wa), 'WhatsApp link: UK number + drafted lowercase message');
+    check(/I love talking to people/.test(await p.locator('#pl-dr').innerText()) && /\/go\/meta-gym/.test(await p.locator('#pl-dr').innerText()), 'person panel shows their application answers + link');
     await shot('pipe-2-person');
     await p.click('#pl-dr [data-pl="nudge"]'); await p.waitForTimeout(400); check(pipeCalls.some(c => c.action === 'pipeNudge' && c.id === uuid(1)), 'Mark as nudged saves');
     await p.selectOption('#pl-mv', 'booked'); await p.click('#pl-dr [data-pl="move"]'); await p.waitForTimeout(300); check(pipeCalls.some(c => c.action === 'pipeMove' && c.stage === 'booked'), 'Move stage saves');
@@ -96,6 +99,12 @@ function pipeBack(q, role) {
     await p.click('#pl-dr [data-pl="close"]');
     await p.click('.pl .st[data-s="4"]'); check(await p.locator('#pl-q .pq').count() === 1, 'tapping a column filters the push list');
     await p.fill('#pl-s', 'mia'); check(await p.locator('.pl .dots i').count() === 1, 'search finds Mia');
+    check(await p.locator('.pl .lt tbody tr').count() === 2, 'tracked links table: saved link + clicked-but-unnamed link');
+    check(/40/.test(await p.locator('.pl .lt tbody tr').first().innerText()), 'clicks shown, busiest first');
+    await p.fill('#pl-s', ''); await p.selectOption('#pl-lp', 'tt'); await p.fill('#pl-ln', 'Gym Video!'); await p.click('[data-pl="mklink"]'); await p.waitForTimeout(500);
+    check(pipeCalls.some(c => c.action === 'pipeLinkSave' && c.code === 'tt-gym-video'), 'Make link: TikTok + "Gym Video!" = tt-gym-video');
+    check(/maystone\.uk\/go\/tt-gym-video/.test(await p.locator('.pl .lkn').innerText()), 'new link shown ready to copy');
+    await shot('pipe-4-links');
     await p.click('#pn-top [data-pntop="partners"]'); check(await vis() !== 'p-pipe', 'other tabs still work');
   });
   await run(b, 'nopipe', 'iPhone 13', async (p, shot) => {

@@ -1,0 +1,233 @@
+// Supabase Edge Function: pipeline-hook
+// One door for everything that moves someone through the Maystone pipeline.
+//   POST ?src=apply   -> apply form (maystone.uk/apply)
+//   POST ?src=click   -> a tracked link was opened (maystone.uk/go/<code>); not logged in the inbox
+//   POST ?src=calcom  -> Cal.com webhook (booked / rescheduled / cancelled / no-show)
+//   POST ?src=zoom    -> Zoom webhook (registered / joined)
+//   POST ?src=stripe  -> Stripe webhook (paid invoice -> first sale)
+// Secrets (Harvey pastes them in Supabase > Edge Functions > Secrets, never in code):
+//   CALCOM_SECRET, ZOOM_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
+// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+import Stripe from "npm:stripe@17";
+
+const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("MAYSTONE_SECRET_KEY") || "";
+const db = createClient(Deno.env.get("SUPABASE_URL")!, KEY, { auth: { persistSession: false } });
+const ORDER = ["applied","booked","attended","onboarded","trial","first_sale","pro","coach","team_leader","partner"];
+const enc = new TextEncoder();
+
+const cors = {
+  "Access-Control-Allow-Origin": "https://maystone.uk",
+  "Access-Control-Allow-Headers": "content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (b: unknown, s = 200) =>
+  new Response(JSON.stringify(b), { status: s, headers: { ...cors, "content-type": "application/json" } });
+
+async function hmacHex(secret: string, msg: string) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", k, enc.encode(msg));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const same = (a: string, b: string) => a.length === b.length && [...a].every((c, i) => c === b[i]);
+
+function ukPhone(p?: string | null) {
+  if (!p) return null;
+  let d = p.replace(/[^\d+]/g, "");
+  if (d.startsWith("00")) d = "+" + d.slice(2);
+  if (d.startsWith("07")) d = "+44" + d.slice(1);
+  if (d.startsWith("44")) d = "+" + d;
+  return d.length >= 11 ? d : null;
+}
+
+async function findPerson(email?: string | null, phone?: string | null) {
+  if (email) {
+    const { data } = await db.from("pipeline_people").select("*").ilike("email", email.trim()).neq("status", "anonymised").limit(1);
+    if (data?.length) return data[0];
+  }
+  const ph = ukPhone(phone);
+  if (ph) {
+    const { data } = await db.from("pipeline_people").select("*").eq("phone", ph).neq("status", "anonymised").limit(1);
+    if (data?.length) return data[0];
+  }
+  return null;
+}
+
+// Only ever moves people forward, never back down the ladder
+async function moveTo(p: any, stage: string, source: string, extra: Record<string, unknown> = {}) {
+  const forward = ORDER.indexOf(stage) > ORDER.indexOf(p.stage);
+  const patch: Record<string, unknown> = { ...extra };
+  if (forward) patch.stage = stage;
+  if (p.status === "dormant") patch.status = "active";
+  if (Object.keys(patch).length) {
+    await db.from("pipeline_people").update(patch).eq("id", p.id);
+  }
+  return forward;
+}
+async function logEvent(pid: string, type: string, source: string, details: Record<string, unknown> = {}) {
+  await db.from("pipeline_events").insert({ pipeline_id: pid, type, source, details });
+}
+
+// ---------- apply form ----------
+async function apply(body: any) {
+  if (body.website) return json({ ok: true }); // honeypot: bots fill hidden fields
+  const name = String(body.name ?? "").trim().slice(0, 80);
+  const email = String(body.email ?? "").trim().toLowerCase().slice(0, 120);
+  const phone = ukPhone(body.phone);
+  if (!name || (!email && !phone)) return json({ ok: false, error: "name and email or phone needed" }, 400);
+  const existing = await findPerson(email, phone);
+  if (existing) {
+    await logEvent(existing.id, "reapplied", "apply_form", { source: body.utm_source ?? null, ad: body.utm_content ?? null });
+    if (existing.status === "dormant") await db.from("pipeline_people").update({ status: "active" }).eq("id", existing.id);
+    return json({ ok: true, id: existing.id, again: true });
+  }
+  const { data, error } = await db.from("pipeline_people").insert({
+    name, email: email || null, phone,
+    town: String(body.town ?? "").slice(0, 60) || null,
+    area: String(body.area ?? "").slice(0, 60) || null,
+    source: body.utm_source ?? (body.ref ? "referral" : "organic"),
+    campaign: body.utm_campaign ?? null,
+    ad: body.utm_content ?? null,
+    whatsapp_optin: body.whatsapp_optin === true || body.whatsapp_optin === "on",
+    notes: String(body.why ?? "").slice(0, 1000) || null,
+    link_code: cleanCode(body.go),
+    answers: cleanAnswers(body.answers),
+  }).select("id").single();
+  if (error) return json({ ok: false, error: "save failed" }, 500);
+  return json({ ok: true, id: data.id });
+}
+
+// ---------- tracked links (maystone.uk/go/<code>) ----------
+function cleanCode(c: unknown) { const v = String(c ?? "").toLowerCase().trim(); return /^[a-z0-9][a-z0-9-]{0,39}$/.test(v) ? v : null; }
+function cleanAnswers(a: any) {
+  if (!a || typeof a !== "object") return {};
+  const o: Record<string, unknown> = {};
+  for (const k of ["status", "experience", "hours", "after", "found", "best_time", "why"]) {
+    const v = a[k]; if (v == null) continue;
+    o[k] = Array.isArray(v) ? v.slice(0, 4).map((x) => String(x).slice(0, 60)) : String(v).slice(0, k === "why" ? 300 : 60);
+  }
+  return o;
+}
+async function click(body: any, req: Request) {
+  const code = cleanCode(body.code); if (!code) return json({ ok: false }, 400);
+  let ref: string | null = null; try { ref = body.ref ? new URL(String(body.ref)).host.slice(0, 80) : null; } catch { ref = null; }
+  await db.from("pipeline_clicks").insert({ code, referrer: ref });
+  return json({ ok: true });
+}
+
+// ---------- Cal.com ----------
+async function calcom(raw: string, req: Request) {
+  const secret = Deno.env.get("CALCOM_SECRET");
+  if (!secret) return json({ error: "CALCOM_SECRET not set" }, 500);
+  const sig = req.headers.get("x-cal-signature-256") ?? "";
+  if (!same(sig, await hmacHex(secret, raw))) return json({ error: "bad signature" }, 401);
+  const ev = JSON.parse(raw);
+  const t = ev.triggerEvent as string;
+  const a = ev.payload?.attendees?.[0] ?? {};
+  const phone = a.phoneNumber ?? ev.payload?.responses?.attendeePhoneNumber?.value ?? ev.payload?.responses?.phone?.value;
+  let p = await findPerson(a.email, phone);
+  if (!p && t === "BOOKING_CREATED") {
+    // booked without using the apply form: create them so nobody goes missing
+    const { data } = await db.from("pipeline_people").insert({
+      name: a.name ?? null, email: a.email?.toLowerCase() ?? null, phone: ukPhone(phone), source: "direct_booking",
+    }).select("*").single();
+    p = data;
+  }
+  if (!p) return json({ ok: true, skipped: "unknown person" });
+  const start = ev.payload?.startTime ?? null;
+  if (t === "BOOKING_CREATED" || t === "BOOKING_RESCHEDULED") {
+    await moveTo(p, "booked", "calcom", { booking_at: start });
+    await logEvent(p.id, t === "BOOKING_CREATED" ? "booked" : "rescheduled", "calcom", { at: start });
+  } else if (t === "BOOKING_CANCELLED") {
+    await db.from("pipeline_people").update({ booking_at: null }).eq("id", p.id);
+    await logEvent(p.id, "cancelled", "calcom");
+  } else if (t === "BOOKING_NO_SHOW_UPDATED" || t === "AFTER_HOSTS_CAL_VIDEO_NO_SHOW" || t === "AFTER_GUESTS_CAL_VIDEO_NO_SHOW") {
+    await logEvent(p.id, "no_show", "calcom");
+    await db.from("pipeline_people").update({ flag: "no_show" }).eq("id", p.id);
+  } else if (t === "MEETING_ENDED") {
+    await moveTo(p, "attended", "calcom");
+  }
+  return json({ ok: true });
+}
+
+// ---------- Zoom ----------
+async function zoom(raw: string, req: Request) {
+  const secret = Deno.env.get("ZOOM_SECRET");
+  if (!secret) return json({ error: "ZOOM_SECRET not set" }, 500);
+  const ev = JSON.parse(raw);
+  if (ev.event === "endpoint.url_validation") {
+    const plain = ev.payload.plainToken;
+    return json({ plainToken: plain, encryptedToken: await hmacHex(secret, plain) });
+  }
+  const ts = req.headers.get("x-zm-request-timestamp") ?? "";
+  const sig = req.headers.get("x-zm-signature") ?? "";
+  if (!same(sig, "v0=" + (await hmacHex(secret, `v0:${ts}:${raw}`)))) return json({ error: "bad signature" }, 401);
+  const o = ev.payload?.object ?? {};
+  if (ev.event === "webinar.registration_created" || ev.event === "meeting.registration_created") {
+    const r = o.registrant ?? {};
+    let p = await findPerson(r.email, r.phone);
+    if (!p) {
+      const { data } = await db.from("pipeline_people").insert({
+        name: [r.first_name, r.last_name].filter(Boolean).join(" ") || null,
+        email: r.email?.toLowerCase() ?? null, phone: ukPhone(r.phone), source: "direct_booking",
+      }).select("*").single();
+      p = data;
+    }
+    if (p) { await moveTo(p, "booked", "zoom", { booking_at: o.start_time ?? null }); await logEvent(p.id, "booked", "zoom"); }
+  } else if (ev.event === "webinar.participant_joined" || ev.event === "meeting.participant_joined") {
+    const part = o.participant ?? {};
+    const p = await findPerson(part.email, null);
+    if (p) { await moveTo(p, "attended", "zoom"); await logEvent(p.id, "attended", "zoom"); }
+  }
+  return json({ ok: true });
+}
+
+// ---------- Stripe ----------
+// A paid invoice whose metadata names the rep (rep_email) counts as that rep's sale.
+async function stripe(raw: string, req: Request) {
+  const key = Deno.env.get("STRIPE_SECRET_KEY"), whsec = Deno.env.get("STRIPE_WEBHOOK_SECRET");
+  if (!key || !whsec) return json({ error: "Stripe secrets not set" }, 500);
+  const s = new Stripe(key);
+  let ev: Stripe.Event;
+  try {
+    ev = await s.webhooks.constructEventAsync(raw, req.headers.get("stripe-signature") ?? "", whsec);
+  } catch { return json({ error: "bad signature" }, 401); }
+  if (ev.type === "invoice.paid" || ev.type === "checkout.session.completed") {
+    const o: any = ev.data.object;
+    const repEmail = o.metadata?.rep_email ?? o.subscription_details?.metadata?.rep_email;
+    if (!repEmail) return json({ ok: true, skipped: "no rep_email" });
+    const p = await findPerson(repEmail, null);
+    if (p) {
+      await moveTo(p, "first_sale", "stripe");
+      await logEvent(p.id, "payment", "stripe", { amount: (o.amount_paid ?? o.amount_total ?? 0) / 100, currency: o.currency, stripe_id: o.id });
+    }
+  }
+  return json({ ok: true });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  const src = new URL(req.url).searchParams.get("src") ?? "";
+  const raw = await req.text();
+  if (src === "click") { try { return await click(safeParse(raw), req); } catch { return json({ ok: false }, 500); } }
+  const { data: row } = await db.from("pipeline_inbox").insert({
+    provider: src, payload: src === "apply" ? { redacted: true } : safeParse(raw),
+  }).select("id").single();
+  try {
+    let res: Response;
+    if (src === "apply") res = await apply(safeParse(raw));
+    else if (src === "calcom") res = await calcom(raw, req);
+    else if (src === "zoom") res = await zoom(raw, req);
+    else if (src === "stripe") res = await stripe(raw, req);
+    else res = json({ error: "unknown src" }, 400);
+    if (row) await db.from("pipeline_inbox").update({ handled: res.ok }).eq("id", row.id);
+    return res;
+  } catch (e) {
+    if (row) await db.from("pipeline_inbox").update({ error: String(e).slice(0, 500) }).eq("id", row.id);
+    return json({ error: "failed" }, 500);
+  }
+});
+
+function safeParse(s: string) { try { return JSON.parse(s); } catch { return { raw: s.slice(0, 2000) }; } }

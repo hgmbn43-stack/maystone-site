@@ -59,7 +59,8 @@ async function run(b, role, device, fn) {
     check(await p.locator('#tabs').isHidden(), 'the old row of 12 tabs is gone');
     check(await vis() === 'overview', 'opens on the whole-business Overview'); await shot('1-overview');
     await p.locator('[data-pntop=partners]').click(); await p.waitForSelector('.pn-card');
-    const cards = await p.locator('.pn-card h3').allInnerTexts();
+    const cards = await p.locator('.pn-card:not(.pn-find) h3').allInnerTexts();   // the Harvey-only Partner finder card sits above the partners (test copy, 18 Dec)
+    if (COPY === 'login-test') check(await p.locator('.pn-find').count() === 1, 'Harvey sees the Partner finder card above the partners');
     check(cards.join('|') === 'HGM Leads|Nuvora Scaling|Garrard Construction' + (COPY === 'login-test' ? '|AI Receptionist' : ''), 'Partners shows a card each: HGM Leads, Nuvora Scaling, Garrard Construction' + (COPY === 'login-test' ? ' (+ AI Receptionist test card)' : '')); await shot('2-partners');
     await p.locator('.pn-card', { hasText: 'HGM Leads' }).click(); await p.waitForSelector('.pn-head');
     check((await p.locator('#pn-sub button').allInnerTexts()).join('|') === 'Closer|Previews|Sales|Reps|Training|What reps see|Team tree', 'HGM Leads has Closer, Previews, Sales, Reps, Training, What reps see, Team tree');

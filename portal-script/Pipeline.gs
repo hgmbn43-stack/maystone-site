@@ -5,7 +5,7 @@
    Router line for Code.gs (before the isStaff_ check, next to the gr/rc ones):
      if (a.indexOf('pipe') === 0) return json_(pipe_(me, a, req));   // Pipeline.gs
    Actions: pipeList (everything for the board), pipeMove (move someone a stage / mark left), pipeNudge (stamp a nudge),
-            pipeNote (save notes), pipeLinkSave (name a tracked link). Reps never reach any of this. Nothing here sends a message: WhatsApp opens on Harvey's phone. */
+            pipeNote (save notes), pipeLinkSave (name a tracked link), pipeTask (onboarding task done). Reps never reach any of this. Nothing here sends a message: WhatsApp opens on Harvey's phone. */
 var PIPE_STAGES = ['applied', 'booked', 'attended', 'onboarded', 'trial', 'first_sale', 'pro', 'coach', 'team_leader', 'partner'];
 var PIPE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -17,6 +17,7 @@ function pipe_(me, a, req) {
     if (a === 'pipeNudge') return pipeNudge_(me, req);
     if (a === 'pipeNote') return pipeNote_(me, req);
     if (a === 'pipeLinkSave') return pipeLinkSave_(me, req);
+    if (a === 'pipeTask') return pipeTask_(me, req);
   } catch (e) { return { ok: false, error: 'Pipeline problem: ' + String(e && e.message || e).slice(0, 160) }; }
   return { ok: false, error: 'Unknown action.' };
 }
@@ -28,14 +29,15 @@ function pipeGet_(path) {
 }
 
 function pipeList_() {
-  var people = pipeGet_('pipeline_people?select=id,name,phone,email,town,area,stage,stage_at,status,source,campaign,ad,whatsapp_optin,checkin_pref,booking_at,first_sale_at,last_nudged_at,flag,notes,created_at,link_code,answers' +
+  var people = pipeGet_('pipeline_people?select=id,name,phone,email,town,area,stage,stage_at,status,source,campaign,ad,whatsapp_optin,checkin_pref,booking_at,first_sale_at,last_nudged_at,flag,notes,created_at,link_code,answers,task_done_at' +
     '&status=in.(active,dormant)&order=created_at.desc&limit=2000');
   var events = pipeGet_('pipeline_events?select=pipeline_id,type,from_stage,to_stage,source,details,at&order=at.desc&limit=400');
   var stats = pipeGet_('pipeline_stats?select=stage,status,source,ad,furthest_step,first_sale_at,days_to_first_sale_or_now&limit=10000');
   var links = [], clicks = [];
   try { links = pipeGet_('pipeline_links?select=code,platform,label,made_by,created_at&order=created_at.desc&limit=500');
         clicks = pipeGet_('pipeline_link_stats?select=code,clicks,clicks_7d,applied,sold&limit=1000'); } catch (e) {}   // tracked links (18 Dec): never break the board
-  return { ok: true, people: people, events: events, stats: stats, links: links, clicks: clicks, stages: PIPE_STAGES, at: new Date().toISOString() };
+  var funnel = []; try { funnel = pipeGet_('pipeline_funnel?select=step,visits,visits_7d'); } catch (e) {}   // application drop-off
+  return { ok: true, people: people, events: events, stats: stats, links: links, clicks: clicks, funnel: funnel, stages: PIPE_STAGES, at: new Date().toISOString() };
 }
 
 function pipeWho_(me) { return String(me.Name || me.Email || 'staff').split(' ')[0]; }
@@ -71,6 +73,16 @@ function pipeNote_(me, req) {
   if (!PIPE_UUID.test(id)) return { ok: false, error: 'Who?' };
   var r = sbFetch_('PATCH', 'pipeline_people?id=eq.' + id, { notes: String(req.notes || '').slice(0, 2000) || null }, { Prefer: 'return=minimal' });
   if (r.code >= 300) return { ok: false, error: 'Could not save (' + r.code + ').' };
+  return { ok: true };
+}
+
+/* Onboarding task (the 'show you mean it' step before a login): tick done / untick. */
+function pipeTask_(me, req) {
+  var id = String(req.id || '');
+  if (!PIPE_UUID.test(id)) return { ok: false, error: 'Who?' };
+  var r = sbFetch_('PATCH', 'pipeline_people?id=eq.' + id, { task_done_at: req.done ? new Date().toISOString() : null }, { Prefer: 'return=minimal' });
+  if (r.code >= 300) return { ok: false, error: 'Could not save (' + r.code + ').' };
+  pipeEvent_(id, req.done ? 'task_done' : 'task_undone', { by: pipeWho_(me) });
   return { ok: true };
 }
 

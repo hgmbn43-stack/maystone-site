@@ -10,7 +10,9 @@
 <meta property="og:title" content="Apply to Maystone">
 <meta property="og:description" content="Remote sales, real training, a ladder you can climb. Apply in 2 minutes.">
 <meta property="og:url" content="https://maystone.uk/apply/">
-<meta property="og:image" content="https://maystone.uk/og.png">
+<meta property="og:image" content="https://maystone.uk/apply/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B1A2E">
 <link rel="canonical" href="https://maystone.uk/apply/">
@@ -73,6 +75,10 @@ textarea{min-height:96px;resize:vertical}
 .next li{counter-increment:n;display:grid;grid-template-columns:34px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--ln)}.next li:first-child{border-top:0}
 .next li::before{content:counter(n);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--or2);color:var(--or2);font:800 13px var(--hd)}
 .next b{color:#fff;display:block;font:600 15px var(--hd)}.next p{margin:2px 0 0;color:var(--mu);font-size:14.5px}
+.left{display:flex;justify-content:space-between;align-items:center;margin:-16px 0 22px;font:600 12px var(--bd);color:var(--mu)}.left b{color:#DCE3EC;font-weight:600}
+.resume{background:rgba(255,255,255,.05);border:1px solid var(--ln);border-radius:12px;padding:10px 14px;font-size:14px;color:#DCE3EC;margin-bottom:18px;display:none}.resume.show{display:block}.resume button{background:none;border:0;color:var(--or2);font:600 14px var(--bd);cursor:pointer;padding:0;margin-left:6px}
+.share{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.share a,.share button{flex:1;min-width:140px;text-align:center;font:600 15px var(--bd);border-radius:14px;padding:13px 14px;cursor:pointer;text-decoration:none;border:1.5px solid var(--ln);background:rgba(255,255,255,.05);color:#fff}.share a.wa{background:#25D366;border-color:#25D366;color:#03210f}
+.link{font:600 15px ui-monospace,Menlo,monospace;color:#fff;word-break:break-all;background:rgba(0,0,0,.25);border-radius:10px;padding:10px 12px;margin-top:10px}
 footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -81,6 +87,8 @@ footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
 <div class="wrap">
 <header><a class="brand" href="/" aria-label="Maystone home"><svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="23" width="9" height="9" rx="2.5" fill="#F5F0E7"/><rect x="12.5" y="23" width="9" height="9" rx="2.5" fill="#F5F0E7"/><rect x="12.5" y="12" width="9" height="9" rx="2.5" fill="#F5F0E7"/><rect x="24" y="23" width="9" height="9" rx="2.5" fill="#F5F0E7"/><rect x="24" y="12" width="9" height="9" rx="2.5" fill="#F5F0E7"/><rect x="24" y="1" width="9" height="9" rx="2.5" fill="#E2551C"/></svg><span>MAYSTONE<small>SALES GROUP</small></span></a><span class="ref" id="ref">Application</span></header>
 <div class="bar" id="bar" aria-hidden="true"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+<div class="left" id="left"><span id="left-step"></span><b id="left-time"></b></div>
+<div class="resume" id="resume">Picked up where you left off.<button type="button" id="restart">Start again</button></div>
 
 <form id="f" novalidate autocomplete="on">
 <!-- 0 -->
@@ -118,6 +126,7 @@ footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
   <div class="q" data-q="status"><p>Right now I'm…</p><div class="chips"><button type="button">Working full-time</button><button type="button">Working part-time</button><button type="button">Studying</button><button type="button">Between jobs</button><button type="button">Self-employed</button></div><div class="err">Pick one.</div></div>
   <div class="q" data-q="experience"><p>Sales experience</p><div class="chips"><button type="button">None yet</button><button type="button">Under 1 year</button><button type="button">1 to 3 years</button><button type="button">3+ years</button></div><div class="err">Pick one.</div></div>
   <div class="q" data-q="hours"><p>Time you'd like to put in a week <small>(your call, it's flexible)</small></p><div class="chips"><button type="button">Under 10 hours</button><button type="button">10 to 20 hours</button><button type="button">20+ hours</button><button type="button">Not sure yet</button></div><div class="err">Pick one.</div></div>
+  <div class="q" data-q="kit"><p>Got a laptop or computer and somewhere quiet to call from?</p><div class="chips"><button type="button">Yes, all set</button><button type="button">Phone only for now</button><button type="button">Not yet</button></div><div class="err">Pick one.</div></div>
   <div class="nav"><button type="button" class="back" data-back>Back</button><button type="button" class="go" data-next>Next →</button></div>
 </section>
 
@@ -140,8 +149,9 @@ footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
   <label class="f"><span>Who sent you? <small>(optional: name or @)</small></span><input type="text" name="sentby"></label>
   <div class="q" data-q="best_time"><p>Best time to call you</p><div class="chips"><button type="button" aria-pressed="true">Any time</button><button type="button">Morning</button><button type="button">Afternoon</button><button type="button">Evening</button></div></div>
   <label class="tick"><input type="checkbox" name="wa"><span>Send me booking links and reminders on WhatsApp <small style="color:var(--mu)">(optional, reply STOP any time)</small></span></label>
+  <label class="tick"><input type="checkbox" name="adult"><span>I'm 18 or over and live in the UK.</span></label>
   <label class="tick" id="ok-l"><input type="checkbox" name="ok"><span>I'm happy for Maystone to call me about joining.</span></label>
-  <div class="err" id="ok-e">Please tick this so we can call you.</div>
+  <div class="err" id="ok-e">Please tick both boxes so we can call you.</div>
   <label class="hp" aria-hidden="true">Leave blank<input name="website" tabindex="-1" autocomplete="off"></label>
   <div class="err" id="send-e"></div>
   <div class="nav"><button type="button" class="back" data-back>Back</button><button type="submit" class="go" id="send">Submit application</button></div>
@@ -161,6 +171,8 @@ footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
     <li><div><b>Intro call</b><p>A relaxed chat about how it works and whether it suits you.</p></div></li>
     <li><div><b>Your login</b><p>Get accepted and you get your portal, your training and your starter offer.</p></div></li>
   </ol></div>
+  <div class="card"><b style="font:800 17px var(--hd);color:#fff">Know someone who'd be good at this?</b><p style="margin:4px 0 0;color:var(--mu);font-size:14.5px">Send them your own link. If they apply through it, we'll know you sent them.</p>
+    <div class="link" id="my-link"></div><div class="share"><a class="wa" id="share-wa" href="#" target="_blank" rel="noopener">Send on WhatsApp</a><button type="button" id="share-copy">Copy link</button></div></div>
   <p class="small">Keep an eye on your phone. Questions? <a href="mailto:hello@maystone.uk">hello@maystone.uk</a></p>
 </section>
 
@@ -171,6 +183,8 @@ footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
 (function () {
   var API = 'https://script.google.com/macros/s/AKfycbyTMyA_Ut2nhNpUGAPh0Yt-DcIBOSwLOyFFeKCAOWDEAsJX8HpJdHxuADivs71IWXY/exec';
   var PIPE = 'https://rtvxprqetgqajcmcfsrx.supabase.co/functions/v1/pipeline-hook?src=apply';
+  var STEP = 'https://rtvxprqetgqajcmcfsrx.supabase.co/functions/v1/pipeline-hook?src=step';
+  var LEFT = ['About 1 minute', 'About 1 minute left', 'About 40 seconds left', 'About 25 seconds left', 'Last step'], SAVE = 'ms_apply_v1';
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
   var f = $('#f'), steps = $$('.step'), cur = 0, LAST = 4;
 
@@ -184,6 +198,29 @@ footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
   if (T.ref && !$('[name=sentby]').value) $('[name=sentby]').value = T.ref;
   if (q.get('note') === 'coach') { var w = $('[name=why]'); w.value = 'I\'d like to ask about the Coach role. '; }
 
+  /* drop-off chart: a random id per visit + which steps it reached (nothing personal) */
+  var visit = ''; try { visit = sessionStorage.getItem('ms_visit') || ''; } catch (e) {}
+  if (!/^[a-z0-9]{12}$/.test(visit)) { visit = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-6); visit = (visit + 'xxxxxxxxxxxx').slice(0, 12); try { sessionStorage.setItem('ms_visit', visit); } catch (e) {} }
+  var sent = {};
+  function beacon(n) { if (sent[n]) return; sent[n] = 1; var body = JSON.stringify({ visit: visit, step: n, go: T.go || null });
+    try { if (navigator.sendBeacon) navigator.sendBeacon(STEP, new Blob([body], { type: 'text/plain' })); else fetch(STEP, { method: 'POST', body: body, keepalive: true, headers: { 'Content-Type': 'text/plain' } }); } catch (e) {} }
+
+  /* save progress on this device, so a closed tab doesn't mean starting again */
+  function snapshot() { var o = { step: cur, f: {}, q: {}, at: Date.now() };
+    ['first', 'last', 'phone', 'email', 'town', 'why', 'sentby'].forEach(function (n) { o.f[n] = f.elements[n].value; });
+    $$('.q').forEach(function (b) { o.q[b.getAttribute('data-q')] = pick(b.getAttribute('data-q')); });
+    try { localStorage.setItem(SAVE, JSON.stringify(o)); } catch (e) {} }
+  function restore() { var o; try { o = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { o = null; }
+    if (!o || Date.now() - (o.at || 0) > 7 * 864e5 || !(o.step > 0)) return 0;
+    Object.keys(o.f || {}).forEach(function (n) { if (f.elements[n] && !f.elements[n].value) f.elements[n].value = o.f[n] || ''; });
+    Object.keys(o.q || {}).forEach(function (k) { var want = o.q[k] || []; if (!want.length) return; $$('[data-q="' + k + '"] button').forEach(function (b) { b.setAttribute('aria-pressed', want.indexOf(b.textContent) !== -1 ? 'true' : 'false'); }); });
+    $('#resume').classList.add('show'); return Math.min(4, o.step); }
+  f.addEventListener('input', function () { if (cur > 0) snapshot(); });
+  f.addEventListener('click', function (e) { if (e.target.closest('.chips button') && cur > 0) setTimeout(snapshot, 0); });
+  $('#restart').addEventListener('click', function () { try { localStorage.removeItem(SAVE); } catch (e) {} location.reload(); });
+  f.addEventListener('keydown', function (e) { if (e.key !== 'Enter' || e.target.tagName === 'TEXTAREA' || e.target.type === 'checkbox') return; e.preventDefault();
+    if (cur === LAST) f.requestSubmit ? f.requestSubmit() : $('#send').click(); else if (valid(cur)) show(cur + 1); });
+
   function pick(qn) { return $$('[data-q="' + qn + '"] button[aria-pressed=true]').map(function (b) { return b.textContent; }); }
   $$('.q').forEach(function (box) {
     var multi = +box.getAttribute('data-multi') || 1;
@@ -194,7 +231,7 @@ footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
       box.classList.remove('bad');
     });
   });
-  f.elements.ok.addEventListener('change', function () { if (f.elements.ok.checked) $('#ok-e').classList.remove('show'); });
+  ['ok', 'adult'].forEach(function (n) { f.elements[n].addEventListener('change', function () { if (f.elements.ok.checked && f.elements.adult.checked) $('#ok-e').classList.remove('show'); }); });
   $$('input,textarea', f).forEach(function (i) { i.addEventListener('input', function () { var l = i.closest('label.f'); if (l) l.classList.remove('bad'); }); });
 
   function valid(n) {
@@ -214,7 +251,9 @@ footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
   function show(n) {
     cur = n; steps.forEach(function (s) { s.classList.toggle('on', +s.getAttribute('data-step') === n); });
     $$('#bar b').forEach(function (b, i) { b.style.width = n > i ? '100%' : '0'; });
-    $('#bar').style.visibility = n === 0 ? 'hidden' : 'visible';
+    $('#bar').style.visibility = n === 0 ? 'hidden' : 'visible'; $('#left').style.visibility = n >= 1 && n <= 4 ? 'visible' : 'hidden';
+    if (n >= 1 && n <= 4) { $('#left-step').textContent = 'Step ' + n + ' of 4'; $('#left-time').textContent = LEFT[n]; }
+    if (n <= 4) beacon(n); if (n >= 1 && n <= 4) snapshot();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     var first = $('.step.on input:not([type=checkbox]):not([name=website])'); if (first && n === 1 && matchMedia('(pointer:fine)').matches) setTimeout(function () { first.focus(); }, 300);
   }
@@ -222,19 +261,19 @@ footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
     if (e.target.closest('[data-next]')) { if (cur === 0 || valid(cur)) show(cur + 1); }
     if (e.target.closest('[data-back]')) show(Math.max(0, cur - 1));
   });
-  show(0);
+  show(restore() || 0);
 
   function code() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = ''; for (var i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return 'MS-' + s; }
 
   f.addEventListener('submit', function (e) {
     e.preventDefault();
     if (!valid(4)) return;
-    var ok = f.elements.ok.checked; $('#ok-e').classList.toggle('show', !ok); if (!ok) return;
+    var ok = f.elements.ok.checked && f.elements.adult.checked; $('#ok-e').classList.toggle('show', !ok); if (!ok) return;
     var v = function (n) { return (f.elements[n] && f.elements[n].value || '').trim(); };
     var found = tracked ? (T.utm_source || 'link') + (T.utm_content ? ' · ' + T.utm_content : '') : (pick('found')[0] || '');
-    var A = { status: pick('status')[0], experience: pick('experience')[0], hours: pick('hours')[0], after: pick('after'), found: found, best_time: pick('best_time')[0] || 'Any time', why: v('why') };
+    var A = { status: pick('status')[0], experience: pick('experience')[0], hours: pick('hours')[0], kit: pick('kit')[0], adult: 'yes', after: pick('after'), found: found, best_time: pick('best_time')[0] || 'Any time', why: v('why') };
     var ref = code();
-    var note = 'Ref ' + ref + ' | Found us: ' + found + (v('sentby') ? ' (sent by ' + v('sentby') + ')' : '') + ' | Now: ' + A.status + ' | Hours: ' + A.hours + ' | After: ' + A.after.join(', ') + ' | Why: ' + A.why;
+    var note = 'Ref ' + ref + ' | Found us: ' + found + (v('sentby') ? ' (sent by ' + v('sentby') + ')' : '') + ' | Now: ' + A.status + ' | Hours: ' + A.hours + ' | Kit: ' + A.kit + ' | After: ' + A.after.join(', ') + ' | Why: ' + A.why;
     var sheet = { first: v('first'), last: v('last'), email: v('email'), phone: v('phone'), based: v('town'), experience: A.experience, time: A.best_time, note: note, consent: true, website: v('website') };
     var btn = $('#send'); btn.disabled = true; btn.textContent = 'Sending…'; $('#send-e').classList.remove('show');
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'apply', form: sheet }) })
@@ -248,6 +287,11 @@ footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
             ref: T.ref || v('sentby') || null, go: T.go || null, whatsapp_optin: !!f.elements.wa.checked, answers: A,
             why: [ 'Ref ' + ref, 'Found us: ' + found, v('sentby') && 'Sent by: ' + v('sentby'), 'Best time: ' + A.best_time ].filter(Boolean).join(' | '), website: sheet.website }) }).catch(function () {});
         } catch (x) {}
+        beacon(5); try { localStorage.removeItem(SAVE); } catch (x) {}
+        var mine = ('r-' + sheet.first.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 20) + '-' + ref.slice(3).toLowerCase()).replace(/-+/g, '-'), murl = 'https://maystone.uk/go/' + mine;
+        $('#my-link').textContent = 'maystone.uk/go/' + mine;
+        $('#share-wa').href = 'https://wa.me/?text=' + encodeURIComponent('just applied to maystone, remote sales with proper training. apply here if you fancy it: ' + murl);
+        $('#share-copy').onclick = function () { var b = this; if (navigator.clipboard) navigator.clipboard.writeText(murl).then(function () { b.textContent = 'Copied ✓'; }); };
         $('#d-ref').textContent = ref; $('#ref').textContent = ref; $('#d-name').textContent = sheet.first + ' ' + sheet.last; $('#d-phone').textContent = sheet.phone;
         $('#d-when').textContent = new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         $('#done-h').textContent = 'You\'re in the running, ' + sheet.first + '.';

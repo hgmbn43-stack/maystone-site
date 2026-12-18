@@ -2,6 +2,7 @@
 // One door for everything that moves someone through the Maystone pipeline.
 //   POST ?src=apply   -> apply form (maystone.uk/apply)
 //   POST ?src=click   -> a tracked link was opened (maystone.uk/go/<code>); not logged in the inbox
+//   POST ?src=step    -> an application visitor reached a step (drop-off chart); not logged in the inbox
 //   POST ?src=calcom  -> Cal.com webhook (booked / rescheduled / cancelled / no-show)
 //   POST ?src=zoom    -> Zoom webhook (registered / joined)
 //   POST ?src=stripe  -> Stripe webhook (paid invoice -> first sale)
@@ -103,7 +104,7 @@ function cleanCode(c: unknown) { const v = String(c ?? "").toLowerCase().trim();
 function cleanAnswers(a: any) {
   if (!a || typeof a !== "object") return {};
   const o: Record<string, unknown> = {};
-  for (const k of ["status", "experience", "hours", "after", "found", "best_time", "why"]) {
+  for (const k of ["status", "experience", "hours", "kit", "after", "found", "best_time", "adult", "why"]) {
     const v = a[k]; if (v == null) continue;
     o[k] = Array.isArray(v) ? v.slice(0, 4).map((x) => String(x).slice(0, 60)) : String(v).slice(0, k === "why" ? 300 : 60);
   }
@@ -113,6 +114,14 @@ async function click(body: any, req: Request) {
   const code = cleanCode(body.code); if (!code) return json({ ok: false }, 400);
   let ref: string | null = null; try { ref = body.ref ? new URL(String(body.ref)).host.slice(0, 80) : null; } catch { ref = null; }
   await db.from("pipeline_clicks").insert({ code, referrer: ref });
+  return json({ ok: true });
+}
+
+// how far through the application a visitor got (no personal data: a random visit id + step number)
+async function step(body: any) {
+  const visit = String(body.visit ?? ""), st = Number(body.step);
+  if (!/^[a-z0-9]{8,24}$/.test(visit) || !(st >= 0 && st <= 5)) return json({ ok: false }, 400);
+  await db.from("pipeline_steps").upsert({ visit, step: st, code: cleanCode(body.go) }, { onConflict: "visit,step", ignoreDuplicates: true });
   return json({ ok: true });
 }
 
@@ -212,6 +221,7 @@ Deno.serve(async (req) => {
   const src = new URL(req.url).searchParams.get("src") ?? "";
   const raw = await req.text();
   if (src === "click") { try { return await click(safeParse(raw), req); } catch { return json({ ok: false }, 500); } }
+  if (src === "step") { try { return await step(safeParse(raw)); } catch { return json({ ok: false }, 500); } }
   const { data: row } = await db.from("pipeline_inbox").insert({
     provider: src, payload: src === "apply" ? { redacted: true } : safeParse(raw),
   }).select("id").single();

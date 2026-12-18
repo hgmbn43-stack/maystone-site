@@ -11,8 +11,17 @@
   var WHY = ['Hasn\'t booked a call', 'Call coming up / missed', 'Not onboarded yet', 'Onboarded, no calls yet', 'No sale yet', 'No sale this month', 'No rank move', 'No rank move', 'No rank move', 'No rank move'];
   var C = { g: '#3fd08f', a: '#f5b94a', r: '#ff6a2b' };
   var PLAT = [['tt', 'TikTok post'], ['ig', 'Instagram post / bio'], ['sc', 'Snapchat'], ['meta', 'Meta ad'], ['ttad', 'TikTok ad'], ['yt', 'YouTube'], ['li', 'LinkedIn'], ['fb', 'Facebook'], ['wa', 'WhatsApp'], ['em', 'Email'], ['web', 'Webinar'], ['qr', 'QR code / flyer'], ['r', 'Rep or friend (referral)']];
+  /* ⭐ = a strong application on paper (a first guess only; what they do next is the real answer) */
+  function score(p) { var A = p.answers || {}, n = 0, after = [].concat(A.after || []);
+    if (/20\+|10 to 20/.test(A.hours || '')) n++;
+    if (after.some(function (x) { return /team|agency/i.test(x); })) n++;
+    if (String(A.why || '').length >= 60) n++;
+    if (A.experience && !/none/i.test(A.experience)) n++;
+    if (/yes/i.test(A.kit || '')) n++;
+    return n; }
+  var star = function (p) { return score(p) >= 3; };
   var slug = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30); };
-  var S = { el: null, data: null, F: { q: '', src: '', push: false, stage: -1 }, open: null, timer: null, loading: false, err: '' };
+  var S = { el: null, data: null, F: { q: '', src: '', push: false, star: false, stage: -1 }, open: null, timer: null, loading: false, err: '' };
 
   var CSS = '.pl{--pbg:#08111f;--p1:rgba(255,255,255,.05);--p2:rgba(255,255,255,.09);--ln:rgba(255,255,255,.1);--pink:#e8eef7;--mu:#8fa0b7;background:radial-gradient(60% 40% at 85% -5%,rgba(255,106,43,.18),transparent 60%),radial-gradient(50% 50% at 0 100%,rgba(63,208,143,.08),transparent 60%),var(--pbg);color:var(--pink);border-radius:22px;padding:18px;font:15px/1.5 var(--body,Inter,system-ui,sans-serif)}' +
     '.pl *{box-sizing:border-box;min-width:0}.pl h2{font:800 16px var(--head,Montserrat,sans-serif);margin:0;color:#fff}.pl .mu{color:var(--mu)}' +
@@ -51,7 +60,7 @@
   function people() { var D = S.data || {}; return (D.people || []).map(function (p) { var st = Math.max(0, KEYS.indexOf(p.stage)); return Object.assign({}, p, { st: st, d: days(p.stage_at), nm: p.name || 'No name' }); }); }
   function col(p) { if (p.status === 'dormant') return 'a'; return p.d >= LIM[p.st] ? 'r' : p.d >= LIM[p.st] * 0.6 ? 'a' : 'g'; }
   function srcOf(p) { return String(p.source || 'unknown').replace(/^form: /, ''); }
-  function vis(p) { var F = S.F; return (!F.q || (p.nm + ' ' + (p.phone || '') + ' ' + (p.email || '') + ' ' + (p.town || '')).toLowerCase().indexOf(F.q) !== -1) && (!F.src || srcOf(p) === F.src) && (!F.push || col(p) === 'r'); }
+  function vis(p) { var F = S.F; return (!F.q || (p.nm + ' ' + (p.phone || '') + ' ' + (p.email || '') + ' ' + (p.town || '')).toLowerCase().indexOf(F.q) !== -1) && (!F.src || srcOf(p) === F.src) && (!F.push || col(p) === 'r') && (!F.star || star(p)); }
   function nudgedRecently(p) { return p.last_nudged_at && days(p.last_nudged_at) < 2; }
 
   function draft(p) {
@@ -93,15 +102,15 @@
     var k = [['In the pipeline', v.length, week + ' applied this week', '#8fa0b7'], ['Show-up rate', at(1) ? Math.round(at(2) / at(1) * 100) + '%' : '–', 'booked → showed up', '#3fd08f'], ['Onboarded', at(3), 'onboarded and above', '#3fd08f'], ['Days to first sale', fs.length ? fs[fs.length >> 1] : '–', 'middle of the pack · the number that matters', '#3fd08f'], ['Need a push', red, v.length ? Math.round(red / v.length * 100) + '% of everyone' : 'nobody yet', '#ff6a2b']];
     var h = '<div class="pl"><div class="hd"><div><h1>Pipeline</h1><div class="mu">' + (all.length ? v.length + ' people shown · every dot is a person · tap one' : 'Nobody in yet. Everyone who applies from now lands here automatically.') + '</div></div>' +
       '<div class="ctl"><input id="pl-s" placeholder="Search name, phone, town…" value="' + esc(F.q) + '" aria-label="Search"><select id="pl-src" aria-label="Source"><option value="">All sources</option>' + srcs.map(function (x) { return '<option' + (x === F.src ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' +
-      '<button data-pl="push" aria-pressed="' + F.push + '" style="' + (F.push ? 'border-color:#ff6a2b' : '') + '">Needs a push only</button><button data-pl="reload">↻ Refresh</button></div></div>';
+      '<button data-pl="star" aria-pressed="' + F.star + '" style="' + (F.star ? 'border-color:#f5b94a' : '') + '">⭐ Strong only</button><button data-pl="push" aria-pressed="' + F.push + '" style="' + (F.push ? 'border-color:#ff6a2b' : '') + '">Needs a push only</button><button data-pl="reload">↻ Refresh</button></div></div>';
     h += '<div class="kpis">' + k.map(function (x) { return '<div class="pn kp"><small>' + x[0] + '</small><b>' + x[1] + '</b><span style="color:' + x[3] + '">' + x[2] + '</span></div>'; }).join('') + '</div>';
     h += '<div class="row"><section class="pn"><div class="pt"><h2>The flow</h2><div class="lgd"><span><i style="background:#3fd08f"></i>On track</span><span><i style="background:#f5b94a"></i>Slowing / dormant</span><span><i style="background:#ff6a2b"></i>Needs a push</span></div></div><div class="flow">' +
       ST.map(function (n, i) { var g = v.filter(function (p) { return p.st === i; }), reached = at(i), prev = at(i - 1);
         return '<div class="st' + (F.stage === i ? ' sel' : '') + '" data-s="' + i + '"><small>' + n + '</small><b>' + g.length + '</b><span class="cv">' + (i ? (prev ? Math.round(reached / prev * 100) : 0) + '% reach' : 'start') + '</span><div class="dots">' +
-          g.map(function (p) { var c = col(p); return '<i data-id="' + p.id + '" title="' + esc(p.nm + ' · ' + p.d + 'd · ' + srcOf(p)) + '" class="' + (c === 'r' ? 'r' : '') + '" style="background:' + C[c] + '"></i>'; }).join('') + '</div></div>'; }).join('') + '</div></section>';
+          g.map(function (p) { var c = col(p); return '<i data-id="' + p.id + '" title="' + esc((star(p) ? '⭐ ' : '') + p.nm + ' · ' + p.d + 'd · ' + srcOf(p)) + '" class="' + (c === 'r' ? 'r' : '') + '" style="background:' + C[c] + '"></i>'; }).join('') + '</div></div>'; }).join('') + '</div></section>';
     var q = v.filter(function (p) { return col(p) === 'r' && (F.stage < 0 || p.st === F.stage); }).sort(function (a, b) { return b.st - a.st || b.d - a.d; });
     h += '<section class="pn"><div class="pt"><h2>Needs a push <span class="mu">' + q.length + '</span></h2><span class="mu" style="font-size:12px">closest to a sale first</span></div><div id="pl-q">' +
-      (q.slice(0, 80).map(function (p) { return '<div class="pq"><div class="av" style="background:hsl(' + (parseInt(String(p.id).slice(0, 6), 16) % 360) + ' 40% 32%)">' + esc(p.nm.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2)) + '</div><div><b data-id="' + p.id + '">' + esc(p.nm) + '</b><small>' + ST[p.st] + ' · ' + WHY[p.st] + '</small></div><div>' +
+      (q.slice(0, 80).map(function (p) { return '<div class="pq"><div class="av" style="background:hsl(' + (parseInt(String(p.id).slice(0, 6), 16) % 360) + ' 40% 32%)">' + esc(p.nm.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2)) + '</div><div><b data-id="' + p.id + '">' + (star(p) ? '⭐ ' : '') + esc(p.nm) + '</b><small>' + ST[p.st] + ' · ' + WHY[p.st] + '</small></div><div>' +
         (nudgedRecently(p) ? '<div class="w">Nudged · waiting</div>' : '<div class="d">' + p.d + 'd</div><button data-id="' + p.id + '">Nudge</button>') + '</div></div>'; }).join('') || '<p class="empty">Nobody stuck right now.</p>') + '</div></section></div>';
     var B4 = [[0, 2], [3, 7], [8, 14], [15, 99999]], hm = '<div class="h"></div>' + ['0–2d', '3–7d', '8–14d', '15d+'].map(function (x) { return '<div class="h">' + x + '</div>'; }).join('');
     ST.slice(0, 8).forEach(function (n, i) { hm += '<div class="l">' + n + '</div>'; B4.forEach(function (b, j) { var c = v.filter(function (p) { return p.st === i && p.d >= b[0] && p.d <= b[1]; }).length; hm += '<div style="background:' + (j > 1 ? 'rgba(255,106,43,' : 'rgba(63,208,143,') + Math.min(.85, c / 12 + .05) + ')">' + (c || '') + '</div>'; }); });
@@ -114,10 +123,17 @@
       '<section class="pn"><div class="pt"><h2>Which ads bring people who sell</h2><span class="mu" style="font-size:12px">people · first-sale rate · kept forever, no names</span></div>' +
       (sk.length ? sk.map(function (x) { var o = ss[x]; return '<div class="sr"><span title="' + esc(x) + '">' + esc(x) + '</span><div class="bt"><div class="bf" style="width:' + (o.n / mx * 100) + '%"></div><div class="bs" style="width:' + (o.sold / mx * 100) + '%"></div></div><b>' + o.n + '</b><em>' + Math.round(o.sold / o.n * 100) + '%</em></div>'; }).join('') : '<p class="empty">Fills in as people apply. Ads tagged with utm_content show up by name.</p>') + '</section>' +
       '<section class="pn"><div class="pt"><h2>Live activity</h2><span class="mu" style="font-size:12px">what happened automatically</span></div><div class="feed">' +
-      (ev.map(function (e) { var p = byId[e.pipeline_id]; return '<div><span>' + esc(ago(e.at)) + '</span><div><b data-id="' + p.id + '" style="cursor:pointer">' + esc(p.nm) + '</b> ' + esc(evText(e)) + ' <span class="tag">' + esc(e.source || '') + '</span></div></div>'; }).join('') || '<p class="empty">Nothing yet.</p>') + '</div></section></div>' + links() + '</div>';
+      (ev.map(function (e) { var p = byId[e.pipeline_id]; return '<div><span>' + esc(ago(e.at)) + '</span><div><b data-id="' + p.id + '" style="cursor:pointer">' + esc(p.nm) + '</b> ' + esc(evText(e)) + ' <span class="tag">' + esc(e.source || '') + '</span></div></div>'; }).join('') || '<p class="empty">Nothing yet.</p>') + '</div></section></div>' + drop() + links() + '</div>';
     el.innerHTML = h;
     var s = document.getElementById('pl-s'); if (s) { s.oninput = function (e) { S.F.q = e.target.value.toLowerCase().trim(); var pos = e.target.selectionStart; render(); var n = document.getElementById('pl-s'); n.focus(); n.setSelectionRange(pos, pos); }; }
     var sr = document.getElementById('pl-src'); if (sr) sr.onchange = function (e) { S.F.src = e.target.value; render(); };
+  }
+  function drop() {
+    var F = S.data.funnel || [], by = {}; F.forEach(function (r) { by[r.step] = r; });
+    var N = ['Opened the page', 'Step 1 · You', 'Step 2 · Where you\'re at', 'Step 3 · What you want', 'Step 4 · Last bit', 'Sent it'], top = (by[0] && by[0].visits) || 0;
+    var rows = N.map(function (n, i) { var v = (by[i] && by[i].visits) || 0, prev = i ? ((by[i - 1] && by[i - 1].visits) || 0) : v;
+      return '<div class="sr"><span>' + n + '</span><div class="bt"><div class="bs" style="width:' + (top ? v / top * 100 : 0) + '%;background:' + (i === 5 ? '#3fd08f' : '#ff6a2b') + '"></div></div><b>' + v + '</b><em style="color:' + (i && prev && v / prev < 0.6 ? '#ff6a2b' : '#3fd08f') + '">' + (i ? (prev ? Math.round(v / prev * 100) : 0) + '%' : '') + '</em></div>'; }).join('');
+    return '<section class="pn lk"><div class="pt"><h2>Application drop-off</h2><span class="mu" style="font-size:12px">how far visitors get · % = of the step before · orange = big drop</span></div>' + (top ? rows : '<p class="empty">Fills in as people open maystone.uk/apply.</p>') + '</section>';
   }
   function links() {
     var L = S.data.links || [], CL = S.data.clicks || [], by = {}, rows = [];
@@ -146,6 +162,8 @@
     if (e.type === 'nudge') return 'nudged' + (e.details && e.details.by ? ' by ' + e.details.by : '');
     if (e.type === 'dormant') return 'went dormant (14 days, no move)';
     if (e.type === 'left') return 'marked as left';
+    if (e.type === 'task_done') return 'did their onboarding task';
+    if (e.type === 'task_undone') return 'task unticked';
     return e.type;
   }
 
@@ -156,7 +174,7 @@
     var hist = (S.data.events || []).filter(function (e) { return e.pipeline_id === id && e.type !== 'moved'; });
     var notesNow = keep && document.getElementById('pl-notes') ? document.getElementById('pl-notes').value : (p.notes || '');
     d.innerHTML = '<button class="x" data-pl="close">Close</button><h3>' + esc(p.nm) + '</h3>' +
-      '<span class="bd" style="color:' + C[c] + '">● ' + (p.status === 'dormant' ? 'Dormant' : c === 'r' ? 'Needs a push' : c === 'a' ? 'Slowing' : 'On track') + '</span><span class="bd">' + ST[p.st] + '</span><span class="bd">' + p.d + ' days in stage</span>' +
+      (star(p) ? '<span class="bd" style="color:#f5b94a">⭐ Strong application</span>' : '') + '<span class="bd" style="color:' + C[c] + '">● ' + (p.status === 'dormant' ? 'Dormant' : c === 'r' ? 'Needs a push' : c === 'a' ? 'Slowing' : 'On track') + '</span><span class="bd">' + ST[p.st] + '</span><span class="bd">' + p.d + ' days in stage</span>' +
       '<div class="dg"><div><small>Phone</small><b>' + esc(p.phone || '–') + '</b></div><div><small>Email</small><b>' + esc(p.email || '–') + '</b></div><div><small>Came from</small><b>' + esc(srcOf(p)) + (p.ad ? ' · ' + esc(p.ad) : '') + '</b></div><div><small>Town</small><b>' + esc(p.town || '–') + '</b></div>' +
       '<div><small>Applied</small><b>' + esc(ago(p.created_at)) + '</b></div><div><small>WhatsApp OK?</small><b>' + (p.whatsapp_optin ? 'Yes' : 'No') + '</b></div>' + (p.booking_at ? '<div><small>Call booked for</small><b>' + esc(new Date(p.booking_at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</b></div>' : '') + (p.last_nudged_at ? '<div><small>Last nudged</small><b>' + esc(ago(p.last_nudged_at)) + '</b></div>' : '') + '</div>' +
       answersHtml(p) +
@@ -165,13 +183,14 @@
       (wa ? '<a class="wa" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') +
       '<button data-pl="copy">Copy</button><button data-pl="nudge">Mark as nudged</button></div>' +
       '<p class="mu" style="font-size:12px;margin-top:8px">' + (p.whatsapp_optin ? '' : 'They didn\'t tick the WhatsApp box, so a call or text is safer. ') + 'Check-ins are optional for reps: nothing here changes their pay or leads.</p>' +
+      '<h4>Before their login</h4><div class="acts">' + (p.task_done_at ? '<span class="bd" style="color:#3fd08f;margin:0">✓ Task done ' + esc(ago(p.task_done_at)) + '</span><button data-pl="task" data-done="0">Untick</button>' : '<button data-pl="task" data-done="1">Mark onboarding task done ✓</button>') + '</div><p class="mu" style="font-size:12px;margin-top:6px">The small task that shows they mean it (first Academy module or a 30-second voice note).</p>' +
       '<h4>Move them</h4><div class="acts"><select id="pl-mv">' + ST.map(function (n, i) { return '<option value="' + KEYS[i] + '"' + (i === p.st ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select><button data-pl="move">Save stage</button><button data-pl="left">Mark as left</button></div>' +
       '<h4>Notes</h4><textarea id="pl-notes" placeholder="Anything worth remembering">' + esc(notesNow) + '</textarea><div class="acts"><button data-pl="note">Save notes</button></div>' +
       '<h4>History</h4><div class="tl">' + (hist.map(function (e) { return '<div>' + esc(evText(e)) + ' <span class="mu">· ' + esc(ago(e.at)) + '</span></div>'; }).join('') || '<div class="mu">Nothing logged yet.</div>') + '</div>';
     d.classList.add('open');
   }
   function answersHtml(p) {
-    var A = p.answers || {}, rows = [['Right now', A.status], ['Experience', A.experience], ['Time a week', A.hours], ['After', Array.isArray(A.after) ? A.after.join(', ') : A.after], ['Best time to call', A.best_time], ['Link', p.link_code ? '/go/' + p.link_code : '']].filter(function (r) { return r[1]; });
+    var A = p.answers || {}, rows = [['Right now', A.status], ['Experience', A.experience], ['Time a week', A.hours], ['Laptop + quiet spot', A.kit], ['After', Array.isArray(A.after) ? A.after.join(', ') : A.after], ['Best time to call', A.best_time], ['Link', p.link_code ? '/go/' + p.link_code : '']].filter(function (r) { return r[1]; });
     if (!rows.length && !A.why) return '';
     return '<h4>Their application</h4><div class="dg">' + rows.map(function (r) { return '<div><small>' + r[0] + '</small><b>' + esc(r[1]) + '</b></div>'; }).join('') + '</div>' + (A.why ? '<div class="msg" style="margin-bottom:6px"><small class="mu">Why them</small><br>' + esc(A.why) + '</div>' : '');
   }
@@ -184,6 +203,8 @@
     var t = e.target, pl = t.closest && t.closest('[data-pl]'), a = pl && pl.getAttribute('data-pl');
     if (a === 'reload') { load(); return; }
     if (a === 'push') { S.F.push = !S.F.push; render(); return; }
+    if (a === 'star') { S.F.star = !S.F.star; render(); return; }
+    if (a === 'task') { act('pipeTask', { id: S.open, done: pl.getAttribute('data-done') === '1' }, pl.getAttribute('data-done') === '1' ? 'Task marked done' : 'Task unticked'); return; }
     if (a === 'close') { drawer().classList.remove('open'); S.open = null; return; }
     if (a === 'copy') { var p = people().filter(function (x) { return x.id === S.open; })[0]; if (p && navigator.clipboard) navigator.clipboard.writeText(draft(p)).then(function () { toast('Copied'); }, function () { toast('Copy blocked here'); }); return; }
     if (a === 'nudge') { act('pipeNudge', { id: S.open }, 'Marked as nudged'); return; }

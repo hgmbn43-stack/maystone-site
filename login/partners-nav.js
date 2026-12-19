@@ -41,7 +41,7 @@
     '.pn-head{border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:14px;background:var(--bg)}.pn-head h2{margin:0;font:700 22px/1.2 var(--head)}.pn-back{background:none;border:0;padding:0;margin:0 0 8px;color:var(--accent);font:600 14px var(--body);cursor:pointer}' +
     '.pn-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:14px}.pn-num{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.pn-num small{display:block;color:var(--muted);font-size:12px}.pn-num b{font:700 20px/1.3 var(--head);font-variant-numeric:tabular-nums}' +
     '.pn-terms{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 18px;font-size:14px}.pn-terms b{display:block;color:var(--muted);font-weight:600;font-size:12px}body.mgr .pn-terms,body.mgr .pn-money{display:none!important}' +
-    '.pn-card.pn-find{border-color:var(--accent);background:linear-gradient(135deg,#fff 60%,#fff2ea)}' +
+    '.pn-card.pn-find{border-color:var(--accent);background:var(--bg);box-shadow:inset 0 0 0 1px var(--accent)}' +
     '.pn-st{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--chip);color:var(--soft);vertical-align:middle;margin-left:8px}.pn-st.Active{background:#E8F5EE;color:#14532D}.pn-empty{color:var(--muted);padding:40px 0;text-align:center}';
 
   function build() {

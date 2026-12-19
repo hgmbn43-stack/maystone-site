@@ -15,13 +15,16 @@
     nuvora: { match: /nuvora/i, offer: 'Nuvora', subs: [['nuvora', 'Dialler & bookings'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },
     recep: { match: /receptionist/i, offer: 'AI Receptionist', subs: [['p-recep', 'Demos booked'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },   // 4 Dec, test copy
     garrard: { match: /garrard/i, offer: 'Garrard Construction', subs: [['p-garrard', 'Pipeline'], ['p-grleads', 'Leads'], ['p-grtenders', 'Tenders'], ['p-reps', 'Reps'], ['training', 'Training'], ['myview', 'What reps see'], ['p-tree', 'Team tree']] },   // 5 Dec, test copy
-    soon: { match: /$^/, offer: '', subs: [['p-soon', 'Coming soon']] }
+    soon: { match: /$^/, offer: '', subs: [['p-soon', 'Coming soon']] },
+    finder: { match: /$^/, offer: '', subs: [['p-finder', 'Partner finder']] }   // 18 Dec: Harvey only, not a partner (partner-finder.js)
   };
+  var FINDER = { name: 'Partner finder', what: 'Businesses that could pay our setters, ranked every morning', finder: true };
+  var canFind = function () { return !document.body.classList.contains('mgr') && !document.body.classList.contains('lim') && !!window.MSPartnerFinder; };   // Harvey only: Fin, Kameron and managers never see it
   var SOON = [{ name: 'Garrard Construction', what: 'Construction', status: 'Coming soon', soon: true }];   // placeholder cards: nothing is built inside them
   var TEST_GARRARD = { name: 'Garrard Construction', what: 'Building firm, Sompting · we find their work for 10% (test card: no Partners row yet)', status: 'Test' };
   var TEST_RECEP = { name: 'AI Receptionist', what: 'AI receptionist for UK trades (test card: no Partners row yet)', status: 'Test' };
   var S = { top: 'overview', partner: null, sub: null, nv: null, nvAt: 0, busy: false };
-  var kindOf = function (p) { if (!p || p.soon) return KINDS.soon; return KINDS.hgm.match.test(p.name) ? KINDS.hgm : KINDS.nuvora.match.test(p.name) ? KINDS.nuvora : KINDS.recep.match.test(p.name) ? KINDS.recep : KINDS.garrard.match.test(p.name) ? KINDS.garrard : KINDS.soon; };
+  var kindOf = function (p) { if (p && p.finder) return KINDS.finder; if (!p || p.soon) return KINDS.soon; return KINDS.hgm.match.test(p.name) ? KINDS.hgm : KINDS.nuvora.match.test(p.name) ? KINDS.nuvora : KINDS.recep.match.test(p.name) ? KINDS.recep : KINDS.garrard.match.test(p.name) ? KINDS.garrard : KINDS.soon; };
   var isHarvey = function () { return !document.body.classList.contains('mgr'); };
   function partners() { var o = (B().admin && B().admin()) || {}, list = (o.partners || []).slice(), test = /login-test/.test(location.pathname);
     if (test && !list.some(function (p) { return KINDS.garrard.match.test(p.name); })) list.push(TEST_GARRARD);   // test copy: the real pipeline card instead of "coming soon", until the Partners row is added at the switch
@@ -38,12 +41,13 @@
     '.pn-head{border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:14px;background:var(--bg)}.pn-head h2{margin:0;font:700 22px/1.2 var(--head)}.pn-back{background:none;border:0;padding:0;margin:0 0 8px;color:var(--accent);font:600 14px var(--body);cursor:pointer}' +
     '.pn-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:14px}.pn-num{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.pn-num small{display:block;color:var(--muted);font-size:12px}.pn-num b{font:700 20px/1.3 var(--head);font-variant-numeric:tabular-nums}' +
     '.pn-terms{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 18px;font-size:14px}.pn-terms b{display:block;color:var(--muted);font-weight:600;font-size:12px}body.mgr .pn-terms,body.mgr .pn-money{display:none!important}' +
+    '.pn-card.pn-find{border-color:var(--accent);background:linear-gradient(135deg,#fff 60%,#fff2ea)}' +
     '.pn-st{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--chip);color:var(--soft);vertical-align:middle;margin-left:8px}.pn-st.Active{background:#E8F5EE;color:#14532D}.pn-empty{color:var(--muted);padding:40px 0;text-align:center}';
 
   function build() {
     var v = $('v-admin'), tabs = $('tabs'); if (!v || !tabs || $('pn-top')) return;
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    ['p-home', 'p-reps', 'p-train', 'p-tree', 'p-soon', 'p-recep', 'p-garrard', 'p-grleads', 'p-grtenders', 'p-pipe'].forEach(function (k) {   // new panes + matching (hidden) old-style tab buttons, so the page's own tab code shows and hides them
+    ['p-home', 'p-reps', 'p-train', 'p-tree', 'p-soon', 'p-recep', 'p-garrard', 'p-grleads', 'p-grtenders', 'p-pipe', 'p-finder'].forEach(function (k) {   // new panes + matching (hidden) old-style tab buttons, so the page's own tab code shows and hides them
       var b = document.createElement('button'); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', 'false'); b.setAttribute('data-tab', k); tabs.appendChild(b);
       var p = document.createElement('div'); p.setAttribute('data-pane', k); p.hidden = true; p.innerHTML = '<div id="pn-' + k + '"></div>'; v.appendChild(p);
     });
@@ -62,13 +66,14 @@
     else if (tab === 'p-pipe' || tab === 'pipeline') { S.top = 'pipeline'; S.partner = null; tab = 'p-pipe'; }
     else if (TEAM.some(function (t) { return t[0] === tab; })) { S.top = 'team'; S.partner = null; }
     else if (tab === 'partners' || tab === 'p-home') { S.top = 'partners'; S.partner = null; }
+    else if (tab === 'p-finder') { S.top = 'partners'; S.partner = FINDER; }
     else { S.top = 'partners'; if (!S.partner || !kindOf(S.partner).subs.some(function (s) { return s[0] === tab; })) { ps.forEach(function (p) { if (!hit && kindOf(p).subs.some(function (s) { return s[0] === tab; })) hit = p; }); S.partner = hit || S.partner; } }
     S.sub = tab; bars();
   }
   function bars() {
     $('pn-top').innerHTML = TOP.map(function (t) { return '<button type="button" role="tab" data-pntop="' + t[0] + '" class="' + (S.top === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
     var subs = S.top === 'team' ? TEAM : (S.top === 'partners' && S.partner ? kindOf(S.partner).subs : []);
-    if (S.top === 'partners' && S.partner && S.partner.soon) subs = [];
+    if (S.top === 'partners' && S.partner && (S.partner.soon || S.partner.finder)) subs = [];
     $('pn-sub').innerHTML = subs.map(function (t) { return '<button type="button" data-pnsub="' + t[0] + '" class="' + (S.sub === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
     $('pn-sub').hidden = !subs.length; head();
   }
@@ -84,6 +89,8 @@
     if (sub === 'training') { if (B().rerender) B().rerender(); var nt = $('pn-train-note'); if (!nt) { nt = document.createElement('p'); nt.id = 'pn-train-note'; nt.className = 'note'; nt.style.margin = '0 0 12px'; var tp = document.querySelector('[data-pane="training"]'); if (tp) tp.insertBefore(nt, tp.firstChild); } if (nt) { nt.hidden = !(S.partner && kindOf(S.partner) === KINDS.nuvora); nt.innerHTML = 'Reps on Nuvora also get the <b>Nuvora track in the Academy</b> (5 modules, unlocked in order). Add decks, docs or videos for this offer below.'; } }
   }
   function fill() {
+    if (S.sub !== 'p-finder' && window.MSPartnerFinder && MSPartnerFinder.close) MSPartnerFinder.close();
+    if (S.sub === 'p-finder') { if (canFind()) MSPartnerFinder.mount($('pn-p-finder')); else $('pn-p-finder').innerHTML = '<p class="pn-empty">Only Harvey can see this.</p>'; }
     if (S.sub === 'p-home') cards();
     if (S.sub === 'p-pipe') { if (window.MSPipeline) MSPipeline.mount($('pn-p-pipe')); else $('pn-p-pipe').innerHTML = '<p class="note">The pipeline didn\'t load. Refresh the page.</p>'; }
     if (S.sub === 'p-reps') reps();
@@ -100,7 +107,8 @@
   function cards() {
     if (!S.nvOn && !S.nvAsked && window.NV_API) { S.nvAsked = true; loadNv(); }   // so the Nuvora card can count who's switched on
     var us = users();
-    $('pn-p-home').innerHTML = '<div class="pn-cards">' + partners().map(function (p, i) {
+    $('pn-p-home').innerHTML = (canFind() ? '<div class="pn-cards" style="margin-bottom:14px"><button type="button" class="pn-card pn-find" data-pnfinder="1"><h3>Partner finder <span class="pn-st">Only you</span></h3><small>' + esc(FINDER.what) + '. Ranking + pipeline.</small><span class="pn-go">Open →</span></button></div>' : '') +
+      '<div class="pn-cards">' + partners().map(function (p, i) {
       var n = us.filter(function (u) { return u.status === 'Active' && onOffer(u, p); }).length;
       return '<button type="button" class="pn-card' + (p.soon ? ' soon' : '') + '" data-pncard="' + i + '"><h3>' + esc(p.name) + '</h3><small>' + esc(p.what || '') + '</small><small>' + (p.soon ? 'Coming soon' : n + ' active rep' + (n === 1 ? '' : 's') + ' · ' + esc(p.status || '')) + '</small><span class="pn-go">' + (p.soon ? 'Not set up yet' : 'Open →') + '</span></button>'; }).join('') + '</div>' +
       '<p class="note pn-money" style="margin-top:16px"><button type="button" class="btn out sm" data-pnedit="1">Add or edit partner details</button></p>';
@@ -127,6 +135,7 @@
   function num(label, val, cls) { return '<div class="pn-num' + (cls ? ' ' + cls : '') + '"><small>' + label + '</small><b>' + val + '</b></div>'; }
   function head() {
     var h = $('pn-head'), p = S.partner; if (S.top !== 'partners' || !p) { h.innerHTML = ''; return; }
+    if (p.finder) { h.innerHTML = '<p style="margin:0 0 10px"><button type="button" class="pn-back" data-pnback="1">← All partners</button></p>'; return; }
     var o = (B().admin && B().admin()) || {}, k = kindOf(p), us = users().filter(function (u) { return onOffer(u, p); }), nums = '';
     if (k === KINDS.hgm) {
       var sales = (o.sales || []).filter(function (s) { return s.partner === p.name && s.status !== 'Refunded'; });
@@ -164,6 +173,7 @@
     var t = e.target.closest('[data-pntop]'); if (t) return go(t.getAttribute('data-pntop'));
     var s = e.target.closest('[data-pnsub]'); if (s) return go(S.top, S.partner, s.getAttribute('data-pnsub'));
     var c = e.target.closest('[data-pncard]'); if (c) return go('partners', partners()[Number(c.getAttribute('data-pncard'))]);
+    if (e.target.closest('[data-pnfinder]')) return canFind() ? go('partners', FINDER, 'p-finder') : null;
     if (e.target.closest('[data-pnback]')) return go('partners');
     if (e.target.closest('[data-pnedit]')) { S.sub = 'partners'; press('partners'); bars(); }
   }

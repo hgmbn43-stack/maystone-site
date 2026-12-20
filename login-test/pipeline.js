@@ -123,7 +123,7 @@
       '<section class="pn"><div class="pt"><h2>Which ads bring people who sell</h2><span class="mu" style="font-size:12px">people · first-sale rate · kept forever, no names</span></div>' +
       (sk.length ? sk.map(function (x) { var o = ss[x]; return '<div class="sr"><span title="' + esc(x) + '">' + esc(x) + '</span><div class="bt"><div class="bf" style="width:' + (o.n / mx * 100) + '%"></div><div class="bs" style="width:' + (o.sold / mx * 100) + '%"></div></div><b>' + o.n + '</b><em>' + Math.round(o.sold / o.n * 100) + '%</em></div>'; }).join('') : '<p class="empty">Fills in as people apply. Ads tagged with utm_content show up by name.</p>') + '</section>' +
       '<section class="pn"><div class="pt"><h2>Live activity</h2><span class="mu" style="font-size:12px">what happened automatically</span></div><div class="feed">' +
-      (ev.map(function (e) { var p = byId[e.pipeline_id]; return '<div><span>' + esc(ago(e.at)) + '</span><div><b data-id="' + p.id + '" style="cursor:pointer">' + esc(p.nm) + '</b> ' + esc(evText(e)) + ' <span class="tag">' + esc(e.source || '') + '</span></div></div>'; }).join('') || '<p class="empty">Nothing yet.</p>') + '</div></section></div>' + drop() + links() + '</div>';
+      (ev.map(function (e) { var p = byId[e.pipeline_id]; return '<div><span>' + esc(ago(e.at)) + '</span><div><b data-id="' + p.id + '" style="cursor:pointer">' + esc(p.nm) + '</b> ' + esc(evText(e)) + ' <span class="tag">' + esc(e.source || '') + '</span></div></div>'; }).join('') || '<p class="empty">Nothing yet.</p>') + '</div></section></div>' + webinar() + drop() + links() + '</div>';
     el.innerHTML = h;
     var s = document.getElementById('pl-s'); if (s) { s.oninput = function (e) { S.F.q = e.target.value.toLowerCase().trim(); var pos = e.target.selectionStart; render(); var n = document.getElementById('pl-s'); n.focus(); n.setSelectionRange(pos, pos); }; }
     var sr = document.getElementById('pl-src'); if (sr) sr.onchange = function (e) { S.F.src = e.target.value; render(); };
@@ -136,6 +136,25 @@
     var rows = N.map(function (n, i) { var v = R[i], prev = i ? R[i - 1] : v;
       return '<div class="sr"><span>' + n + '</span><div class="bt"><div class="bs" style="width:' + (top ? v / top * 100 : 0) + '%;background:' + (i === 5 ? '#3fd08f' : '#ff6a2b') + '"></div></div><b>' + v + '</b><em style="color:' + (i && prev && v / prev < 0.6 ? '#ff6a2b' : '#3fd08f') + '">' + (i ? (prev ? Math.round(v / prev * 100) : 0) + '%' : '') + '</em></div>'; }).join('');
     return '<section class="pn lk"><div class="pt"><h2>Application drop-off</h2><span class="mu" style="font-size:12px">how far visitors get · % = of the step before · orange = big drop</span></div>' + (top ? rows : '<p class="empty">Fills in as people open maystone.uk/apply.</p>') + '</section>';
+  }
+  /* Webinar connection (20 Dec): our side is live; the webinar page (Kameron's Base44 app) gets wired once Harvey has edit access. */
+  function wPrompt(w) {
+    return 'Please make these changes to the webinar registration page. Do not change any wording, design or anything else.\n\n' +
+      '1. Pre-fill the registration form from the page link: if the URL has ?first= , ?email= or ?phone= , put those values into First Name, Email and Phone Number.\n\n' +
+      '2. Add a backend function called maystoneSignal. It sends a POST request to ' + w.hook + ' with the header x-maystone-key set to the app secret MAYSTONE_KEY and a JSON body: {"event": "<registered | joined | no_show>", "email": "...", "phone": "...", "name": "...", "session_at": "<session start time, ISO format>"}. If the request fails, just log it; never show an error to the visitor or stop them registering.\n\n' +
+      '3. When someone registers, call maystoneSignal with event "registered" and their name, email and phone.\n\n' +
+      '4. On the page after registering, the button that opens the Google Meet: call maystoneSignal with event "joined" and their email first, then open the Meet link as it does now.\n\n' +
+      'Keep the secret in the backend function only, never in the page code.';
+  }
+  function webinar() {
+    var w = S.data.webinar; if (!w) return '';
+    var n = w.counts || {}, chip = w.connected ? '<span class="tag" style="color:#3fd08f;border-color:#3fd08f">Connected · last signal ' + esc(ago(w.last_at)) + '</span>' : '<span class="tag" style="color:#f5b94a;border-color:#f5b94a">Waiting for the webinar page</span>';
+    var admin = w.canEdit ? '<div class="lkf"><input id="pl-wu" value="' + esc(w.url) + '" aria-label="Webinar page link" style="flex:1"><button class="mk" data-pl="wsave">Save link</button><button data-pl="won" aria-pressed="' + !!w.on + '" style="' + (w.on ? 'border-color:#3fd08f' : '') + '">' + (w.on ? '✓ Showing on apply page' : 'Hidden on apply page') + '</button></div>' +
+      '<div class="lkf"><code style="flex:1;overflow:auto">' + esc(w.hook) + '</code><button data-pl="wcopy" data-v="hook">Copy address</button><button data-pl="wcopy" data-v="key">Copy key</button><button class="mk" data-pl="wcopy" data-v="prompt">Copy Base44 prompt</button></div>' +
+      '<p class="mu" style="font-size:12px;margin-top:6px">Once you can edit the webinar app: paste the prompt into Base44, and add the key as a secret called MAYSTONE_KEY (you do that bit). Turn the apply-page button on once the webinar page shows the right date. Until then, move people to Call booked / Showed up by hand.</p>'
+      : '<p class="mu" style="font-size:12px">Harvey looks after this connection.</p>';
+    return '<section class="pn lk"><div class="pt"><h2>Webinar</h2>' + chip + '</div>' +
+      '<p class="mu" style="font-size:13px;margin:4px 0 10px">Signed up → Call booked · clicked Join → Showed up · no-shows land in needs a push. So far: ' + (n.booked || 0) + ' signed up, ' + (n.attended || 0) + ' joined, ' + (n.no_show || 0) + ' no-shows.</p>' + admin + '</section>';
   }
   function links() {
     var L = S.data.links || [], CL = S.data.clicks || [], by = {}, rows = [];
@@ -216,6 +235,10 @@
     if (a === 'mklink') { var pf = document.getElementById('pl-lp').value, nm = slug(document.getElementById('pl-ln').value); if (!nm) { toast('Give it a name first'); return; }
       var cd = (pf + '-' + nm).slice(0, 40), lab = (PLAT.filter(function (x) { return x[0] === pf; })[0] || [0, pf])[1] + ': ' + document.getElementById('pl-ln').value.trim();
       B().api('pipeLinkSave', { code: cd, platform: pf, label: lab }).then(function (r) { if (r && r.ok) { S.made = r.code; toast('Link made'); load(true); } else toast((r && r.error) || 'Couldn\'t save.'); }); return; }
+    if (a === 'wsave') { var wu = document.getElementById('pl-wu').value.trim(); B().api('pipeWebinarSave', { url: wu }).then(function (r) { toast(r && r.ok ? 'Webinar link saved' : (r && r.error) || 'Couldn\'t save.'); if (r && r.ok) load(true); }); return; }
+    if (a === 'won') { var on = !(S.data.webinar && S.data.webinar.on); act('pipeWebinarSave', { on: on }, on ? 'Webinar button now showing after people apply' : 'Webinar button hidden'); return; }
+    if (a === 'wcopy') { var w = S.data.webinar || {}, k = pl.getAttribute('data-v'), v = k === 'key' ? w.key : k === 'hook' ? w.hook : wPrompt(w);
+      if (navigator.clipboard) navigator.clipboard.writeText(v).then(function () { toast(k === 'key' ? 'Key copied' : k === 'hook' ? 'Address copied' : 'Prompt copied'); }, function () { toast('Copy blocked here'); }); return; }
     if (a === 'note') { act('pipeNote', { id: S.open, notes: document.getElementById('pl-notes').value }, 'Notes saved'); return; }
     var idEl = t.closest && t.closest('[data-id]'); if (idEl) { openP(idEl.getAttribute('data-id')); return; }
     var st = t.closest && t.closest('.st'); if (st && S.el && S.el.contains(st)) { var s = +st.getAttribute('data-s'); S.F.stage = S.F.stage === s ? -1 : s; render(); }

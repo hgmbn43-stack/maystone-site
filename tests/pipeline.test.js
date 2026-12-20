@@ -67,10 +67,13 @@ const pipeCalls = [];
 function pipeBack(q, role) {
   pipeCalls.push(q);
   if (role === 'nopipe') return { ok: false, error: 'Unknown action: ' + q.action };
+  if (q.action === 'pipeWebinarSave') return { ok: true };
   if (q.action === 'pipeLinkSave') return { ok: true, code: q.code, url: 'https://maystone.uk/go/' + q.code };
   if (q.action === 'pipeList') return { ok: true, people: PEOPLE, stages: PIPE_KEYS,
     events: [{ pipeline_id: uuid(1), type: 'applied', source: 'apply_form', details: { ad: 'gym_hook' }, at: iso(5 * day) }, { pipeline_id: uuid(2), type: 'booked', source: 'calcom', details: {}, at: iso(day) }, { pipeline_id: uuid(4), type: 'stage', from_stage: 'trial', to_stage: 'first_sale', source: 'stripe', at: iso(2 * day) }],
     funnel: [{ step: 0, visits: 100, visits_7d: 40 }, { step: 1, visits: 70, visits_7d: 30 }, { step: 2, visits: 60, visits_7d: 25 }, { step: 3, visits: 30, visits_7d: 12 }, { step: 4, visits: 28, visits_7d: 11 }, { step: 5, visits: 25, visits_7d: 10 }],
+    webinar: role === 'admin' ? { url: 'https://maystone.base44.app/webinar', on: false, hook: 'https://x.supabase.co/functions/v1/pipeline-hook?src=webinar', key: 'k123', canEdit: true, connected: false, last_at: null, counts: { booked: 0, attended: 0, no_show: 0 } }
+      : { url: 'https://maystone.base44.app/webinar', on: false, hook: 'h', key: '', canEdit: false, connected: true, last_at: iso(day), counts: { booked: 3, attended: 2, no_show: 1 } },
     links: [{ code: 'meta-gym', platform: 'meta', label: 'Meta ad: gym' }], clicks: [{ code: 'meta-gym', clicks: 40, clicks_7d: 12, applied: 1, sold: 0 }, { code: 'r-kyle', clicks: 5, clicks_7d: 5, applied: 0, sold: 0 }],
     stats: [{ source: 'meta', ad: 'gym_hook', furthest_step: 1 }, { source: 'meta', ad: 'car_hook', furthest_step: 5 }, { source: 'referral', furthest_step: 6, first_sale_at: iso(2 * day), days_to_first_sale_or_now: 6 }, { source: 'old anonymous', ad: 'x', furthest_step: 2 }] };
   return { ok: true };
@@ -110,6 +113,12 @@ function pipeBack(q, role) {
     check(pipeCalls.some(c => c.action === 'pipeLinkSave' && c.code === 'tt-gym-video'), 'Make link: TikTok + "Gym Video!" = tt-gym-video');
     check(/maystone\.uk\/go\/tt-gym-video/.test(await p.locator('.pl .lkn').innerText()), 'new link shown ready to copy');
     await shot('pipe-4-links');
+    const wtxt = await p.locator('.pl').innerText();
+    check(/Webinar[\s\S]*Waiting for the webinar page/.test(wtxt), 'webinar panel: says it is waiting for the webinar page');
+    check(await p.locator('[data-pl="wcopy"][data-v="prompt"]').count() === 1 && await p.locator('[data-pl="wcopy"][data-v="key"]').count() === 1, 'webinar panel: copy prompt + copy key buttons for Harvey');
+    await p.fill('#pl-wu', 'https://maystone.base44.app/webinar2'); await p.click('[data-pl="wsave"]'); await p.waitForTimeout(300);
+    check(pipeCalls.some(c => c.action === 'pipeWebinarSave' && c.url === 'https://maystone.base44.app/webinar2'), 'webinar link saves');
+    await p.click('[data-pl="won"]'); await p.waitForTimeout(300); check(pipeCalls.some(c => c.action === 'pipeWebinarSave' && c.on === true), 'apply-page webinar button switches on');
     await p.click('#pn-top [data-pntop="partners"]'); check(await vis() !== 'p-pipe', 'other tabs still work');
   });
   await run(b, 'nopipe', 'iPhone 13', async (p, shot) => {

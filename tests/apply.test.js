@@ -10,6 +10,7 @@ const srv = http.createServer((q, s) => {   // like GitHub Pages: missing paths 
 }).listen(PORT);
 const fails = []; const check = (ok, w) => { console.log((ok ? 'PASS ' : 'FAIL ') + w); if (!ok) fails.push(w); };
 const U = 'http://localhost:' + PORT;
+let WEB = { on: false, url: null };   // what the portal's webinar switch says
 async function ctx(b, dev) {
   const c = await b.newContext(Object.assign({}, devices[dev])), got = { sheet: null, pipe: null, clicks: [], steps: [] };
   await c.route('**/*', r => { const u = r.request().url();
@@ -17,6 +18,7 @@ async function ctx(b, dev) {
     if (u.includes('script.google.com')) { got.sheet = JSON.parse(r.request().postData()); return r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); }
     if (u.includes('src=step')) { got.steps.push(JSON.parse(r.request().postData()).step); return r.fulfill({ body: '{"ok":true}' }); }
     if (u.includes('src=click')) { got.clicks.push(JSON.parse(r.request().postData())); return r.fulfill({ body: '{"ok":true}' }); }
+    if (u.includes('src=webinar-info')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(WEB) });
     if (u.includes('src=apply')) { got.pipe = JSON.parse(r.request().postData()); return r.fulfill({ body: '{"ok":true}' }); }
     return r.abort(); });
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -53,6 +55,7 @@ async function fill(p, found) {
     check(/^maystone\.uk\/go\/r-test-[a-z2-9]{5}$/.test(await p.locator('#my-link').innerText()), 'done screen: their own referral link');
     check(JSON.stringify([...new Set(got.steps)].sort()) === '[0,1,2,3,4,5]', 'drop-off beacons for every step, once each: ' + JSON.stringify(got.steps));
     check(got.pipe.answers.kit === 'Yes, all set' && got.pipe.answers.adult === 'yes', 'laptop + 18+ answers sent');
+    await p.waitForTimeout(300); check(await p.locator('#web').isHidden(), 'webinar switch off: no "Save my seat" card');
     await shot(p, 'apply-5-done');
     check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'phone: no sideways scroll');
     check(!errs.length, 'no script errors' + (errs[0] ? ': ' + errs[0] : '')); await c.close(); }
@@ -63,7 +66,12 @@ async function fill(p, found) {
   { const { c, p, got } = await ctx(b, 'Desktop Chrome');
     await p.goto(U + '/'); await p.click('a[href="/apply/"] >> nth=0'); await p.waitForURL(/\/apply\/$/);
     check(true, 'home page Apply buttons open the new page');
+    WEB = { on: true, url: 'https://maystone.base44.app/webinar' };
     await fill(p, 'Instagram'); check(got.pipe && got.pipe.utm_source === 'form: Instagram', 'untracked: source = what they picked');
+    await p.waitForSelector('#web:not([hidden])', { timeout: 3000 }).catch(() => {});
+    const wh = await p.getAttribute('#web-go', 'href') || '';
+    check(await p.locator('#web').isVisible() && /^https:\/\/maystone\.base44\.app\/webinar\?first=Test&email=[^&]+&phone=[^&]+&ref=MS-[A-Z2-9]{5}$/.test(wh), 'webinar switch on: "Save my seat" opens the webinar page with their details: ' + wh);
+    WEB = { on: false, url: null };
     await c.close(); }
   { const { c, p } = await ctx(b, 'Desktop Chrome');
     await p.goto(U + '/apply/'); await p.click('text=Start my application'); await p.fill('[name=first]', 'Halfway'); await p.fill('[name=last]', 'Person');

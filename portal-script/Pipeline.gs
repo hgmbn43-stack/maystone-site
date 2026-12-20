@@ -5,19 +5,20 @@
    Router line for Code.gs (before the isStaff_ check, next to the gr/rc ones):
      if (a.indexOf('pipe') === 0) return json_(pipe_(me, a, req));   // Pipeline.gs
    Actions: pipeList (everything for the board), pipeMove (move someone a stage / mark left), pipeNudge (stamp a nudge),
-            pipeNote (save notes), pipeLinkSave (name a tracked link), pipeTask (onboarding task done). Reps never reach any of this. Nothing here sends a message: WhatsApp opens on Harvey's phone. */
+            pipeNote (save notes), pipeLinkSave (name a tracked link), pipeTask (onboarding task done), pipeWebinarSave (Harvey: webinar page link). Reps never reach any of this. Nothing here sends a message: WhatsApp opens on Harvey's phone. */
 var PIPE_STAGES = ['applied', 'booked', 'attended', 'onboarded', 'trial', 'first_sale', 'pro', 'coach', 'team_leader', 'partner'];
 var PIPE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function pipe_(me, a, req) {
   if (!isStaff_(me)) return { ok: false, error: 'Only Harvey and managers can see the pipeline.' };
   try {
-    if (a === 'pipeList') return pipeList_();
+    if (a === 'pipeList') return pipeList_(me);
     if (a === 'pipeMove') return pipeMove_(me, req);
     if (a === 'pipeNudge') return pipeNudge_(me, req);
     if (a === 'pipeNote') return pipeNote_(me, req);
     if (a === 'pipeLinkSave') return pipeLinkSave_(me, req);
     if (a === 'pipeTask') return pipeTask_(me, req);
+    if (a === 'pipeWebinarSave') return pipeWebinarSave_(me, req);
   } catch (e) { return { ok: false, error: 'Pipeline problem: ' + String(e && e.message || e).slice(0, 160) }; }
   return { ok: false, error: 'Unknown action.' };
 }
@@ -28,7 +29,7 @@ function pipeGet_(path) {
   return r.json;
 }
 
-function pipeList_() {
+function pipeList_(me) {
   var people = pipeGet_('pipeline_people?select=id,name,phone,email,town,area,stage,stage_at,status,source,campaign,ad,whatsapp_optin,checkin_pref,booking_at,first_sale_at,last_nudged_at,flag,notes,created_at,link_code,answers,task_done_at' +
     '&status=in.(active,dormant)&order=created_at.desc&limit=2000');
   var events = pipeGet_('pipeline_events?select=pipeline_id,type,from_stage,to_stage,source,details,at&order=at.desc&limit=400');
@@ -37,7 +38,36 @@ function pipeList_() {
   try { links = pipeGet_('pipeline_links?select=code,platform,label,made_by,created_at&order=created_at.desc&limit=500');
         clicks = pipeGet_('pipeline_link_stats?select=code,clicks,clicks_7d,applied,sold&limit=1000'); } catch (e) {}   // tracked links (18 Dec): never break the board
   var funnel = []; try { funnel = pipeGet_('pipeline_funnel?select=step,visits,visits_7d'); } catch (e) {}   // application drop-off
-  return { ok: true, people: people, events: events, stats: stats, links: links, clicks: clicks, funnel: funnel, stages: PIPE_STAGES, at: new Date().toISOString() };
+  var webinar = null; try { webinar = pipeWebinar_(me); } catch (e) {}   // webinar connection panel (20 Dec)
+  return { ok: true, people: people, events: events, stats: stats, links: links, clicks: clicks, funnel: funnel, webinar: webinar, stages: PIPE_STAGES, at: new Date().toISOString() };
+}
+
+/* Webinar connection (20 Dec 2026). The webinar page (Kameron's Base44 app) POSTs to the pipeline-hook with ?src=webinar
+   and the shared key from pipeline_settings: registered -> Booked, joined -> Showed up, no_show -> flag.
+   The key is only ever shown to Harvey (ADMIN_EMAIL); managers see whether it's connected. */
+var PIPE_HOOK = 'https://rtvxprqetgqajcmcfsrx.supabase.co/functions/v1/pipeline-hook?src=webinar';
+function pipeIsAdmin_(me) { return String(me && me.Email || '').toLowerCase() === String(ADMIN_EMAIL).toLowerCase(); }
+function pipeWebinar_(me) {
+  var rows = pipeGet_('pipeline_settings?select=key,value,updated_at&key=in.(webinar_key,webinar_url,webinar_on)'), set = {};
+  rows.forEach(function (r) { set[r.key] = r.value; });
+  var ev = pipeGet_('pipeline_events?select=type,at&source=eq.webinar&order=at.desc&limit=500');
+  var n = { booked: 0, attended: 0, no_show: 0 };
+  ev.forEach(function (e) { if (n.hasOwnProperty(e.type)) n[e.type]++; });
+  return { url: set.webinar_url || '', on: set.webinar_on === 'yes', hook: PIPE_HOOK, key: pipeIsAdmin_(me) ? (set.webinar_key || '') : '', canEdit: pipeIsAdmin_(me),
+           connected: ev.length > 0, last_at: ev.length ? ev[0].at : null, counts: n };
+}
+function pipeWebinarSave_(me, req) {
+  if (!pipeIsAdmin_(me)) return { ok: false, error: 'Only Harvey can change the webinar link.' };
+  if (req.on === true || req.on === false) {   // show / hide the button on the apply page
+    var t = sbFetch_('POST', 'pipeline_settings?on_conflict=key', [{ key: 'webinar_on', value: req.on ? 'yes' : 'no', updated_at: new Date().toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+    if (t.code >= 300) return { ok: false, error: 'Could not save (' + t.code + ').' };
+    return { ok: true, on: req.on };
+  }
+  var url = String(req.url || '').trim();
+  if (!/^https:\/\/[^\s"'<>]{4,300}$/.test(url)) return { ok: false, error: 'Paste the full webinar page link (https://...).' };
+  var r = sbFetch_('POST', 'pipeline_settings?on_conflict=key', [{ key: 'webinar_url', value: url, updated_at: new Date().toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+  if (r.code >= 300) return { ok: false, error: 'Could not save (' + r.code + ').' };
+  return { ok: true, url: url };
 }
 
 function pipeWho_(me) { return String(me.Name || me.Email || 'staff').split(' ')[0]; }
@@ -120,6 +150,6 @@ function applyConfirmTest() {
 
 /* Editor check, read-only: run pipeSelfTest from the Apps Script editor. */
 function pipeSelfTest() {
-  var o = pipeList_();
-  Logger.log('pipeline: ' + o.people.length + ' people, ' + o.events.length + ' events, ' + o.stats.length + ' stats rows, ' + o.links.length + ' links, ' + o.clicks.length + ' clicked codes');
+  var o = pipeList_({ Email: ADMIN_EMAIL });
+  Logger.log('pipeline: ' + o.people.length + ' people, ' + o.events.length + ' events, ' + o.stats.length + ' stats rows, ' + o.links.length + ' links, ' + o.clicks.length + ' clicked codes, webinar ' + (o.webinar ? (o.webinar.key ? 'key ok' : 'NO KEY') + ', ' + o.webinar.url : 'settings missing'));
 }

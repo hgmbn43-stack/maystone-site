@@ -171,6 +171,8 @@ footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
     <li><div><b>Intro call</b><p>A relaxed chat about how it works and whether it suits you.</p></div></li>
     <li><div><b>Your login</b><p>Get accepted and you get your portal, your training and your starter offer.</p></div></li>
   </ol></div>
+  <div class="card" id="web" hidden><b style="font:800 17px var(--hd);color:#fff">Want a head start?</b><p style="margin:4px 0 0;color:var(--mu);font-size:14.5px">Save your seat on our free live session. We'll walk through the role, how the work is done and answer your questions.</p>
+    <div class="share"><a class="wa" id="web-go" href="#" target="_blank" rel="noopener">Save my seat</a></div></div>
   <div class="card"><b style="font:800 17px var(--hd);color:#fff">Know someone who'd be good at this?</b><p style="margin:4px 0 0;color:var(--mu);font-size:14.5px">Send them your own link. If they apply through it, we'll know you sent them.</p>
     <div class="link" id="my-link"></div><div class="share"><a class="wa" id="share-wa" href="#" target="_blank" rel="noopener">Send on WhatsApp</a><button type="button" id="share-copy">Copy link</button></div></div>
   <p class="small">Keep an eye on your phone. Questions? <a href="mailto:hello@maystone.uk">hello@maystone.uk</a></p>
@@ -296,6 +298,10 @@ footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
         $('#d-when').textContent = new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         $('#done-h').textContent = 'You\'re in the running, ' + sheet.first + '.';
         f.hidden = true; show(5); $('#bar').style.visibility = 'hidden';
+        try { fetch(PIPE.split('?')[0] + '?src=webinar-info').then(function (r) { return r.json(); }).then(function (w) {   // webinar button: only when Harvey switches it on in the portal
+          if (!w || !w.on || !/^https:\/\//.test(w.url || '')) return;
+          var u = new URL(w.url); u.searchParams.set('first', sheet.first); u.searchParams.set('email', sheet.email); u.searchParams.set('phone', sheet.phone); u.searchParams.set('ref', ref);
+          $('#web-go').href = u.toString(); $('#web').hidden = false; }).catch(function () {}); } catch (x) {}
       });
   });
 })();

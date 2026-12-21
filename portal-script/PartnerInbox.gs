@@ -5,7 +5,7 @@
    reason, last contact or hand-set tier), logs the run in partner_runs, then MOVES the file into
    "Done" (never deletes). Nothing reps see.
    File shape: {"cards":[ ...same keys as the tier list... ], "run": {"date":"YYYY-MM-DD", ...}}
-   Editor: pfInboxDry (reads only), installPfInbox, removePfInbox, pfInboxRun (runs it now). */
+   Editor: pfInboxDry (reads only), installPfInbox, removePfInbox, pfInboxRun (runs it now), pfInboxSnapshotNow. */
 var PF_INBOX = '13IPw2j0RvGIGFsUc6gZKLrd08VT1LQNs';
 var PF_HARVEY_ONLY = ['status', 'deadReason', 'dead_reason', 'lastContact', 'last_contact', 'tierByHand', 'tier_by_hand'];
 
@@ -62,4 +62,26 @@ function installPfInbox() {
 function removePfInbox() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'pfInboxTimer') ScriptApp.deleteTrigger(t); });
 }
-function pfInboxTimer() { try { pfInboxRun(false); } catch (e) { Logger.log('pf inbox problem: ' + e.message); } }
+function pfInboxTimer() {
+  var r = '';
+  try { r = pfInboxRun(false); } catch (e) { Logger.log('pf inbox problem: ' + e.message); }
+  try { pfInboxSnapshot_(/new|updated/.test(String(r))); } catch (e) { Logger.log('pf snapshot problem: ' + e.message); }
+}
+
+/* A copy of what's already in the finder, so the morning search can skip businesses it has seen
+   (it can't read the database). Drive folder "Current list" › current-cards.json, refreshed after
+   new cards land or every 6 hours. Harvey's own fields go in too, so the search knows not to touch them. */
+function pfInboxSnapshot_(force) {
+  var props = PropertiesService.getScriptProperties(), last = Number(props.getProperty('PF_SNAP_AT') || 0);
+  if (!force && Date.now() - last < 6 * 3600 * 1000) return 'fresh';
+  var r = sbFetch_('GET', 'partner_opps?select=id,name,tier,tier_by_hand,status,handle,email,contact_url,sources&order=id');
+  if (r.code !== 200 || !Array.isArray(r.json)) throw new Error('read ' + r.code);
+  var box = DriveApp.getFolderById(PF_INBOX), it = box.getFoldersByName('Current list');
+  var dir = it.hasNext() ? it.next() : box.createFolder('Current list');
+  var body = JSON.stringify({ at: new Date().toISOString(), count: r.json.length, cards: r.json });
+  var fit = dir.getFilesByName('current-cards.json');
+  if (fit.hasNext()) fit.next().setContent(body); else dir.createFile('current-cards.json', body, 'application/json');
+  props.setProperty('PF_SNAP_AT', String(Date.now()));
+  return r.json.length + ' cards';
+}
+function pfInboxSnapshotNow() { Logger.log(pfInboxSnapshot_(true)); }

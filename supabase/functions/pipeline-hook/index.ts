@@ -8,6 +8,9 @@
 //   POST ?src=stripe  -> Stripe webhook (paid invoice -> first sale)
 //   POST ?src=webinar -> the webinar page (Base44): registered -> Booked, joined -> Showed up, no_show -> flag.
 //                        Must send header x-maystone-key = pipeline_settings.webinar_key (shown to Harvey in the portal).
+//   POST ?src=webinar-register -> our own page maystone.uk/webinar: saves a seat -> Booked (public, honeypot)
+//   POST ?src=webinar-join     -> Join button on maystone.uk/webinar: returns the Meet link; inside the session window -> Showed up
+//   GET  ?src=webinar-info     -> public: next session time + whether the apply page shows the webinar button
 // Secrets (Harvey pastes them in Supabase > Edge Functions > Secrets, never in code):
 //   CALCOM_SECRET, ZOOM_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
@@ -242,21 +245,60 @@ async function webinar(body: any, req: Request) {
   return json({ ok: true });
 }
 
+// ---------- our own webinar page (maystone.uk/webinar) ----------
+async function settings(keys: string[]) {
+  const { data } = await db.from("pipeline_settings").select("key,value").in("key", keys);
+  const m: Record<string, string> = {}; (data ?? []).forEach((r: any) => { m[r.key] = r.value; }); return m;
+}
+function sessionAt(m: Record<string, string>) { const t = m.webinar_session_at ? Date.parse(m.webinar_session_at) : NaN; return isNaN(t) ? null : t; }
+async function webinarRegister(body: any) {
+  if (body.website) return json({ ok: true }); // honeypot
+  const name = String(body.name ?? "").trim().slice(0, 80);
+  const email = String(body.email ?? "").trim().toLowerCase().slice(0, 120);
+  const phone = ukPhone(body.phone);
+  if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false, error: "Add your first name and a real email." }, 400);
+  const m = await settings(["webinar_session_at"]); const t = sessionAt(m);
+  const at = t && t > Date.now() - 2 * 3600e3 ? new Date(t).toISOString() : null;
+  let p = await findPerson(email, phone);
+  if (!p) {
+    const { data, error } = await db.from("pipeline_people").insert({
+      name, email, phone, source: body.utm_source ?? (body.ref ? "referral" : "webinar"), ad: body.utm_content ?? null, link_code: cleanCode(body.go),
+    }).select("*").single();
+    if (error) return json({ ok: false, error: "Couldn't save your seat. Try again." }, 500);
+    p = data;
+  }
+  await moveTo(p, "booked", "webinar", at ? { booking_at: at } : {});
+  await logEvent(p.id, "booked", "webinar", { at, page: "maystone.uk/webinar" });
+  return json({ ok: true, session_at: at });
+}
+async function webinarJoin(body: any) {
+  const email = String(body.email ?? "").trim().toLowerCase().slice(0, 120);
+  const m = await settings(["webinar_session_at", "webinar_meet"]); const t = sessionAt(m), meet = m.webinar_meet || null;
+  if (!meet) return json({ ok: false, error: "The link isn't ready yet. Try again in a minute." });
+  const now = Date.now(), open = t == null || (now >= t - 15 * 60e3 && now <= t + 2 * 3600e3);
+  if (t != null && now < t - 15 * 60e3) return json({ ok: false, early: true, session_at: new Date(t).toISOString() });
+  if (open && email) {
+    const p = await findPerson(email, null);
+    if (p) { await moveTo(p, "attended", "webinar", { flag: null }); await logEvent(p.id, "attended", "webinar", { page: "maystone.uk/webinar" }); }
+  }
+  return json({ ok: true, meet });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   const src = new URL(req.url).searchParams.get("src") ?? "";
   if (req.method === "GET" && src === "webinar-info") {
     // public: the apply page asks whether to show the webinar button (nothing private here)
-    const { data } = await db.from("pipeline_settings").select("key,value").in("key", ["webinar_url", "webinar_on"]);
-    const m: Record<string, string> = {}; (data ?? []).forEach((r: any) => { m[r.key] = r.value; });
-    return json({ on: m.webinar_on === "yes" && !!m.webinar_url, url: m.webinar_on === "yes" ? (m.webinar_url ?? null) : null });
+    const m = await settings(["webinar_url", "webinar_on", "webinar_session_at"]); const t = sessionAt(m);
+    return json({ on: m.webinar_on === "yes" && !!m.webinar_url, url: m.webinar_on === "yes" ? (m.webinar_url ?? null) : null,
+      session_at: t && t > Date.now() - 2 * 3600e3 ? new Date(t).toISOString() : null });
   }
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   const raw = await req.text();
   if (src === "click") { try { return await click(safeParse(raw), req); } catch { return json({ ok: false }, 500); } }
   if (src === "step") { try { return await step(safeParse(raw)); } catch { return json({ ok: false }, 500); } }
   const { data: row } = await db.from("pipeline_inbox").insert({
-    provider: src, payload: src === "apply" || src === "webinar" ? { redacted: true } : safeParse(raw),
+    provider: src, payload: src === "apply" || src.startsWith("webinar") ? { redacted: true } : safeParse(raw),
   }).select("id").single();
   try {
     let res: Response;
@@ -265,6 +307,8 @@ Deno.serve(async (req) => {
     else if (src === "zoom") res = await zoom(raw, req);
     else if (src === "stripe") res = await stripe(raw, req);
     else if (src === "webinar") res = await webinar(safeParse(raw), req);
+    else if (src === "webinar-register") res = await webinarRegister(safeParse(raw));
+    else if (src === "webinar-join") res = await webinarJoin(safeParse(raw));
     else res = json({ error: "unknown src" }, 400);
     if (row) await db.from("pipeline_inbox").update({ handled: res.ok }).eq("id", row.id);
     return res;

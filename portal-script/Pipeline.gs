@@ -48,12 +48,12 @@ function pipeList_(me) {
 var PIPE_HOOK = 'https://rtvxprqetgqajcmcfsrx.supabase.co/functions/v1/pipeline-hook?src=webinar';
 function pipeIsAdmin_(me) { return String(me && me.Email || '').toLowerCase() === String(ADMIN_EMAIL).toLowerCase(); }
 function pipeWebinar_(me) {
-  var rows = pipeGet_('pipeline_settings?select=key,value,updated_at&key=in.(webinar_key,webinar_url,webinar_on)'), set = {};
+  var rows = pipeGet_('pipeline_settings?select=key,value,updated_at&key=in.(webinar_key,webinar_url,webinar_on,webinar_session_at,webinar_meet)'), set = {};
   rows.forEach(function (r) { set[r.key] = r.value; });
   var ev = pipeGet_('pipeline_events?select=type,at&source=eq.webinar&order=at.desc&limit=500');
   var n = { booked: 0, attended: 0, no_show: 0 };
   ev.forEach(function (e) { if (n.hasOwnProperty(e.type)) n[e.type]++; });
-  return { url: set.webinar_url || '', on: set.webinar_on === 'yes', hook: PIPE_HOOK, key: pipeIsAdmin_(me) ? (set.webinar_key || '') : '', canEdit: pipeIsAdmin_(me),
+  return { url: set.webinar_url || '', on: set.webinar_on === 'yes', session_at: set.webinar_session_at || '', meet: pipeIsAdmin_(me) ? (set.webinar_meet || '') : (set.webinar_meet ? 'set' : ''), hook: PIPE_HOOK, key: pipeIsAdmin_(me) ? (set.webinar_key || '') : '', canEdit: pipeIsAdmin_(me),
            connected: ev.length > 0, last_at: ev.length ? ev[0].at : null, counts: n };
 }
 function pipeWebinarSave_(me, req) {
@@ -62,6 +62,16 @@ function pipeWebinarSave_(me, req) {
     var t = sbFetch_('POST', 'pipeline_settings?on_conflict=key', [{ key: 'webinar_on', value: req.on ? 'yes' : 'no', updated_at: new Date().toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
     if (t.code >= 300) return { ok: false, error: 'Could not save (' + t.code + ').' };
     return { ok: true, on: req.on };
+  }
+  if (req.session_at !== undefined || req.meet !== undefined) {   // next session time + Google Meet link (our page maystone.uk/webinar)
+    var at = String(req.session_at || '').trim(), meet = String(req.meet || '').trim(), rows = [], now = new Date().toISOString();
+    if (at && isNaN(Date.parse(at))) return { ok: false, error: 'That date and time didn\'t work.' };
+    if (meet && !/^https:\/\/(meet\.google\.com|[a-z0-9.-]*zoom\.us|teams\.microsoft\.com|teams\.live\.com)\/\S{3,200}$/.test(meet)) return { ok: false, error: 'Paste the full Google Meet link (https://meet.google.com/...).' };
+    rows.push({ key: 'webinar_session_at', value: at ? new Date(at).toISOString() : '', updated_at: now });
+    rows.push({ key: 'webinar_meet', value: meet, updated_at: now });
+    var s2 = sbFetch_('POST', 'pipeline_settings?on_conflict=key', rows, { Prefer: 'resolution=merge-duplicates,return=minimal' });
+    if (s2.code >= 300) return { ok: false, error: 'Could not save (' + s2.code + ').' };
+    return { ok: true };
   }
   var url = String(req.url || '').trim();
   if (!/^https:\/\/[^\s"'<>]{4,300}$/.test(url)) return { ok: false, error: 'Paste the full webinar page link (https://...).' };

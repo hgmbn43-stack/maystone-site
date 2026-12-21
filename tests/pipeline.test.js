@@ -114,10 +114,12 @@ function pipeBack(q, role) {
     check(/maystone\.uk\/go\/tt-gym-video/.test(await p.locator('.pl .lkn').innerText()), 'new link shown ready to copy');
     await shot('pipe-4-links');
     const wtxt = await p.locator('.pl').innerText();
-    check(/Webinar[\s\S]*Waiting for the webinar page/.test(wtxt), 'webinar panel: says it is waiting for the webinar page');
+    check(/Webinar[\s\S]*Set the next session/.test(wtxt), 'webinar panel: asks for the next session');
     check(await p.locator('[data-pl="wcopy"][data-v="prompt"]').count() === 1 && await p.locator('[data-pl="wcopy"][data-v="key"]').count() === 1, 'webinar panel: copy prompt + copy key buttons for Harvey');
     await p.fill('#pl-wu', 'https://maystone.base44.app/webinar2'); await p.click('[data-pl="wsave"]'); await p.waitForTimeout(300);
     check(pipeCalls.some(c => c.action === 'pipeWebinarSave' && c.url === 'https://maystone.base44.app/webinar2'), 'webinar link saves');
+    await p.fill('#pl-wt', '2026-12-22T18:00'); await p.fill('#pl-wm', 'https://meet.google.com/abc-defg-hij'); await p.click('[data-pl="wsess"]'); await p.waitForTimeout(300);
+    check(pipeCalls.some(c => c.action === 'pipeWebinarSave' && /^2026-12-22T18:00/.test(c.session_at) && c.meet === 'https://meet.google.com/abc-defg-hij'), 'session date + Meet link save');
     await p.click('[data-pl="won"]'); await p.waitForTimeout(300); check(pipeCalls.some(c => c.action === 'pipeWebinarSave' && c.on === true), 'apply-page webinar button switches on');
     await p.click('#pn-top [data-pntop="partners"]'); check(await vis() !== 'p-pipe', 'other tabs still work');
   });

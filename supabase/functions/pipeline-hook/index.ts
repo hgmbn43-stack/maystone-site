@@ -267,9 +267,11 @@ function ukToUtc(y: number, mo: number, d: number, h: number, mi: number) {
 function slots(m: Record<string, string>, n = 6): number[] {
   const rules = String(m.webinar_schedule ?? "").toLowerCase().split(/[,;]/).map((r) => r.trim().match(/^(\w{3})\w*\s+(\d{1,2}):(\d{2})$/)).filter(Boolean) as RegExpMatchArray[];
   const out: number[] = [], from = Date.now() - 2 * 3600e3;
+  const skip = String(m.webinar_skip ?? ""); // UK dates with no session, e.g. "2026-12-24, 2026-12-26"
   if (rules.length) {
     for (let i = 0; i < 21 && out.length < n; i++) {
       const p = ukParts(Date.now() + i * 864e5), wd = p.weekday.slice(0, 3).toLowerCase();
+      if (skip.includes(`${p.year}-${p.month}-${p.day}`)) continue;
       rules.filter((r) => r[1] === wd).forEach((r) => { const t = ukToUtc(+p.year, +p.month, +p.day, +r[2], +r[3]); if (t > from && !out.includes(t)) out.push(t); });
     }
     out.sort((a, b) => a - b);
@@ -282,7 +284,7 @@ async function webinarRegister(body: any) {
   const email = String(body.email ?? "").trim().toLowerCase().slice(0, 120);
   const phone = ukPhone(body.phone);
   if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false, error: "Add your first name and a real email." }, 400);
-  const m = await settings(["webinar_session_at", "webinar_schedule"]); const list = slots(m, 8);
+  const m = await settings(["webinar_session_at", "webinar_schedule", "webinar_skip"]); const list = slots(m, 8);
   const want = body.slot ? Date.parse(String(body.slot)) : NaN;
   const t = list.find((x) => x === want) ?? list[0] ?? null;
   const at = t ? new Date(t).toISOString() : null;
@@ -300,7 +302,7 @@ async function webinarRegister(body: any) {
 }
 async function webinarJoin(body: any) {
   const email = String(body.email ?? "").trim().toLowerCase().slice(0, 120);
-  const m = await settings(["webinar_session_at", "webinar_schedule", "webinar_meet"]); const meet = m.webinar_meet || null;
+  const m = await settings(["webinar_session_at", "webinar_schedule", "webinar_skip", "webinar_meet"]); const meet = m.webinar_meet || null;
   if (!meet) return json({ ok: false, error: "The link isn't ready yet. Try again in a minute." });
   const now = Date.now(), list = slots(m, 8);
   const live = list.find((t) => now >= t - 15 * 60e3 && now <= t + 2 * 3600e3);
@@ -321,7 +323,7 @@ Deno.serve(async (req) => {
   const src = new URL(req.url).searchParams.get("src") ?? "";
   if (req.method === "GET" && src === "webinar-info") {
     // public: the apply page asks whether to show the webinar button (nothing private here)
-    const m = await settings(["webinar_url", "webinar_on", "webinar_session_at", "webinar_schedule"]); const list = slots(m, 6);
+    const m = await settings(["webinar_url", "webinar_on", "webinar_session_at", "webinar_schedule", "webinar_skip"]); const list = slots(m, 6);
     return json({ on: m.webinar_on === "yes" && !!m.webinar_url, url: m.webinar_on === "yes" ? (m.webinar_url ?? null) : null,
       session_at: list[0] ? new Date(list[0]).toISOString() : null, slots: list.map((t) => new Date(t).toISOString()) });
   }

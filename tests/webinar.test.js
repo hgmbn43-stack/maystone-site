@@ -14,8 +14,8 @@ async function run(b, dev, at, joinReply) {
   const c = await b.newContext(Object.assign({}, devices[dev])), got = { reg: null, join: 0 };
   await c.route('**/*', r => { const u = r.request().url();
     if (u.startsWith(U)) return r.continue();
-    if (u.includes('src=webinar-info')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ on: false, url: null, session_at: at }) });
-    if (u.includes('src=webinar-register')) { got.reg = JSON.parse(r.request().postData()); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, session_at: at }) }); }
+    if (u.includes('src=webinar-info')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ on: false, url: null, session_at: at, slots: at ? [at, new Date(Date.parse(at) + 2 * 864e5).toISOString(), new Date(Date.parse(at) + 4 * 864e5).toISOString()] : [] }) });
+    if (u.includes('src=webinar-register')) { got.reg = JSON.parse(r.request().postData()); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, session_at: (got.reg && got.reg.slot) || at }) }); }
     if (u.includes('src=webinar-join')) { got.join++; return r.fulfill({ contentType: 'application/json', body: JSON.stringify(joinReply) }); }
     if (u.startsWith('https://meet.google.com/')) return r.fulfill({ body: '<title>Meet</title>meet' });
     return r.abort(); });
@@ -28,10 +28,15 @@ async function run(b, dev, at, joinReply) {
     await p.goto(U + '/webinar/?first=Sam&email=sam%40example.invalid&phone=07700900123&ref=MS-AB234');
     await p.waitForTimeout(500);
     check(await p.inputValue('[name=first]') === 'Sam' && await p.inputValue('[name=email]') === 'sam@example.invalid', 'details pre-filled from the apply page');
-    check(/Next session: .*UK time/.test(await p.locator('#when').innerText()) && await p.locator('#count').isVisible(), 'shows the next session time + countdown');
+    check(/(Next|Your) session: .*UK time/.test(await p.locator('#when').innerText()) && await p.locator('#count').isVisible(), 'shows the next session time + countdown');
     check(!/targets|text reminders/i.test(await p.content()), 'no targets / text-reminder wording');
     if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'webinar-1.png'), fullPage: true });
+    check(await p.locator('#slots button').count() === 3, 'shows 3 sessions to pick from');
+    await p.locator('#slots button').nth(1).click();
+    const second = await p.locator('#slots button').nth(1).getAttribute('data-t');
+    check(/Your session/.test(await p.locator('#when').innerText()), 'picking a session updates the time');
     await p.click('#reg'); await p.waitForSelector('#s-ok.on', { timeout: 4000 });
+    check(got.reg && got.reg.slot === second, 'seat saved for the picked session');
     check(got.reg && got.reg.email === 'sam@example.invalid' && got.reg.ref === 'MS-AB234', 'seat saved with email + reference');
     check(/You're booked in, Sam/.test(await p.locator('#s-ok').innerText()) && await p.locator('#ics').isVisible(), 'booked screen + Add to calendar');
     const ics = decodeURIComponent((await p.getAttribute('#ics', 'href')).split(',')[1]);

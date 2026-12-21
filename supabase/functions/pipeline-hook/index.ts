@@ -251,14 +251,41 @@ async function settings(keys: string[]) {
   const m: Record<string, string> = {}; (data ?? []).forEach((r: any) => { m[r.key] = r.value; }); return m;
 }
 function sessionAt(m: Record<string, string>) { const t = m.webinar_session_at ? Date.parse(m.webinar_session_at) : NaN; return isNaN(t) ? null : t; }
+// Weekly schedule, UK time, e.g. "tue 19:00, thu 19:00, sat 12:00" (pipeline_settings.webinar_schedule)
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+function ukParts(t: number) {
+  const o: Record<string, string> = {};
+  new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, weekday: "short" })
+    .formatToParts(new Date(t)).forEach((x) => { o[x.type] = x.value; });
+  return o;
+}
+function ukToUtc(y: number, mo: number, d: number, h: number, mi: number) {
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  const p = ukParts(guess); const shown = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute);
+  return guess - (shown - guess);
+}
+function slots(m: Record<string, string>, n = 6): number[] {
+  const rules = String(m.webinar_schedule ?? "").toLowerCase().split(/[,;]/).map((r) => r.trim().match(/^(\w{3})\w*\s+(\d{1,2}):(\d{2})$/)).filter(Boolean) as RegExpMatchArray[];
+  const out: number[] = [], from = Date.now() - 2 * 3600e3;
+  if (rules.length) {
+    for (let i = 0; i < 21 && out.length < n; i++) {
+      const p = ukParts(Date.now() + i * 864e5), wd = p.weekday.slice(0, 3).toLowerCase();
+      rules.filter((r) => r[1] === wd).forEach((r) => { const t = ukToUtc(+p.year, +p.month, +p.day, +r[2], +r[3]); if (t > from && !out.includes(t)) out.push(t); });
+    }
+    out.sort((a, b) => a - b);
+  } else { const t = sessionAt(m); if (t && t > from) out.push(t); }
+  return out.slice(0, n);
+}
 async function webinarRegister(body: any) {
   if (body.website) return json({ ok: true }); // honeypot
   const name = String(body.name ?? "").trim().slice(0, 80);
   const email = String(body.email ?? "").trim().toLowerCase().slice(0, 120);
   const phone = ukPhone(body.phone);
   if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false, error: "Add your first name and a real email." }, 400);
-  const m = await settings(["webinar_session_at"]); const t = sessionAt(m);
-  const at = t && t > Date.now() - 2 * 3600e3 ? new Date(t).toISOString() : null;
+  const m = await settings(["webinar_session_at", "webinar_schedule"]); const list = slots(m, 8);
+  const want = body.slot ? Date.parse(String(body.slot)) : NaN;
+  const t = list.find((x) => x === want) ?? list[0] ?? null;
+  const at = t ? new Date(t).toISOString() : null;
   let p = await findPerson(email, phone);
   if (!p) {
     const { data, error } = await db.from("pipeline_people").insert({
@@ -273,11 +300,16 @@ async function webinarRegister(body: any) {
 }
 async function webinarJoin(body: any) {
   const email = String(body.email ?? "").trim().toLowerCase().slice(0, 120);
-  const m = await settings(["webinar_session_at", "webinar_meet"]); const t = sessionAt(m), meet = m.webinar_meet || null;
+  const m = await settings(["webinar_session_at", "webinar_schedule", "webinar_meet"]); const meet = m.webinar_meet || null;
   if (!meet) return json({ ok: false, error: "The link isn't ready yet. Try again in a minute." });
-  const now = Date.now(), open = t == null || (now >= t - 15 * 60e3 && now <= t + 2 * 3600e3);
-  if (t != null && now < t - 15 * 60e3) return json({ ok: false, early: true, session_at: new Date(t).toISOString() });
-  if (open && email) {
+  const now = Date.now(), list = slots(m, 8);
+  const live = list.find((t) => now >= t - 15 * 60e3 && now <= t + 2 * 3600e3);
+  if (live == null && list.length) {
+    const mine = body.slot ? Date.parse(String(body.slot)) : NaN;
+    const next = !isNaN(mine) && mine > now ? mine : list.find((t) => t > now) ?? list[0];
+    return json({ ok: false, early: true, session_at: new Date(next).toISOString() });
+  }
+  if (email) {
     const p = await findPerson(email, null);
     if (p) { await moveTo(p, "attended", "webinar", { flag: null }); await logEvent(p.id, "attended", "webinar", { page: "maystone.uk/webinar" }); }
   }
@@ -289,9 +321,9 @@ Deno.serve(async (req) => {
   const src = new URL(req.url).searchParams.get("src") ?? "";
   if (req.method === "GET" && src === "webinar-info") {
     // public: the apply page asks whether to show the webinar button (nothing private here)
-    const m = await settings(["webinar_url", "webinar_on", "webinar_session_at"]); const t = sessionAt(m);
+    const m = await settings(["webinar_url", "webinar_on", "webinar_session_at", "webinar_schedule"]); const list = slots(m, 6);
     return json({ on: m.webinar_on === "yes" && !!m.webinar_url, url: m.webinar_on === "yes" ? (m.webinar_url ?? null) : null,
-      session_at: t && t > Date.now() - 2 * 3600e3 ? new Date(t).toISOString() : null });
+      session_at: list[0] ? new Date(list[0]).toISOString() : null, slots: list.map((t) => new Date(t).toISOString()) });
   }
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   const raw = await req.text();

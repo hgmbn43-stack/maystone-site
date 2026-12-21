@@ -85,6 +85,7 @@ footer{margin-top:40px;color:var(--mu);font-size:13px}footer a{color:var(--mu)}
 .faq details{border-top:1px solid var(--ln);padding:12px 0}.faq details:first-child{border-top:0}.faq summary{cursor:pointer;font:600 15px var(--hd);color:#fff;list-style:none}.faq summary::after{content:'+';float:right;color:var(--or2)}.faq details[open] summary::after{content:'–'}.faq p{margin:8px 0 0;color:var(--mu);font-size:14.5px}
 h3{font:800 20px var(--hd);color:#fff;margin:34px 0 4px}
 .ghost{display:block;width:100%;margin-top:10px;text-align:center;font:600 15px var(--bd);color:#fff;background:rgba(255,255,255,.05);border:1.5px solid var(--ln);border-radius:14px;padding:14px;text-decoration:none;cursor:pointer}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 18px}.slots button{font:600 14.5px var(--bd);color:#fff;background:var(--card);border:1.5px solid var(--ln);border-radius:14px;padding:12px 10px;cursor:pointer;text-align:left}.slots button small{display:block;color:var(--mu);font-size:12.5px;font-weight:500}.slots button.on{border-color:var(--or2);background:rgba(255,106,43,.12)}
 .note{font-size:14px;color:var(--mu);margin-top:10px;min-height:1.2em}
 </style>
 </head>
@@ -99,6 +100,8 @@ h3{font:800 20px var(--hd);color:#fff;margin:34px 0 4px}
   <p class="lede">A live session on the role and how to apply. Fully remote, you choose your hours, commission-based, no experience needed.</p>
   <p class="when"><i></i><span id="when">Next session: date coming soon</span></p>
   <div class="count" id="count" hidden><div><b id="cd">0</b><small>DAYS</small></div><div><b id="ch">0</b><small>HOURS</small></div><div><b id="cm">0</b><small>MINS</small></div><div><b id="cs">0</b><small>SECS</small></div></div>
+  <p class="small" id="pick-l" hidden style="margin:0 0 8px;color:#DCE3EC;font-weight:600">Pick a session</p>
+  <div class="slots" id="slots" hidden></div>
   <form id="f" novalidate autocomplete="on">
     <label class="f"><span>First name</span><input type="text" name="first" autocomplete="given-name" required maxlength="60"></label>
     <label class="f"><span>Email <small>(so we know it's you on the day)</small></span><input type="email" name="email" autocomplete="email" required maxlength="120"></label>
@@ -150,12 +153,23 @@ h3{font:800 20px var(--hd);color:#fff;margin:34px 0 4px}
 (function () {
   var HOOK = 'https://rtvxprqetgqajcmcfsrx.supabase.co/functions/v1/pipeline-hook', SAVE = 'ms_webinar_v1';
   var $ = function (s) { return document.querySelector(s); }, q = new URLSearchParams(location.search), f = $('#f');
-  var S = { at: null };
+  var S = { at: null, list: [] };
   function store(v) { try { if (v) localStorage.setItem(SAVE, JSON.stringify(v)); else localStorage.removeItem(SAVE); } catch (x) {} }
   function saved() { try { return JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (x) { return null; } }
   function post(src, body) { return fetch(HOOK + '?src=' + src, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
   function fmt(d) { return d.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Europe/London' }).replace(' at ', ', ') + ' (UK time)'; }
   function show(id) { ['#s-reg', '#s-ok'].forEach(function (s) { $(s).classList.toggle('on', s === id); }); scrollTo(0, 0); }
+  function short(d) { return d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' }); }
+  function hr(d) { return d.toLocaleString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London' }).replace(':00', '').replace(' ', ''); }
+  function pick(t) {
+    S.at = new Date(t); $('#when').textContent = 'Your session: ' + fmt(S.at) + ' · Live on Google Meet';
+    $('#when-pill').textContent = short(S.at); [].forEach.call(document.querySelectorAll('#slots button'), function (b) { b.classList.toggle('on', b.dataset.t === t); }); tick();
+  }
+  function slotsUI() {
+    var box = $('#slots'); box.innerHTML = '';
+    S.list.forEach(function (t) { var d = new Date(t), b = document.createElement('button'); b.type = 'button'; b.dataset.t = t; b.innerHTML = short(d) + '<small>' + hr(d) + ' UK time</small>'; b.onclick = function () { pick(t); }; box.appendChild(b); });
+    box.hidden = $('#pick-l').hidden = S.list.length < 2;
+  }
   function tick() {
     if (!S.at) return; var ms = S.at - Date.now(); if (ms <= 0) { $('#count').hidden = true; return; }
     var d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60;
@@ -177,25 +191,26 @@ h3{font:800 20px var(--hd);color:#fff;margin:34px 0 4px}
     var v = saved(), n = $('#join-n'), b = $('#join');
     if (!v || !v.email) { store(null); show('#s-reg'); $('#f-e').textContent = 'Pop your details in first so we know you\'re here.'; $('#f-e').classList.add('show'); return; }
     b.disabled = true; b.textContent = 'Opening…'; n.textContent = '';
-    post('webinar-join', { email: v.email }).then(function (r) {
+    post('webinar-join', { email: v.email, slot: v.slot || null }).then(function (r) {
       b.disabled = false; b.textContent = 'Join the session';
       if (r && r.meet) { location.href = r.meet; return; }
-      n.textContent = r && r.early ? 'The room opens 15 minutes before the start. See you then.' : (r && r.error) || 'The link isn\'t ready yet. Try again in a minute.';
+      n.textContent = r && r.early ? 'The room opens 15 minutes before the start' + (r.session_at ? ' (' + fmt(new Date(r.session_at)) + ')' : '') + '. See you then.' : (r && r.error) || 'The link isn\'t ready yet. Try again in a minute.';
     }).catch(function () { b.disabled = false; b.textContent = 'Join the session'; n.textContent = 'Couldn\'t connect. Check your signal and try again.'; });
   }
   // prefill from the apply page / tracked links
   ['first', 'email', 'phone'].forEach(function (k) { if (q.get(k)) f.elements[k].value = q.get(k).slice(0, 120); });
   fetch(HOOK + '?src=webinar-info').then(function (r) { return r.json(); }).then(function (w) {
-    if (w && w.session_at) { S.at = new Date(w.session_at); $('#when').textContent = 'Next session: ' + fmt(S.at) + ' · Live on Google Meet'; $('#when-pill').textContent = S.at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' }); tick(); setInterval(tick, 1000); }
-    var v = saved(); if (v && v.email) { booked(v); if (q.get('join')) join(); }
+    S.list = (w && w.slots && w.slots.length) ? w.slots : (w && w.session_at ? [w.session_at] : []);
+    if (S.list.length) { slotsUI(); pick(S.list[0]); setInterval(tick, 1000); }
+    var v = saved(); if (v && v.email) { if (v.slot && Date.parse(v.slot) > Date.now() - 2 * 36e5) S.at = new Date(v.slot); booked(v); if (q.get('join')) join(); }
   }).catch(function () { var v = saved(); if (v && v.email) booked(v); });
   f.addEventListener('submit', function (e) {
     e.preventDefault(); var g = function (k) { return f.elements[k].value.trim(); }, er = $('#f-e');
     if (!g('first') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g('email')) || g('phone').replace(/\D/g, '').length < 10) { er.textContent = 'Add your first name, a real email and your mobile.'; er.classList.add('show'); return; }
     er.classList.remove('show'); var b = $('#reg'); b.disabled = true; b.textContent = 'Saving…';
-    var v = { first: g('first'), email: g('email').toLowerCase(), phone: g('phone') };
-    post('webinar-register', { name: v.first, email: v.email, phone: v.phone, website: g('website'), ref: q.get('ref') || null, utm_source: q.get('utm_source') || null, utm_content: q.get('utm_content') || null, go: q.get('go') || null })
-      .then(function (r) { b.disabled = false; b.textContent = 'Save my seat'; if (!r || !r.ok) { er.textContent = (r && r.error) || 'Something went wrong. Try again.'; er.classList.add('show'); return; } store(v); booked(v); if (q.get('join')) join(); })
+    var v = { first: g('first'), email: g('email').toLowerCase(), phone: g('phone'), slot: S.at ? S.at.toISOString() : null };
+    post('webinar-register', { slot: v.slot, name: v.first, email: v.email, phone: v.phone, website: g('website'), ref: q.get('ref') || null, utm_source: q.get('utm_source') || null, utm_content: q.get('utm_content') || null, go: q.get('go') || null })
+      .then(function (r) { b.disabled = false; b.textContent = 'Save my seat'; if (!r || !r.ok) { er.textContent = (r && r.error) || 'Something went wrong. Try again.'; er.classList.add('show'); return; } if (r.session_at) { v.slot = r.session_at; S.at = new Date(r.session_at); } store(v); booked(v); if (q.get('join')) join(); })
       .catch(function () { b.disabled = false; b.textContent = 'Save my seat'; er.textContent = 'Couldn\'t send. Check your connection and try again.'; er.classList.add('show'); });
   });
   $('#join').addEventListener('click', join);

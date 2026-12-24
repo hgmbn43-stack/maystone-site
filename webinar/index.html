@@ -89,6 +89,25 @@ h3{font:800 20px var(--hd);color:#fff;margin:34px 0 4px}
 .vsl{margin:4px 0 22px;display:flex;justify-content:center}.vsl video{width:100%;max-width:360px;max-height:72vh;aspect-ratio:9/16;border-radius:18px;background:#000;border:1px solid var(--ln);object-fit:cover}
 .note{font-size:14px;color:var(--mu);margin-top:10px;min-height:1.2em}
 </style>
+<style>
+.wrap{max-width:1040px}
+.hero{max-width:640px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 26px}.pills span{font:600 13px var(--bd);color:#E3E9F1;background:rgba(255,255,255,.05);border:1px solid var(--ln);border-radius:999px;padding:7px 13px}
+.grid{display:grid;gap:22px}@media(min-width:860px){.grid{grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:34px;align-items:start}.col-book{position:sticky;top:20px}}
+.lab{display:flex;align-items:center;gap:8px;font:600 13px var(--bd);color:#DCE3EC;margin:0 0 10px}.lab i{width:8px;height:8px;border-radius:50%;background:var(--or2);box-shadow:0 0 0 4px rgba(255,106,43,.2)}
+.vsl{margin:0!important;justify-content:flex-start!important}.vsl video{max-width:100%!important;max-height:78vh!important;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+@media(max-width:859px){.vsl{justify-content:center!important}.vsl video{max-width:380px!important}}
+.card.book{margin:0;padding:22px;border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.035));box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.book-h{display:flex;flex-direction:column;gap:2px;margin:0 0 14px}.book-h b{font:800 20px var(--hd);color:#fff}.book-h span{font-size:14px;color:var(--mu)}
+.card.book .when{margin:0 0 12px}.card.book .count{margin:0 0 18px}
+.stp{display:flex;align-items:center;gap:10px;font:600 15px var(--hd);color:#fff;margin:4px 0 10px}.stp span{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(226,85,28,.18);color:var(--or2);font:800 12px var(--hd)}
+.cover{grid-template-columns:1fr}@media(min-width:700px){.cover{grid-template-columns:1fr 1fr}}
+h3{margin-top:44px!important}
+.faq{max-width:760px}
+.sticky{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,rgba(11,26,46,.96) 35%);transform:translateY(110%);transition:transform .25s ease;z-index:5}
+.sticky .go{width:100%;max-width:520px;display:block;margin:0 auto}.sticky.show{transform:none}@media(min-width:860px){.sticky{display:none}}
+#s-ok{max-width:620px}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -96,32 +115,46 @@ h3{font:800 20px var(--hd);color:#fff;margin:34px 0 4px}
 
 <!-- 1: register -->
 <section class="step on" id="s-reg">
-  <p class="kick">Free live session</p>
-  <h1>Become an appointment setter or dialler with Maystone.</h1>
-  <p class="lede">A live session on the role and how to apply. Fully remote, you choose your hours, commission-based, no experience needed.</p>
-  <div class="vsl"><video id="vsl" src="/webinar/vsl.mp4" poster="/webinar/vsl-poster.jpg" controls playsinline preload="metadata"></video></div>
-  <p class="when"><i></i><span id="when">Next session: date coming soon</span></p>
-  <div class="count" id="count" hidden><div><b id="cd">0</b><small>DAYS</small></div><div><b id="ch">0</b><small>HOURS</small></div><div><b id="cm">0</b><small>MINS</small></div><div><b id="cs">0</b><small>SECS</small></div></div>
-  <p class="small" id="pick-l" hidden style="margin:0 0 8px;color:#DCE3EC;font-weight:600">Pick a session</p>
-  <div class="slots" id="slots" hidden></div>
-  <form id="f" novalidate autocomplete="on">
-    <label class="f"><span>First name</span><input type="text" name="first" autocomplete="given-name" required maxlength="60"></label>
-    <label class="f"><span>Email <small>(so we know it's you on the day)</small></span><input type="email" name="email" autocomplete="email" required maxlength="120"></label>
-    <label class="f"><span>Mobile</span><input type="tel" name="phone" autocomplete="tel" required maxlength="30" placeholder="07..."></label>
-    <div class="hp" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
-    <p class="err" id="f-e"></p>
-    <button class="go" id="reg" type="submit" style="width:100%">Save my seat</button>
-    <p class="small">Free. No card, nothing to buy. This is a role, not a course.</p>
-  </form>
+  <div class="hero">
+    <p class="kick">Free live session</p>
+    <h1>Become an appointment setter or dialler with Maystone.</h1>
+    <p class="lede">A live session on the role and how to apply. Fully remote, you choose your hours, commission-based, no experience needed.</p>
+    <div class="pills"><span>Fully remote</span><span>Your hours</span><span>No experience needed</span><span>Free to join</span></div>
+  </div>
+  <div class="grid">
+    <div class="col-vid">
+      <p class="lab"><i></i>Watch this first · 2 mins</p>
+      <div class="vsl"><video id="vsl" src="/webinar/vsl.mp4" poster="/webinar/vsl-poster.jpg" controls playsinline preload="metadata"></video></div>
+    </div>
+    <div class="col-book">
+      <div class="card book" id="book">
+        <div class="book-h"><b>Save your seat</b><span>Live on Google Meet · about 60 mins</span></div>
+        <p class="when"><i></i><span id="when">Next session: date coming soon</span></p>
+        <div class="count" id="count" hidden><div><b id="cd">0</b><small>DAYS</small></div><div><b id="ch">0</b><small>HOURS</small></div><div><b id="cm">0</b><small>MINS</small></div><div><b id="cs">0</b><small>SECS</small></div></div>
+        <p class="stp" id="pick-l" hidden><span>1</span>Pick a session</p>
+        <div class="slots" id="slots" hidden></div>
+        <p class="stp"><span id="stp2">2</span>Your details</p>
+        <form id="f" novalidate autocomplete="on">
+          <label class="f"><span>First name</span><input type="text" name="first" autocomplete="given-name" required maxlength="60"></label>
+          <label class="f"><span>Email <small>(so we know it's you on the day)</small></span><input type="email" name="email" autocomplete="email" required maxlength="120"></label>
+          <label class="f"><span>Mobile</span><input type="tel" name="phone" autocomplete="tel" required maxlength="30" placeholder="07..."></label>
+          <div class="hp" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
+          <p class="err" id="f-e"></p>
+          <button class="go" id="reg" type="submit" style="width:100%">Save my seat</button>
+          <p class="small">Free. No card, nothing to buy. This is a role, not a course.</p>
+        </form>
+      </div>
+    </div>
+  </div>
 
   <h3>What we'll cover</h3>
-  <ol class="next" style="margin-top:8px">
-    <li><div><b>What the job involves</b><p>Contacting leads and booking qualified calls for our clients.</p></div></li>
-    <li><div><b>What a typical day looks like</b><p>The calls and the messages, and how people fit it around their week.</p></div></li>
-    <li><div><b>How pay works</b><p>An overview of how commission works.</p></div></li>
-    <li><div><b>How to apply</b><p>What we look for and what happens next.</p></div></li>
-    <li><div><b>Live Q&amp;A</b><p>Ask us anything.</p></div></li>
-  </ol>
+  <div class="facts cover">
+    <div class="fact"><span>1</span><div><b>What the job involves</b><p>Contacting leads and booking qualified calls for our clients.</p></div></div>
+    <div class="fact"><span>2</span><div><b>What a typical day looks like</b><p>The calls and the messages, and how people fit it around their week.</p></div></div>
+    <div class="fact"><span>3</span><div><b>How pay works</b><p>An overview of how commission works.</p></div></div>
+    <div class="fact"><span>4</span><div><b>How to apply</b><p>What we look for and what happens next.</p></div></div>
+    <div class="fact"><span>5</span><div><b>Live Q&amp;A</b><p>Ask us anything.</p></div></div>
+  </div>
   <h3>Common questions</h3>
   <div class="card faq">
     <details><summary>Do I need any experience?</summary><p>No. You don't need any sales experience.</p></details>
@@ -131,6 +164,7 @@ h3{font:800 20px var(--hd);color:#fff;margin:34px 0 4px}
     <details><summary>Do I have to pay anything?</summary><p>No. This is a role, not a course.</p></details>
     <details><summary>Who can join?</summary><p>Anyone aged 18 or over living in the UK.</p></details>
   </div>
+  <div class="sticky" id="sticky"><button class="go" type="button" id="sticky-b">Save my seat</button></div>
 </section>
 
 <!-- 2: booked -->
@@ -164,13 +198,14 @@ h3{font:800 20px var(--hd);color:#fff;margin:34px 0 4px}
   function short(d) { return d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' }); }
   function hr(d) { return d.toLocaleString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London' }).replace(':00', '').replace(' ', ''); }
   function pick(t) {
-    S.at = new Date(t); $('#when').textContent = 'Your session: ' + fmt(S.at) + ' · Live on Google Meet';
+    S.at = new Date(t); $('#when').textContent = 'Your session: ' + fmt(S.at);
     $('#when-pill').textContent = short(S.at); [].forEach.call(document.querySelectorAll('#slots button'), function (b) { b.classList.toggle('on', b.dataset.t === t); }); tick();
   }
   function slotsUI() {
     var box = $('#slots'); box.innerHTML = '';
     S.list.forEach(function (t) { var d = new Date(t), b = document.createElement('button'); b.type = 'button'; b.dataset.t = t; b.innerHTML = short(d) + '<small>' + hr(d) + ' UK time</small>'; b.onclick = function () { pick(t); }; box.appendChild(b); });
     box.hidden = $('#pick-l').hidden = S.list.length < 2;
+    $('#stp2').textContent = S.list.length < 2 ? '1' : '2';
   }
   function tick() {
     if (!S.at) return; var ms = S.at - Date.now(); if (ms <= 0) { $('#count').hidden = true; return; }
@@ -216,6 +251,10 @@ h3{font:800 20px var(--hd);color:#fff;margin:34px 0 4px}
       .catch(function () { b.disabled = false; b.textContent = 'Save my seat'; er.textContent = 'Couldn\'t send. Check your connection and try again.'; er.classList.add('show'); });
   });
   $('#join').addEventListener('click', join);
+  // phones: a 'Save my seat' bar while the booking card is off screen
+  var sticky = $('#sticky'), book = $('#book');
+  $('#sticky-b').addEventListener('click', function () { book.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { var i = f.elements.first; if (!i.value) i.focus({ preventScroll: true }); }, 450); });
+  if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { sticky.classList.toggle('show', !e[0].isIntersecting && $('#s-reg').classList.contains('on') && scrollY > 200); }, { threshold: 0.05 }).observe(book);
   $('#notme').addEventListener('click', function (e) { e.preventDefault(); store(null); show('#s-reg'); });
 })();
 </script>

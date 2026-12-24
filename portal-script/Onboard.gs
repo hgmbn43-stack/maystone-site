@@ -2,12 +2,14 @@
    Harvey's rules (24 Dec):
    - Entered the end-of-session code (pipeline_people.stayed_at) = stayed to the end -> a login is made automatically,
      on the AI Receptionist offer, Contract = "Waiting" (leads stay locked until Harvey sets it to "Signed").
-   - First week (7 days from the login): 250+ calls AND 30 real conversations (the 30 isn't told to reps as a number) = passed -> ready for the next step (group chat, better offers, new contract).
-     Under 250 -> they stay in the trial zone. Still not passed 14 days after the login -> "due to go"; they can appeal by
+   - First week = 7 days from when their leads unlock (Contract no longer "Waiting"), not from the login: 250 calls AND 50 conversations = passed
+     (group chat, next step), 500 calls AND 100 conversations = fast track (first pick of offers). Both numbers are told to the reps.
+     Under 250 -> they stay in the trial zone. Still not passed 14 days after that start -> "due to go"; they can appeal by
      emailing Maystone, Harvey decides. Nothing here removes anyone or messages anyone: it only makes the login and flags.
    Calls = 'call logged' (trades call lists) + 'AI receptionist' (one per call outcome) lines in the Log.
    Runs every 10 minutes: installOnboard() once from the editor. onbRun() can be run by hand any time; onbTest() is read-only. */
-var ONB_STANDARD = 250, ONB_WEEK_DAYS = 7, ONB_TRIAL_DAYS = 14, ONB_OFFER = 'AI Receptionist';
+var ONB_STANDARD = 250, ONB_FAST = 500, ONB_FAST_CONVOS = 100, ONB_BEAT = 353,   // 353 = the real best 7 days so far (30 Nov 2026)
+     ONB_WEEK_DAYS = 7, ONB_TRIAL_DAYS = 14, ONB_OFFER = 'AI Receptionist';
 var ONB_CALL_ACTS = ['call logged', 'AI receptionist'];
 
 function onbPeople_(q) { return pipeGet_('pipeline_people?select=id,name,email,phone,stage,status,flag,stayed_at,login_at,created_at&' + q + '&limit=500'); }
@@ -16,7 +18,7 @@ function onbPatch_(id, patch) { return sbFetch_('PATCH', 'pipeline_people?id=eq.
 /** Week stats per email since each person's own start time, in one read of the Log:
     calls, convos (reached a real person: anything but no answer / voicemail / busy / dead / wrong number), demos,
     and the "check" reasons Harvey sees (never shown to the rep). */
-var ONB_CONVOS = 30;   // Harvey's quiet bar (24 Dec): 30 real conversations in week one, on top of the 250 calls. Not told to reps as a number.
+var ONB_CONVOS = 50;   // conversations needed to pass, on top of the 250 calls (24 Dec, was 30)
 var ONB_NA = /no answer|voicemail|busy|not in service|wrong number|dead|unobtainable/i;
 function onbStats_(since) {
   var out = {}, emails = Object.keys(since); if (!emails.length) return out;
@@ -72,22 +74,47 @@ function onbMakeLogins_() {
   return done;
 }
 
+/** When someone's first week starts: the moment their leads unlock. Kept in the Users column "Week start"
+    (written the first time we see their Contract is no longer "Waiting"). null = still waiting on the contract. */
+function onbStart_(u, loginAt, write) {
+  if (!u || /^waiting$/i.test(String(u.Contract || '').trim())) return null;
+  var w = u['Week start'], t = w ? new Date(w).getTime() : NaN;
+  if (!isNaN(t)) return t;
+  if (!String(u.Contract || '').trim()) return new Date(loginAt).getTime();   // had a login before contracts were tracked
+  if (write) { var now = new Date(); userColSet_(u.Email, 'Week start', now); return now.getTime(); }
+  return Date.now();
+}
+/** { email: start ms } for pipeline people with a login; people still waiting on the contract are left out. */
+function onbStarts_(people, write) {
+  var users = {}, out = {};
+  table_('Users').forEach(function (u) { users[cleanEmail_(u.Email)] = u; });
+  people.forEach(function (p) { var e = cleanEmail_(p.email); if (!e || !p.login_at) return; var t = onbStart_(users[e], p.login_at, write); if (t) out[e] = t; });
+  return out;
+}
+/** For the Pipeline tab: first-week stats + start per person ({ waiting: true } until the contract is signed). */
+function onbWeek1_(people) {
+  var starts = onbStarts_(people, false), st = onbStats_(starts), out = {};
+  people.forEach(function (p) { var e = cleanEmail_(p.email); if (!e || !p.login_at) return; if (starts[e]) { out[e] = st[e]; out[e].start = starts[e]; } else out[e] = { waiting: true, calls: 0, convos: 0, demos: 0, check: [] }; });
+  return out;
+}
+function onbBeat_() { return Math.max(ONB_BEAT, Number(PropertiesService.getScriptProperties().getProperty('ONB_BEAT')) || 0); }
+
 /** 2) First-week standard for everyone with a login from the pipeline. */
 function onbWeekOne_() {
-  var people = onbPeople_('login_at=not.is.null&status=eq.active&stage=in.(onboarded,trial)'), since = {}, by = {}, out = [];
-  people.forEach(function (p) { var e = cleanEmail_(p.email); if (e) { since[e] = new Date(p.login_at).getTime(); by[e] = p; } });
+  var people = onbPeople_('login_at=not.is.null&status=eq.active&stage=in.(onboarded,trial)'), since = onbStarts_(people, true), by = {}, out = [];
+  people.forEach(function (p) { var e = cleanEmail_(p.email); if (e && since[e]) by[e] = p; });
   var st = onbStats_(since), now = Date.now(), DAY = 86400000;
   Object.keys(by).forEach(function (e) {
     var p = by[e], x = st[e] || { calls: 0, convos: 0, check: [] }, n = x.calls, days = (now - since[e]) / DAY, patch = {};
     if (p.stage === 'onboarded' && n > 0) patch.stage = 'trial';                      // first call: in the trial zone
     var flag = p.flag;
-    if (n >= ONB_STANDARD && x.convos >= ONB_CONVOS && days <= ONB_WEEK_DAYS + 0.5) flag = 'passed_week1';      // 250 calls AND 30 real conversations inside the first week
-    else if (flag !== 'passed_week1') {
-      if (days >= ONB_TRIAL_DAYS) flag = 'due_to_go';                                  // 2 weeks, never hit it
-      else if (days >= ONB_WEEK_DAYS) flag = 'missed_week1';                           // week over, under 250
-      else flag = null;
-    }
-    if (flag !== p.flag) { patch.flag = flag; pipeEvent_(p.id, flag || 'week1_cleared', { calls: n, convos: x.convos, days: Math.floor(days), check: x.check }); }
+    var inWeek = days <= ONB_WEEK_DAYS;
+    if (flag === 'stuck') flag = null;                                                 // the hourly "stuck" flag isn't a first-week result
+    if (inWeek && n >= ONB_FAST && x.convos >= ONB_FAST_CONVOS) flag = 'fast_track';
+    else if (inWeek && n >= ONB_STANDARD && x.convos >= ONB_CONVOS && flag !== 'fast_track') flag = 'passed_week1';   // counts the moment they hit it
+    else if (flag !== 'passed_week1' && flag !== 'fast_track') flag = days >= ONB_TRIAL_DAYS ? 'due_to_go' : days >= ONB_WEEK_DAYS ? 'missed_week1' : null;
+    if (inWeek && !x.check.length && n > onbBeat_()) PropertiesService.getScriptProperties().setProperty('ONB_BEAT', String(n));   // a new score to beat
+    if (flag !== p.flag && !(flag === null && p.flag === 'stuck')) { patch.flag = flag; pipeEvent_(p.id, flag || 'week1_cleared', { calls: n, convos: x.convos, days: Math.floor(days), check: x.check }); }
     if (Object.keys(patch).length) onbPatch_(p.id, patch);
     out.push(e + ': ' + n + ' calls, ' + x.convos + ' convos, day ' + Math.floor(days) + (flag ? ' · ' + flag : ''));
   });
@@ -117,14 +144,44 @@ function onbChecks_() {
   return out.sort(function (a, b) { return b.check.length - a.check.length || b.calls - a.calls; });
 }
 
+/* ---------- the team board (24 Dec) ----------
+   onbBoard: a rep in their first week(s) gets ONLY their own progress. Everyone who has passed, the reps who were already in,
+   and staff get the whole board: this week's calls (Monday to Sunday), new starters marked. First name + initial, no contact
+   details, and never the "check" reasons. Router line in Code.gs, before the isStaff_ check:
+     if (a === 'onbBoard') return json_(onbBoard_(me));   // Onboard.gs */
+function onbBoard_(me) {
+  var cache = CacheService.getScriptCache(), key = 'onb:board2', raw = cache.get(key), d = raw ? JSON.parse(raw) : null, email = cleanEmail_(me.Email);
+  if (!d) {
+    var tz = 'Europe/London', now = new Date(), dow = Number(Utilities.formatDate(now, tz, 'u')), wk = new Date(now.getTime() - (dow - 1) * 86400000);
+    var mid = wk.getTime() - (Number(Utilities.formatDate(wk, tz, 'H')) * 3600 + Number(Utilities.formatDate(wk, tz, 'm')) * 60 + Number(Utilities.formatDate(wk, tz, 's'))) * 1000;
+    var ppl = onbPeople_('login_at=not.is.null&status=eq.active'), starts = onbStarts_(ppl, false), first = onbStats_(starts), since = {}, users = {}, fresh = {};
+    ppl.forEach(function (p) { var e = cleanEmail_(p.email); if (e && ['onboarded', 'trial'].indexOf(p.stage) !== -1 && p.flag !== 'passed_week1' && p.flag !== 'fast_track') fresh[e] = p.flag || ''; });
+    table_('Users').forEach(function (u) { var e = cleanEmail_(u.Email); if (e && String(u.Status) === 'Active' && !/partner/i.test(String(u.Role))) { since[e] = mid; users[e] = u; } });
+    var st = onbStats_(since), rows = [], news = {};
+    Object.keys(users).forEach(function (e) {
+      var x = st[e], u = users[e], nm = String(u.Name || e).trim().split(/\s+/), isNew = e in fresh;
+      if (isNew) { var f = first[e] || { calls: 0, convos: 0, demos: 0 };
+        news[e] = { waiting: !starts[e], calls: f.calls, convos: f.convos, demos: f.demos, day: starts[e] ? Math.floor((now.getTime() - starts[e]) / 86400000) + 1 : 0, flag: fresh[e] }; }
+      if (/admin|manager/i.test(String(u.Role)) && !x.calls) return;                    // staff only show when they've been on the phone
+      if (isNew && !starts[e]) return;                                                  // can't ring anyone yet
+      rows.push({ e: e, name: nm[0] + (nm.length > 1 ? ' ' + nm[nm.length - 1].charAt(0) + '.' : ''), calls: x.calls, convos: x.convos, demos: x.demos, isNew: isNew, first: isNew ? { calls: news[e].calls, convos: news[e].convos, day: news[e].day } : null });
+    });
+    rows.sort(function (a, b) { return b.calls - a.calls || b.convos - a.convos; });
+    d = { rows: rows, news: news, beat: onbBeat_() };
+    try { cache.put(key, JSON.stringify(d), 60); } catch (e) {}
+  }
+  var bars = { pass: [ONB_STANDARD, ONB_CONVOS], fast: [ONB_FAST, ONB_FAST_CONVOS], beat: d.beat };
+  if (d.news[email] && !isStaff_(me)) return { ok: true, mode: 'new', me: d.news[email], bars: bars };
+  return { ok: true, mode: 'team', bars: bars, rows: d.rows.map(function (r) { return { name: r.name, calls: r.calls, convos: r.convos, demos: r.demos, isNew: r.isNew, first: r.first, me: r.e === email }; }) };
+}
+
 /** Leads stay locked for a new rep until Harvey sets their Users "Contract" cell to Signed. Blank = an older rep = never locked. */
 function onbLeadsLocked_(me) { return /^waiting$/i.test(String((findUser_(me.Email) || {}).Contract || '').trim()); }
 
 /** Editor, read-only: who would get a login and where everyone is on week one. Changes nothing. */
 function onbTest() {
   var waiting = onbPeople_('stayed_at=not.is.null&login_at=is.null&status=eq.active').map(function (p) { return p.email + (findUser_(p.email) ? ' (has a login)' : ''); });
-  var people = onbPeople_('login_at=not.is.null&status=eq.active'), since = {};
-  people.forEach(function (p) { if (p.email) since[cleanEmail_(p.email)] = new Date(p.login_at).getTime(); });
+  var since = onbStarts_(onbPeople_('login_at=not.is.null&status=eq.active'), false);
   var c = onbStats_(since);
   Logger.log('would make logins for: ' + (waiting.join(', ') || 'nobody') + '\nweek one: ' + (Object.keys(c).map(function (e) { return e + ' ' + JSON.stringify(c[e]); }).join(' | ') || 'nobody'));
 }

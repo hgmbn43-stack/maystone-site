@@ -799,7 +799,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
 <script src="academy-extra.js"></script><script src="academy.js?v=2dec2355"></script>
 <script>window.NV_API = 'https://script.google.com/macros/s/AKfycbxH9utj2bLpS5FyX1Ji8nh_JA1py97--XyiJyHhnM7W7RpikakkfJui-9y-tIt7Hz69Sg/exec';</script>
-<script src="objections.js?v=3dec1640"></script><script src="nvlive.js?v=3dec1640"></script><script src="nuvora.js?v=3dec1900"></script><script src="partner.js?v=2dec2355"></script><script src="recep.js?v=7dec1040"></script><script src="garrard.js?v=14dec0200"></script><script src="garrard-leads.js?v=14dec0200"></script><script src="pipeline.js?v=24dec1545"></script><script src="partner-finder.js?v=19dec1700"></script><script src="partners-nav.js?v=19dec1715"></script>
+<script src="objections.js?v=3dec1640"></script><script src="nvlive.js?v=3dec1640"></script><script src="nuvora.js?v=3dec1900"></script><script src="partner.js?v=2dec2355"></script><script src="recep.js?v=7dec1040"></script><script src="garrard.js?v=14dec0200"></script><script src="garrard-leads.js?v=14dec0200"></script><script src="board.js?v=24dec1610"></script><script src="pipeline.js?v=24dec1610"></script><script src="partner-finder.js?v=19dec1700"></script><script src="partners-nav.js?v=19dec1715"></script>
 <script src="push.js"></script>
 <script>
 (function () {
@@ -1109,6 +1109,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
         Promise.all([nvp('nvLeads'), nvp('nvBoard')]).then(function (r) { var wk = (r[1] && r[1].week) || {}, fn = String(m.user.name || '').split(' ')[0].toLowerCase(), n = 0; Object.keys(wk).forEach(function (k) { if (k === m.user.name || k.split(' ')[0].toLowerCase() === fn) n += wk[k]; }); state.nvHome = { at: Date.now(), today: (r[0] && r[0].today) || {}, week: n }; nvFill(state.nvHome); }); }
     }
     if (repTab === 'home' && MULTI) el.querySelector('#ms-main').insertAdjacentHTML('afterbegin', OSTRIP);
+    if (window.MSBoard) MSBoard.after(el, repTab, preview);   // team board / first-week progress (24 Dec)
     if (repTab === 'tasks' && viewing) loadLesson(m, viewing, el, preview);
     if (window.MSAcademy) {
       MSAcademy.setOpts({ m: m, openDoc: function (t) { repTab = 'tasks'; repView = t; renderRep(m, el, preview); window.scrollTo(0, 0); }, openAcademy: function () { repTab = 'tasks'; repView = null; renderRep(m, el, preview); window.scrollTo(0, 0); } });

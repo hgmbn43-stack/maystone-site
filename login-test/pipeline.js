@@ -58,10 +58,10 @@
   function days(t) { return t ? Math.max(0, Math.floor((Date.now() - new Date(t).getTime()) / 864e5)) : 0; }
   function ago(t) { var d = days(t); if (!t) return ''; if (d === 0) { var h = Math.floor((Date.now() - new Date(t).getTime()) / 36e5); return h < 1 ? 'just now' : h + 'h ago'; } return d === 1 ? 'yesterday' : d + ' days ago'; }
   function people() { var D = S.data || {}; return (D.people || []).map(function (p) { var st = Math.max(0, KEYS.indexOf(p.stage)); return Object.assign({}, p, { st: st, d: days(p.stage_at), nm: p.name || 'No name' }); }); }
-  var FLAG = { passed_week1: '✅ Hit 250 in week one: ready for the next step', missed_week1: 'Under 250 in week one: in the trial zone', due_to_go: '2 weeks without hitting 250: due to go (unless they appeal)' };
+  var FLAG = { passed_week1: '✅ Passed week one: ready for the next step', fast_track: '🚀 Fast track: 500 calls in week one, first pick of offers', missed_week1: 'Didn\'t pass week one: in the trial zone', due_to_go: '2 weeks without passing: due to go (unless they appeal)' };
   function missed(p) { return p.st === 1 && p.booking_at && Date.now() > new Date(p.booking_at).getTime() + 2 * 36e5; }   // booked a session, never joined
   function why(p) { return FLAG[p.flag] || (missed(p) ? 'Booked a session but didn\'t join' : WHY[p.st]); }
-  function col(p) { if (p.flag === 'missed_week1' || p.flag === 'due_to_go' || missed(p)) return 'r'; if (p.flag === 'passed_week1') return 'g'; if (p.status === 'dormant') return 'a'; return p.d >= LIM[p.st] ? 'r' : p.d >= LIM[p.st] * 0.6 ? 'a' : 'g'; }
+  function col(p) { if (p.flag === 'missed_week1' || p.flag === 'due_to_go' || missed(p)) return 'r'; if (p.flag === 'passed_week1' || p.flag === 'fast_track') return 'g'; if (p.status === 'dormant') return 'a'; return p.d >= LIM[p.st] ? 'r' : p.d >= LIM[p.st] * 0.6 ? 'a' : 'g'; }
   function srcOf(p) { return String(p.source || 'unknown').replace(/^form: /, ''); }
   function vis(p) { var F = S.F; return (!F.q || (p.nm + ' ' + (p.phone || '') + ' ' + (p.email || '') + ' ' + (p.town || '')).toLowerCase().indexOf(F.q) !== -1) && (!F.src || srcOf(p) === F.src) && (!F.push || col(p) === 'r') && (!F.star || star(p)); }
   function nudgedRecently(p) { return p.last_nudged_at && days(p.last_nudged_at) < 2; }
@@ -125,12 +125,12 @@
     var W1 = (S.data.week1 || {}), wk = all.filter(function (p) { return p.login_at && (p.st === 3 || p.st === 4) && p.status !== 'left'; }).sort(function (a, b) { return new Date(b.login_at) - new Date(a.login_at); });
     var w1 = function (p) { var x = W1[String(p.email || '').toLowerCase()]; return typeof x === 'number' ? { calls: x, convos: 0, demos: 0, check: [] } : (x || { calls: 0, convos: 0, demos: 0, check: [] }); };
     var bar = function (n, of, late) { var pc = Math.min(100, Math.round(n / of * 100)); return '<div class="bt" title="' + n + '/' + of + '"><div class="bs" style="width:' + pc + '%;background:' + (pc >= 100 ? '#3fd08f' : late ? '#ff6a2b' : '#f5b94a') + '"></div></div>'; };
-    h += '<section class="pn" style="margin-top:12px"><div class="pt"><h2>First week <span class="mu">' + wk.length + '</span></h2><span class="mu" style="font-size:12px">pass = 250 calls + 30 real conversations in 7 days (only the 250 is told to reps) · 2 weeks without = due to go</span></div>' +
+    h += '<section class="pn" style="margin-top:12px"><div class="pt"><h2>First week <span class="mu">' + wk.length + '</span></h2><span class="mu" style="font-size:12px">pass = 250 calls + 50 conversations in 7 days · fast track = 500 + 100 · clock starts when the contract is signed</span></div>' +
       (wk.length ? '<table class="lt"><tr><th>Rep</th><th>Day</th><th>Calls</th><th></th><th>Spoke to</th><th></th><th>Demos</th><th>Where they are</th></tr>' + wk.map(function (p) {
-        var x = w1(p), dd = days(p.login_at) + 1, late = dd > 7;
-        var tag = p.flag === 'passed_week1' ? '<span style="color:#3fd08f">Passed ✅</span>' : p.flag === 'due_to_go' ? '<span style="color:#ff6a2b">Due to go</span>' : p.flag === 'missed_week1' ? '<span style="color:#f5b94a">Trial zone</span>' : late ? '<span class="mu">Checking…</span>' : '<span class="mu">In week one</span>';
+        var x = w1(p), dd = x.start ? Math.floor((Date.now() - x.start) / 864e5) + 1 : 0, late = dd > 7;
+        var tag = x.waiting ? '<span style="color:#f5b94a">Waiting on contract</span>' : p.flag === 'fast_track' ? '<span style="color:#3fd08f">Fast track 🚀</span>' : p.flag === 'passed_week1' ? '<span style="color:#3fd08f">Passed ✅</span>' : p.flag === 'due_to_go' ? '<span style="color:#ff6a2b">Due to go</span>' : p.flag === 'missed_week1' ? '<span style="color:#f5b94a">Trial zone</span>' : late ? '<span class="mu">Checking…</span>' : '<span class="mu">In week one</span>';
         var chk = x.check && x.check.length ? ' <span title="' + esc(x.check.join(' · ')) + '" style="color:#ff6a2b;cursor:help">⚠ check</span>' : '';
-        return '<tr><td><b data-id="' + p.id + '" style="cursor:pointer">' + esc(p.nm) + '</b>' + chk + '</td><td>' + (dd > 14 ? '14+' : dd) + '</td><td><b>' + x.calls + '</b>/250</td><td style="width:16%">' + bar(x.calls, 250, late) + '</td><td><b>' + x.convos + '</b>/30</td><td style="width:16%">' + bar(x.convos, 30, late) + '</td><td>' + (x.demos || 0) + '</td><td>' + tag + '</td></tr>'; }).join('') + '</table>'
+        return '<tr><td><b data-id="' + p.id + '" style="cursor:pointer">' + esc(p.nm) + '</b>' + chk + '</td><td>' + (x.waiting ? '–' : dd > 14 ? '14+' : dd) + '</td><td><b>' + x.calls + '</b>/250</td><td style="width:16%">' + bar(x.calls, 250, late) + '</td><td><b>' + x.convos + '</b>/50</td><td style="width:16%">' + bar(x.convos, 50, late) + '</td><td>' + (x.demos || 0) + '</td><td>' + tag + '</td></tr>'; }).join('') + '</table>'
       : '<p class="empty">Nobody in their first weeks yet. Lads who enter the code at the end of a session get a login and show up here.</p>') + '</section>';
     var CK = (S.data.checks || []), sus = CK.filter(function (c) { return c.check && c.check.length; });
     h += '<section class="pn" style="margin-top:12px"><div class="pt"><h2>Checks <span class="mu">' + sus.length + '</span></h2><span class="mu" style="font-size:12px">every active rep, last 7 days · only you and managers see this</span></div>' +
@@ -209,9 +209,10 @@
     if (e.type === 'task_undone') return 'task unticked';
     if (e.type === 'stayed') return 'stayed to the end of the session (entered the code)';
     if (e.type === 'login') return 'login made' + (e.details && e.details.offer ? ' · ' + e.details.offer : '');
-    if (e.type === 'passed_week1') return 'hit 250 calls in week one' + (e.details && e.details.calls ? ' (' + e.details.calls + ')' : '');
-    if (e.type === 'missed_week1') return 'under 250 in week one' + (e.details && e.details.calls != null ? ' (' + e.details.calls + ' calls)' : '') + ': trial zone';
-    if (e.type === 'due_to_go') return '2 weeks without hitting 250: due to go';
+    if (e.type === 'passed_week1') return 'passed week one' + (e.details && e.details.calls ? ' (' + e.details.calls + ')' : '');
+    if (e.type === 'missed_week1') return 'didn\'t pass week one' + (e.details && e.details.calls != null ? ' (' + e.details.calls + ' calls)' : '') + ': trial zone';
+    if (e.type === 'due_to_go') return '2 weeks without passing: due to go';
+    if (e.type === 'fast_track') return 'hit the fast track in week one' + (e.details && e.details.calls ? ' (' + e.details.calls + ' calls)' : '');
     return e.type;
   }
 

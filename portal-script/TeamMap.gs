@@ -87,9 +87,9 @@ function teamModel_() {
     var who = cleanEmail_(r[1]), act = String(r[2]); if (!who) return;
     var s = stats[who] || (stats[who] = { today: 0, d3: 0, d7: 0, prev7: 0, prevToday: 0, lastCall: '', lastAt: '', w2: 0, pw2: 0, wk: 0, wkP: 0, lw: 0, lwP: 0, lwS: 0, lwPS: 0 });
     var age = ms - t.getTime(), d = day(t), thisWk = d >= wkStart, lastWk = !thisWk && d >= lwStart, same = lastWk && age >= 7 * DAY;
-    if (act === 'call logged') { if (thisWk) s.wk++; else if (lastWk) { s.lw++; if (same) s.lwS++; } }
+    if (act === 'call logged' || act === 'AI receptionist') { if (thisWk) s.wk++; else if (lastWk) { s.lw++; if (same) s.lwS++; } }
     else if (act === 'preview booked') { if (thisWk) s.wkP++; else if (lastWk) { s.lwP++; if (same) s.lwPS++; } }
-    if (act === 'call logged') { if (d === today) s.today++; if (age < 3 * DAY) s.d3++; if (age < 7 * DAY) s.d7++; else if (age < 14 * DAY) s.w2++; s.lastCall = d; s.lastAt = Utilities.formatDate(t, tz, "yyyy-MM-dd'T'HH:mm"); }
+    if (act === 'call logged' || act === 'AI receptionist') { if (d === today) s.today++; if (age < 3 * DAY) s.d3++; if (age < 7 * DAY) s.d7++; else if (age < 14 * DAY) s.w2++; s.lastCall = d; s.lastAt = Utilities.formatDate(t, tz, "yyyy-MM-dd'T'HH:mm"); }
     else if (act === 'preview booked') { if (age < 7 * DAY) s.prev7++; else if (age < 14 * DAY) s.pw2++; if (d === today) s.prevToday++; }
   });
   var act = activityMap_();

@@ -30,7 +30,7 @@ function pipeGet_(path) {
 }
 
 function pipeList_(me) {
-  var people = pipeGet_('pipeline_people?select=id,name,phone,email,town,area,stage,stage_at,status,source,campaign,ad,whatsapp_optin,checkin_pref,booking_at,first_sale_at,last_nudged_at,flag,notes,created_at,link_code,answers,task_done_at' +
+  var people = pipeGet_('pipeline_people?select=id,name,phone,email,town,area,stage,stage_at,status,source,campaign,ad,whatsapp_optin,checkin_pref,booking_at,first_sale_at,last_nudged_at,flag,notes,created_at,link_code,answers,task_done_at,stayed_at,login_at' +
     '&status=in.(active,dormant)&order=created_at.desc&limit=2000');
   var events = pipeGet_('pipeline_events?select=pipeline_id,type,from_stage,to_stage,source,details,at&order=at.desc&limit=400');
   var stats = pipeGet_('pipeline_stats?select=stage,status,source,ad,furthest_step,first_sale_at,days_to_first_sale_or_now&limit=10000');
@@ -38,8 +38,9 @@ function pipeList_(me) {
   try { links = pipeGet_('pipeline_links?select=code,platform,label,made_by,created_at&order=created_at.desc&limit=500');
         clicks = pipeGet_('pipeline_link_stats?select=code,clicks,clicks_7d,applied,sold&limit=1000'); } catch (e) {}   // tracked links (18 Dec): never break the board
   var funnel = []; try { funnel = pipeGet_('pipeline_funnel?select=step,visits,visits_7d'); } catch (e) {}   // application drop-off
-  var webinar = null; try { webinar = pipeWebinar_(me); } catch (e) {}   // webinar connection panel (20 Dec)
-  return { ok: true, people: people, events: events, stats: stats, links: links, clicks: clicks, funnel: funnel, webinar: webinar, stages: PIPE_STAGES, at: new Date().toISOString() };
+  var webinar = null; try { webinar = pipeWebinar_(me); } catch (e) {}
+  var week1 = {}; try { var since = {}; people.forEach(function (p) { if (p.login_at && p.email) since[cleanEmail_(p.email)] = new Date(p.login_at).getTime(); }); week1 = onbCalls_(since); } catch (e) {}   // first-week calls (Onboard.gs, 24 Dec)   // webinar connection panel (20 Dec)
+  return { ok: true, people: people, events: events, stats: stats, links: links, clicks: clicks, funnel: funnel, webinar: webinar, week1: week1, stages: PIPE_STAGES, at: new Date().toISOString() };
 }
 
 /* Webinar connection (20 Dec 2026). The webinar page (Kameron's Base44 app) POSTs to the pipeline-hook with ?src=webinar

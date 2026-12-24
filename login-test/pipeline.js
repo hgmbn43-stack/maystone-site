@@ -58,7 +58,10 @@
   function days(t) { return t ? Math.max(0, Math.floor((Date.now() - new Date(t).getTime()) / 864e5)) : 0; }
   function ago(t) { var d = days(t); if (!t) return ''; if (d === 0) { var h = Math.floor((Date.now() - new Date(t).getTime()) / 36e5); return h < 1 ? 'just now' : h + 'h ago'; } return d === 1 ? 'yesterday' : d + ' days ago'; }
   function people() { var D = S.data || {}; return (D.people || []).map(function (p) { var st = Math.max(0, KEYS.indexOf(p.stage)); return Object.assign({}, p, { st: st, d: days(p.stage_at), nm: p.name || 'No name' }); }); }
-  function col(p) { if (p.status === 'dormant') return 'a'; return p.d >= LIM[p.st] ? 'r' : p.d >= LIM[p.st] * 0.6 ? 'a' : 'g'; }
+  var FLAG = { passed_week1: '✅ Hit 250 in week one: ready for the next step', missed_week1: 'Under 250 in week one: in the trial zone', due_to_go: '2 weeks without hitting 250: due to go (unless they appeal)' };
+  function missed(p) { return p.st === 1 && p.booking_at && Date.now() > new Date(p.booking_at).getTime() + 2 * 36e5; }   // booked a session, never joined
+  function why(p) { return FLAG[p.flag] || (missed(p) ? 'Booked a session but didn\'t join' : WHY[p.st]); }
+  function col(p) { if (p.flag === 'missed_week1' || p.flag === 'due_to_go' || missed(p)) return 'r'; if (p.flag === 'passed_week1') return 'g'; if (p.status === 'dormant') return 'a'; return p.d >= LIM[p.st] ? 'r' : p.d >= LIM[p.st] * 0.6 ? 'a' : 'g'; }
   function srcOf(p) { return String(p.source || 'unknown').replace(/^form: /, ''); }
   function vis(p) { var F = S.F; return (!F.q || (p.nm + ' ' + (p.phone || '') + ' ' + (p.email || '') + ' ' + (p.town || '')).toLowerCase().indexOf(F.q) !== -1) && (!F.src || srcOf(p) === F.src) && (!F.push || col(p) === 'r') && (!F.star || star(p)); }
   function nudgedRecently(p) { return p.last_nudged_at && days(p.last_nudged_at) < 2; }
@@ -110,7 +113,7 @@
           g.map(function (p) { var c = col(p); return '<i data-id="' + p.id + '" title="' + esc((star(p) ? '⭐ ' : '') + p.nm + ' · ' + p.d + 'd · ' + srcOf(p)) + '" class="' + (c === 'r' ? 'r' : '') + '" style="background:' + C[c] + '"></i>'; }).join('') + '</div></div>'; }).join('') + '</div></section>';
     var q = v.filter(function (p) { return col(p) === 'r' && (F.stage < 0 || p.st === F.stage); }).sort(function (a, b) { return b.st - a.st || b.d - a.d; });
     h += '<section class="pn"><div class="pt"><h2>Needs a push <span class="mu">' + q.length + '</span></h2><span class="mu" style="font-size:12px">closest to a sale first</span></div><div id="pl-q">' +
-      (q.slice(0, 80).map(function (p) { return '<div class="pq"><div class="av" style="background:hsl(' + (parseInt(String(p.id).slice(0, 6), 16) % 360) + ' 40% 32%)">' + esc(p.nm.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2)) + '</div><div><b data-id="' + p.id + '">' + (star(p) ? '⭐ ' : '') + esc(p.nm) + '</b><small>' + ST[p.st] + ' · ' + WHY[p.st] + '</small></div><div>' +
+      (q.slice(0, 80).map(function (p) { return '<div class="pq"><div class="av" style="background:hsl(' + (parseInt(String(p.id).slice(0, 6), 16) % 360) + ' 40% 32%)">' + esc(p.nm.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2)) + '</div><div><b data-id="' + p.id + '">' + (star(p) ? '⭐ ' : '') + esc(p.nm) + '</b><small>' + ST[p.st] + ' · ' + esc(why(p)) + '</small></div><div>' +
         (nudgedRecently(p) ? '<div class="w">Nudged · waiting</div>' : '<div class="d">' + p.d + 'd</div><button data-id="' + p.id + '">Nudge</button>') + '</div></div>'; }).join('') || '<p class="empty">Nobody stuck right now.</p>') + '</div></section></div>';
     var B4 = [[0, 2], [3, 7], [8, 14], [15, 99999]], hm = '<div class="h"></div>' + ['0–2d', '3–7d', '8–14d', '15d+'].map(function (x) { return '<div class="h">' + x + '</div>'; }).join('');
     ST.slice(0, 8).forEach(function (n, i) { hm += '<div class="l">' + n + '</div>'; B4.forEach(function (b, j) { var c = v.filter(function (p) { return p.st === i && p.d >= b[0] && p.d <= b[1]; }).length; hm += '<div style="background:' + (j > 1 ? 'rgba(255,106,43,' : 'rgba(63,208,143,') + Math.min(.85, c / 12 + .05) + ')">' + (c || '') + '</div>'; }); });
@@ -119,6 +122,13 @@
     var sk = Object.keys(ss).sort(function (a, b) { return ss[b].n - ss[a].n; }).slice(0, 10), mx = Math.max.apply(null, sk.map(function (x) { return ss[x].n; }).concat([1]));
     var byId = {}; all.forEach(function (p) { byId[p.id] = p; });
     var ev = (S.data.events || []).filter(function (e) { return byId[e.pipeline_id] && e.type !== 'moved'; }).slice(0, 50);
+    var W1 = (S.data.week1 || {}), wk = all.filter(function (p) { return p.login_at && (p.st === 3 || p.st === 4) && p.status !== 'left'; }).sort(function (a, b) { return new Date(b.login_at) - new Date(a.login_at); });
+    h += '<section class="pn" style="margin-top:12px"><div class="pt"><h2>First week <span class="mu">' + wk.length + '</span></h2><span class="mu" style="font-size:12px">250 calls in the first 7 days = next step · 2 weeks without it = due to go</span></div>' +
+      (wk.length ? '<table class="lt"><tr><th>Rep</th><th>Day</th><th>Calls</th><th></th><th>Where they are</th></tr>' + wk.map(function (p) {
+        var n = W1[String(p.email || '').toLowerCase()] || 0, dd = days(p.login_at) + 1, pc = Math.min(100, Math.round(n / 250 * 100));
+        var tag = p.flag === 'passed_week1' ? '<span style="color:#3fd08f">Hit 250 ✅</span>' : p.flag === 'due_to_go' ? '<span style="color:#ff6a2b">Due to go</span>' : p.flag === 'missed_week1' ? '<span style="color:#f5b94a">Trial zone</span>' : dd > 7 ? '<span class="mu">Checking…</span>' : '<span class="mu">In week one</span>';
+        return '<tr><td><b data-id="' + p.id + '" style="cursor:pointer">' + esc(p.nm) + '</b></td><td>' + (dd > 14 ? '14+' : dd) + '</td><td><b>' + n + '</b>/250</td><td style="width:30%"><div class="bt"><div class="bs" style="width:' + pc + '%;background:' + (pc >= 100 ? '#3fd08f' : dd > 7 ? '#ff6a2b' : '#f5b94a') + '"></div></div></td><td>' + tag + '</td></tr>'; }).join('') + '</table>'
+      : '<p class="empty">Nobody in their first weeks yet. Lads who enter the code at the end of a session get a login and show up here.</p>') + '</section>';
     h += '<div class="row3"><section class="pn"><div class="pt"><h2>Where people get stuck</h2><span class="mu" style="font-size:12px">days in stage</span></div><div class="hm">' + hm + '</div></section>' +
       '<section class="pn"><div class="pt"><h2>Which ads bring people who sell</h2><span class="mu" style="font-size:12px">people · first-sale rate · kept forever, no names</span></div>' +
       (sk.length ? sk.map(function (x) { var o = ss[x]; return '<div class="sr"><span title="' + esc(x) + '">' + esc(x) + '</span><div class="bt"><div class="bf" style="width:' + (o.n / mx * 100) + '%"></div><div class="bs" style="width:' + (o.sold / mx * 100) + '%"></div></div><b>' + o.n + '</b><em>' + Math.round(o.sold / o.n * 100) + '%</em></div>'; }).join('') : '<p class="empty">Fills in as people apply. Ads tagged with utm_content show up by name.</p>') + '</section>' +
@@ -188,6 +198,11 @@
     if (e.type === 'left') return 'marked as left';
     if (e.type === 'task_done') return 'did their onboarding task';
     if (e.type === 'task_undone') return 'task unticked';
+    if (e.type === 'stayed') return 'stayed to the end of the session (entered the code)';
+    if (e.type === 'login') return 'login made' + (e.details && e.details.offer ? ' · ' + e.details.offer : '');
+    if (e.type === 'passed_week1') return 'hit 250 calls in week one' + (e.details && e.details.calls ? ' (' + e.details.calls + ')' : '');
+    if (e.type === 'missed_week1') return 'under 250 in week one' + (e.details && e.details.calls != null ? ' (' + e.details.calls + ' calls)' : '') + ': trial zone';
+    if (e.type === 'due_to_go') return '2 weeks without hitting 250: due to go';
     return e.type;
   }
 

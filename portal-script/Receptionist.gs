@@ -52,6 +52,7 @@ function rcLead_(o) {
 function recep_(me, a, req, lock) {
   var staff = isStaff_(me);
   if (!staff && !rcOn_(me)) return { ok: false, error: 'You\'re not on the AI Receptionist offer.' };
+  if (!staff && (a === 'rcLeads' || a === 'rcOutcome') && typeof onbLeadsLocked_ === 'function' && onbLeadsLocked_(me)) return { ok: false, error: 'Your leads unlock once your agreement is signed. Harvey will send it over.' };   // Onboard.gs, 24 Dec
   if (a === 'rcMe') return { ok: true, settings: rcPublic_(rcSettings_(), staff) };
   if (a === 'rcLeads') { lock.waitLock(30000); return rcLeads_(me); }
   if (a === 'rcOutcome') { lock.waitLock(20000); return rcOutcome_(me, req); }

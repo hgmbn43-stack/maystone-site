@@ -111,6 +111,11 @@ h3{margin-top:44px!important}
 @media(min-width:860px){.grid{grid-template-areas:"vid book" "cover faq"}.col-faq h3{margin-top:10px!important}.col-book{position:static!important}.vsl video{max-height:none!important}.col-cover h3{margin-top:10px!important}.col-cover .cover{grid-template-columns:1fr}}
 .col-cover h3,.col-faq h3{margin-top:22px!important}
 .known{display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(255,255,255,.05);border:1px solid var(--ln);border-radius:14px;padding:12px 14px;margin:0 0 16px;font-size:15px;color:#DCE3EC}.known b{color:#fff}.known small{display:block;color:var(--mu);font-size:13px}.known button{background:none;border:0;color:var(--or2);font:600 14px var(--bd);cursor:pointer}
+.codecard{border-color:rgba(255,106,43,.35)}.cc-h{display:block;font:800 17px var(--hd);color:#fff}.cc-p{margin:4px 0 12px;color:var(--mu);font-size:14.5px}
+.cc-f{display:flex;gap:8px}.cc-f input{flex:1;text-transform:uppercase;letter-spacing:1.5px;font-weight:600}.cc-f .go{flex:0 0 auto;min-height:52px;padding:0 22px}
+.cc-f2{flex-wrap:wrap}.cc-f2 input[type=email]{flex-basis:100%;text-transform:none;letter-spacing:0;font-weight:400}
+.cc-ok{display:flex;gap:12px;align-items:flex-start}.cc-ok i{flex:0 0 34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(160deg,var(--or2),var(--or));color:#fff;font-style:normal;font-weight:800}
+#cc2{max-width:620px;margin-top:40px}
 #s-ok{max-width:620px}
 </style>
 </head>
@@ -177,6 +182,12 @@ h3{margin-top:44px!important}
   </div>
 
 
+  <div class="card codecard" id="cc2">
+    <b class="cc-h">At a session right now?</b>
+    <p class="cc-p">Enter the email you booked with and the code from the end of the session.</p>
+    <form class="cc-f cc-f2" data-cc novalidate><input type="email" name="email" placeholder="Your email" autocomplete="email" maxlength="120"><input type="text" name="code" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"><button class="go" type="submit">Enter</button></form>
+    <p class="note cc-n"></p>
+  </div>
   <div class="sticky" id="sticky"><button class="go" type="button" id="sticky-b">Save my seat</button></div>
 </section>
 
@@ -192,6 +203,12 @@ h3{margin-top:44px!important}
     <button class="go" id="join" type="button" style="width:100%;margin-top:14px">Join the session</button>
     <a class="ghost" id="ics" href="#" download="maystone-session.ics" hidden>Add to my calendar</a>
     <p class="note" id="join-n"></p>
+  </div>
+  <div class="card codecard" id="cc1">
+    <b class="cc-h">At the end of the session</b>
+    <p class="cc-p">We'll give you a code. Type it here to get your login and get started.</p>
+    <form class="cc-f" data-cc novalidate><input type="text" name="code" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"><button class="go" type="submit">Enter</button></form>
+    <p class="note cc-n"></p>
   </div>
   <p class="small">Not you? <a href="#" id="notme">Use a different email</a></p>
 </section>
@@ -270,6 +287,23 @@ h3{margin-top:44px!important}
       .catch(function () { b.disabled = false; b.textContent = 'Save my seat'; er.textContent = 'Couldn\'t send. Check your connection and try again.'; er.classList.add('show'); });
   });
   $('#join').addEventListener('click', join);
+  // end-of-session code word -> stayed to the end -> login on its way
+  [].forEach.call(document.querySelectorAll('[data-cc]'), function (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); var card = form.parentNode, n = card.querySelector('.cc-n'), b = form.querySelector('button');
+      var v = saved() || {}, em = form.elements.email ? form.elements.email.value.trim().toLowerCase() : (v.email || ''), code = form.elements.code.value.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { n.textContent = 'Pop in the email you booked with.'; return; }
+      if (!code) { n.textContent = 'Type the code from the end of the session.'; return; }
+      b.disabled = true; b.textContent = '…'; n.textContent = '';
+      post('webinar-code', { email: em, code: code, website: '' }).then(function (r) {
+        b.disabled = false; b.textContent = 'Enter';
+        if (!r || !r.ok) { n.textContent = (r && r.error) || 'Something went wrong. Try again.'; return; }
+        var who = r.first ? r.first + ', y' : 'Y';
+        card.innerHTML = '<div class="cc-ok"><i>✓</i><div><b class="cc-h">' + who.replace(/[<>&]/g, '') + 'ou\'re in.</b><p class="cc-p" style="margin:4px 0 0">' +
+          (r.login ? 'You\'ve already got a login. Log in at <a href="/login/">maystone.uk/login</a>.' : 'Your login is on its way to ' + em.replace(/[<>&]/g, '') + '. It can take up to 15 minutes, so check your spam folder too.') + '</p></div></div>';
+      }).catch(function () { b.disabled = false; b.textContent = 'Enter'; n.textContent = 'Couldn\'t connect. Check your signal and try again.'; });
+    });
+  });
   // phones: a 'Save my seat' bar while the booking card is off screen
   var sticky = $('#sticky'), book = $('#book');
   $('#sticky-b').addEventListener('click', function () { book.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { var i = f.elements.first; if (!i.value) i.focus({ preventScroll: true }); }, 450); });

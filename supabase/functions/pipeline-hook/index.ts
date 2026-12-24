@@ -10,6 +10,7 @@
 //                        Must send header x-maystone-key = pipeline_settings.webinar_key (shown to Harvey in the portal).
 //   POST ?src=webinar-register -> our own page maystone.uk/webinar: saves a seat -> Booked (public, honeypot)
 //   POST ?src=webinar-join     -> Join button on maystone.uk/webinar: returns the Meet link; inside the session window -> Showed up
+//   POST ?src=webinar-code     -> end-of-session code word: "stayed to the end" (stayed_at) -> the portal makes their login
 //   GET  ?src=webinar-info     -> public: next session time + whether the apply page shows the webinar button
 // Secrets (Harvey pastes them in Supabase > Edge Functions > Secrets, never in code):
 //   CALCOM_SECRET, ZOOM_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
@@ -278,6 +279,46 @@ function slots(m: Record<string, string>, n = 6): number[] {
   } else { const t = sessionAt(m); if (t && t > from) out.push(t); }
   return out.slice(0, n);
 }
+// ---------- end-of-session code word ----------
+// One simple word per session, the same every time it's worked out (from the private webinar_key + the session time),
+// so the portal shows Harvey the same word. webinar_codes {"<ISO>":"WORD"} overrides it.
+const WORDS = ["LIONS","ROCKET","TIGER","GOLD","FALCON","THUNDER","SUMMIT","HUSTLE","EAGLE","BOLT","LEGEND","PHOENIX","STORM","ANCHOR","RAPTOR","COMET",
+  "BLAZE","TITAN","ORBIT","VIKING","MAVERICK","HARBOUR","GRAFT","ROOKIE","CHAMPION","CASTLE","RHINO","JAGUAR","SPARTAN","ATLAS","VOLT","EMPIRE"];
+function fnv(s: string) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
+function sessionCode(m: Record<string, string>, t: number) {
+  const iso = new Date(t).toISOString();
+  if (clean(m.webinar_code)) return clean(m.webinar_code);   // one fixed code for every session (Harvey: "2027")
+  try { const o = JSON.parse(m.webinar_codes || "{}"); if (o[iso]) return clean(o[iso]); } catch { /* ignore */ }
+  return WORDS[fnv((m.webinar_key || "") + "|" + iso) % WORDS.length];
+}
+function clean(w: unknown) { return String(w ?? "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+function close1(a: string, b: string) {   // forgiving: same word, or one letter off (typo, missing or extra letter)
+  if (a === b) return true; if (/\d/.test(b)) return false;   // number codes must be exact (2026 isn't 2027)
+  if (Math.abs(a.length - b.length) > 1 || b.length < 4) return false;
+  let i = 0, j = 0, d = 0;
+  while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+  return d + (a.length - i) + (b.length - j) <= 1;
+}
+// Code window: 30 mins after the start until 3 hours after the start.
+async function webinarCode(body: any) {
+  if (body.website) return json({ ok: true });
+  const email = String(body.email ?? "").trim().toLowerCase().slice(0, 120), code = clean(body.code);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false, error: "Pop in the email you booked with." });
+  if (!code) return json({ ok: false, error: "Type the code from the end of the session." });
+  const m = await settings(["webinar_session_at", "webinar_schedule", "webinar_skip", "webinar_key", "webinar_codes", "webinar_code"]);
+  const now = Date.now(), list = slots(m, 8).filter((t) => now >= t + 30 * 60e3 && now <= t + 3 * 3600e3);
+  if (!list.length) return json({ ok: false, error: "The code only works at the end of a live session. Book your seat and we'll see you there." });
+  const hit = list.find((t) => close1(code, sessionCode(m, t)));
+  if (hit == null) return json({ ok: false, error: "That's not today's code. Check the spelling and try again." });
+  const p = await findPerson(email, null);
+  if (!p) return json({ ok: false, error: "We can't find a booking for that email. Use the email you booked with." });
+  const first = String(p.name ?? "").trim().split(/\s+/)[0] || "";
+  if (p.stayed_at) return json({ ok: true, first, already: true, login: !!p.login_at });
+  await moveTo(p, "attended", "webinar", { flag: null, stayed_at: new Date().toISOString(), stayed_session: new Date(hit).toISOString() });
+  await logEvent(p.id, "stayed", "webinar", { session: new Date(hit).toISOString() });
+  return json({ ok: true, first, login: !!p.login_at });
+}
+
 async function webinarRegister(body: any) {
   if (body.website) return json({ ok: true }); // honeypot
   const name = String(body.name ?? "").trim().slice(0, 80);
@@ -343,6 +384,7 @@ Deno.serve(async (req) => {
     else if (src === "webinar") res = await webinar(safeParse(raw), req);
     else if (src === "webinar-register") res = await webinarRegister(safeParse(raw));
     else if (src === "webinar-join") res = await webinarJoin(safeParse(raw));
+    else if (src === "webinar-code") res = await webinarCode(safeParse(raw));
     else res = json({ error: "unknown src" }, 400);
     if (row) await db.from("pipeline_inbox").update({ handled: res.ok }).eq("id", row.id);
     return res;

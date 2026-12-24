@@ -16,6 +16,7 @@ async function run(b, dev, at, joinReply) {
     if (u.startsWith(U)) return r.continue();
     if (u.includes('src=webinar-info')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ on: false, url: null, session_at: at, slots: at ? [at, new Date(Date.parse(at) + 2 * 864e5).toISOString(), new Date(Date.parse(at) + 4 * 864e5).toISOString()] : [] }) });
     if (u.includes('src=webinar-register')) { got.reg = JSON.parse(r.request().postData()); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, session_at: (got.reg && got.reg.slot) || at }) }); }
+    if (u.includes('src=webinar-code')) { got.code = JSON.parse(r.request().postData()); const ok = /^lions?$/i.test(got.code.code.trim()); return r.fulfill({ contentType: 'application/json', body: JSON.stringify(ok ? { ok: true, first: 'Sam', login: false } : { ok: false, error: "That's not today's code." }) }); }
     if (u.includes('src=webinar-join')) { got.join++; return r.fulfill({ contentType: 'application/json', body: JSON.stringify(joinReply) }); }
     if (u.startsWith('https://meet.google.com/')) return r.fulfill({ body: '<title>Meet</title>meet' });
     return r.abort(); });
@@ -57,6 +58,20 @@ async function run(b, dev, at, joinReply) {
   { const { c, p, got } = await run(b, 'Desktop Chrome', new Date().toISOString(), { ok: true, meet: 'https://meet.google.com/abc-defg-hij' });
     await p.goto(U + '/webinar/?join=1'); await p.waitForTimeout(500);
     check(await p.locator('#s-reg.on').count() === 1 && got.join === 0, 'calendar join link on a new device asks for details first');
+    await c.close(); }
+  { const { c, p, got } = await run(b, 'iPhone 13', new Date(Date.now() - 40 * 6e4).toISOString(), { ok: true, meet: 'https://meet.google.com/x' });
+    await p.goto(U + '/webinar/?first=Sam&email=sam%40example.invalid&phone=07700900123'); await p.waitForTimeout(400);
+    check(await p.locator('#known').isVisible() && !(await p.locator('[name=first]').isVisible()), 'from the application: no details asked again');
+    await p.click('#reg'); await p.waitForSelector('#s-ok.on');
+    await p.fill('#cc1 [name=code]', 'tiger'); await p.click('#cc1 button'); await p.waitForTimeout(300);
+    check(/not today's code/.test(await p.locator('#cc1 .cc-n').innerText()), 'wrong code: clear message');
+    await p.fill('#cc1 [name=code]', ' lions '); await p.click('#cc1 button'); await p.waitForTimeout(300);
+    check(got.code && got.code.email === 'sam@example.invalid' && /Sam, you're in/.test(await p.locator('#cc1').innerText()) && /login is on its way/.test(await p.locator('#cc1').innerText()), 'right code: "you\'re in" + login on its way');
+    await c.close(); }
+  { const { c, p, got } = await run(b, 'iPhone 13', new Date(Date.now() - 40 * 6e4).toISOString(), {});
+    await p.goto(U + '/webinar/'); await p.waitForTimeout(300);
+    await p.fill('#cc2 [name=email]', 'new@example.invalid'); await p.fill('#cc2 [name=code]', 'LION'); await p.click('#cc2 button'); await p.waitForTimeout(300);
+    check(got.code && got.code.email === 'new@example.invalid' && /you're in/.test(await p.locator('#cc2').innerText()), 'new phone: email + code on the main page works');
     await c.close(); }
   await b.close(); srv.close();
   console.log(fails.length ? '\n' + fails.length + ' FAILED' : '\nALL PASSED'); process.exit(fails.length ? 1 : 0);

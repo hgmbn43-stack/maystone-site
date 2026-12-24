@@ -93,7 +93,7 @@ h3{font:800 20px var(--hd);color:#fff;margin:34px 0 4px}
 .wrap{max-width:1040px}
 .hero{max-width:640px}
 .pills{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 26px}.pills span{font:600 13px var(--bd);color:#E3E9F1;background:rgba(255,255,255,.05);border:1px solid var(--ln);border-radius:999px;padding:7px 13px}
-.grid{display:grid;gap:22px}@media(min-width:860px){.grid{grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:34px;align-items:start}.col-book{position:sticky;top:20px}}
+.grid{display:grid;gap:22px}@media(min-width:860px){.grid{grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:34px;align-items:start}.col-book{position:sticky;top:20px}}
 .lab{display:flex;align-items:center;gap:8px;font:600 13px var(--bd);color:#DCE3EC;margin:0 0 10px}.lab i{width:8px;height:8px;border-radius:50%;background:var(--or2);box-shadow:0 0 0 4px rgba(255,106,43,.2)}
 .vsl{margin:0!important;justify-content:flex-start!important}.vsl video{max-width:100%!important;max-height:78vh!important;box-shadow:0 20px 60px rgba(0,0,0,.45)}
 @media(max-width:859px){.vsl{justify-content:center!important}.vsl video{max-width:380px!important}}
@@ -106,6 +106,10 @@ h3{margin-top:44px!important}
 .faq{max-width:760px}
 .sticky{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,rgba(11,26,46,.96) 35%);transform:translateY(110%);transition:transform .25s ease;z-index:5}
 .sticky .go{width:100%;max-width:520px;display:block;margin:0 auto}.sticky.show{transform:none}@media(min-width:860px){.sticky{display:none}}
+.col-vid{grid-area:vid}.col-book{grid-area:book}.col-cover{grid-area:cover}
+.col-faq{grid-area:faq}.grid{grid-template-areas:"vid" "book" "cover" "faq"}
+@media(min-width:860px){.grid{grid-template-areas:"vid book" "cover faq"}.col-faq h3{margin-top:10px!important}.col-book{position:static!important}.vsl video{max-height:none!important}.col-cover h3{margin-top:10px!important}.col-cover .cover{grid-template-columns:1fr}}
+.col-cover h3,.col-faq h3{margin-top:22px!important}
 #s-ok{max-width:620px}
 </style>
 </head>
@@ -145,8 +149,7 @@ h3{margin-top:44px!important}
         </form>
       </div>
     </div>
-  </div>
-
+    <div class="col-cover">
   <h3>What we'll cover</h3>
   <div class="facts cover">
     <div class="fact"><span>1</span><div><b>What the job involves</b><p>Contacting leads and booking qualified calls for our clients.</p></div></div>
@@ -155,6 +158,8 @@ h3{margin-top:44px!important}
     <div class="fact"><span>4</span><div><b>How to apply</b><p>What we look for and what happens next.</p></div></div>
     <div class="fact"><span>5</span><div><b>Live Q&amp;A</b><p>Ask us anything.</p></div></div>
   </div>
+    </div>
+    <div class="col-faq">
   <h3>Common questions</h3>
   <div class="card faq">
     <details><summary>Do I need any experience?</summary><p>No. You don't need any sales experience.</p></details>
@@ -164,6 +169,10 @@ h3{margin-top:44px!important}
     <details><summary>Do I have to pay anything?</summary><p>No. This is a role, not a course.</p></details>
     <details><summary>Who can join?</summary><p>Anyone aged 18 or over living in the UK.</p></details>
   </div>
+    </div>
+  </div>
+
+
   <div class="sticky" id="sticky"><button class="go" type="button" id="sticky-b">Save my seat</button></div>
 </section>
 

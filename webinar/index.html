@@ -110,6 +110,7 @@ h3{margin-top:44px!important}
 .col-faq{grid-area:faq}.grid{grid-template-areas:"vid" "book" "cover" "faq"}
 @media(min-width:860px){.grid{grid-template-areas:"vid book" "cover faq"}.col-faq h3{margin-top:10px!important}.col-book{position:static!important}.vsl video{max-height:none!important}.col-cover h3{margin-top:10px!important}.col-cover .cover{grid-template-columns:1fr}}
 .col-cover h3,.col-faq h3{margin-top:22px!important}
+.known{display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(255,255,255,.05);border:1px solid var(--ln);border-radius:14px;padding:12px 14px;margin:0 0 16px;font-size:15px;color:#DCE3EC}.known b{color:#fff}.known small{display:block;color:var(--mu);font-size:13px}.known button{background:none;border:0;color:var(--or2);font:600 14px var(--bd);cursor:pointer}
 #s-ok{max-width:620px}
 </style>
 </head>
@@ -137,11 +138,14 @@ h3{margin-top:44px!important}
         <div class="count" id="count" hidden><div><b id="cd">0</b><small>DAYS</small></div><div><b id="ch">0</b><small>HOURS</small></div><div><b id="cm">0</b><small>MINS</small></div><div><b id="cs">0</b><small>SECS</small></div></div>
         <p class="stp" id="pick-l" hidden><span>1</span>Pick a session</p>
         <div class="slots" id="slots" hidden></div>
-        <p class="stp"><span id="stp2">2</span>Your details</p>
+        <p class="stp" id="det-l"><span id="stp2">2</span>Your details</p>
         <form id="f" novalidate autocomplete="on">
+          <div class="known" id="known" hidden><span>Booking as <b id="known-n"></b><small id="known-e"></small></span><button type="button" id="known-x">Change</button></div>
+          <div id="fields">
           <label class="f"><span>First name</span><input type="text" name="first" autocomplete="given-name" required maxlength="60"></label>
           <label class="f"><span>Email <small>(so we know it's you on the day)</small></span><input type="email" name="email" autocomplete="email" required maxlength="120"></label>
           <label class="f"><span>Mobile</span><input type="tel" name="phone" autocomplete="tel" required maxlength="30" placeholder="07..."></label>
+          </div>
           <div class="hp" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
           <p class="err" id="f-e"></p>
           <button class="go" id="reg" type="submit" style="width:100%">Save my seat</button>
@@ -245,6 +249,12 @@ h3{margin-top:44px!important}
   }
   // prefill from the apply page / tracked links
   ['first', 'email', 'phone'].forEach(function (k) { if (q.get(k)) f.elements[k].value = q.get(k).slice(0, 120); });
+  // came from the application with their details: don't ask again, just pick a session
+  if (q.get('first') && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(q.get('email') || '') && (q.get('phone') || '').replace(/\D/g, '').length >= 10) {
+    $('#known-n').textContent = q.get('first').slice(0, 60); $('#known-e').textContent = q.get('email').slice(0, 120);
+    $('#known').hidden = false; $('#fields').hidden = true; $('#det-l').hidden = true;
+    $('#known-x').addEventListener('click', function () { $('#known').hidden = true; $('#fields').hidden = false; $('#det-l').hidden = false; f.elements.first.focus(); });
+  }
   fetch(HOOK + '?src=webinar-info').then(function (r) { return r.json(); }).then(function (w) {
     S.list = (w && w.slots && w.slots.length) ? w.slots : (w && w.session_at ? [w.session_at] : []);
     if (S.list.length) { slotsUI(); pick(S.list[0]); setInterval(tick, 1000); }

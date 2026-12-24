@@ -59,5 +59,10 @@
     css(); if (last) draw(el, tab, last);
     load().then(function (d) { if (d && el.querySelector('.ms-nav.on[data-go="' + tab + '"]')) draw(el, tab, d); });
   }
-  window.MSBoard = { after: after, _t: { mine: mine, team: team } };
+  /** Admin Overview: the same board, full list. */
+  function admin(box) {
+    if (!box) return; css(); if (last && last.mode === 'team') box.innerHTML = team(last);
+    load().then(function (d) { if (d && d.mode === 'team') box.innerHTML = team(d); });
+  }
+  window.MSBoard = { after: after, admin: admin, _t: { mine: mine, team: team } };
 })();

@@ -666,6 +666,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
     <div data-pane="overview">
       <div class="tiles" id="a-tiles"></div>
+      <div id="a-board" style="margin-top:18px"></div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));margin-top:18px;align-items:start">
         <div class="panel"><h2>Top of the board</h2><div class="list" id="a-top" style="margin-top:12px"></div></div>
         <div class="panel"><h2>Who's on what</h2><div class="list" id="a-partners-sum" style="margin-top:12px"></div></div>
@@ -800,7 +801,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
 
 <script src="academy-extra.js"></script><script src="academy.js?v=2dec2355"></script>
 <script>window.NV_API = 'https://script.google.com/macros/s/AKfycbxH9utj2bLpS5FyX1Ji8nh_JA1py97--XyiJyHhnM7W7RpikakkfJui-9y-tIt7Hz69Sg/exec'; window.NV_ALLOW_DEMO = /[?&]demo\b/.test(location.search);</script>
-<script src="objections.js?v=3dec1640"></script><script src="nvlive.js?v=3dec1640"></script><script src="nuvora.js?v=3dec1900"></script><script src="partner.js?v=2dec2355"></script><script src="recep.js?v=5dec1100"></script><script src="garrard.js?v=13dec1800"></script><script src="garrard-leads.js?v=13dec1800"></script><script src="board.js?v=24dec1610"></script><script src="pipeline.js?v=24dec1610"></script><script src="partner-finder.js?v=18dec2330"></script><script src="partners-nav.js?v=19dec1715"></script>
+<script src="objections.js?v=3dec1640"></script><script src="nvlive.js?v=3dec1640"></script><script src="nuvora.js?v=3dec1900"></script><script src="partner.js?v=2dec2355"></script><script src="recep.js?v=5dec1100"></script><script src="garrard.js?v=13dec1800"></script><script src="garrard-leads.js?v=13dec1800"></script><script src="board.js?v=24dec1630"></script><script src="pipeline.js?v=24dec1610"></script><script src="partner-finder.js?v=18dec2330"></script><script src="partners-nav.js?v=19dec1715"></script>
 <script src="push.js"></script>
 <script>
 (function () {
@@ -1847,6 +1848,7 @@ html[data-theme=dark] .dx-mt,html[data-theme=dark] .dx-mix{border-color:#1F334B}
   }
   function renderAdmin(o) {
     state.admin = o; loadNvOn();
+    if (window.MSBoard) MSBoard.admin($('a-board'));   // calls this week (24 Dec)
     var t = o.totals;
     $('a-tiles').innerHTML = [
       ['Active reps', t.active, 'of ' + t.reps + ' on the team'],

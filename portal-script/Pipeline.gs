@@ -39,8 +39,9 @@ function pipeList_(me) {
         clicks = pipeGet_('pipeline_link_stats?select=code,clicks,clicks_7d,applied,sold&limit=1000'); } catch (e) {}   // tracked links (18 Dec): never break the board
   var funnel = []; try { funnel = pipeGet_('pipeline_funnel?select=step,visits,visits_7d'); } catch (e) {}   // application drop-off
   var webinar = null; try { webinar = pipeWebinar_(me); } catch (e) {}
-  var week1 = {}; try { var since = {}; people.forEach(function (p) { if (p.login_at && p.email) since[cleanEmail_(p.email)] = new Date(p.login_at).getTime(); }); week1 = onbCalls_(since); } catch (e) {}   // first-week calls (Onboard.gs, 24 Dec)   // webinar connection panel (20 Dec)
-  return { ok: true, people: people, events: events, stats: stats, links: links, clicks: clicks, funnel: funnel, webinar: webinar, week1: week1, stages: PIPE_STAGES, at: new Date().toISOString() };
+  var week1 = {}; try { var since = {}; people.forEach(function (p) { if (p.login_at && p.email) since[cleanEmail_(p.email)] = new Date(p.login_at).getTime(); }); week1 = onbStats_(since); } catch (e) {}   // first-week calls, conversations, checks (Onboard.gs, 24 Dec)
+  var checks = []; try { checks = onbChecks_(); } catch (e) {}   // webinar connection panel (20 Dec)
+  return { ok: true, people: people, events: events, stats: stats, links: links, clicks: clicks, funnel: funnel, webinar: webinar, week1: week1, checks: checks, stages: PIPE_STAGES, at: new Date().toISOString() };
 }
 
 /* Webinar connection (20 Dec 2026). The webinar page (Kameron's Base44 app) POSTs to the pipeline-hook with ?src=webinar

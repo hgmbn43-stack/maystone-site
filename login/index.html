@@ -7,7 +7,7 @@
 <title>Maystone rep portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0E2036">
-<meta name="build" content="d3ef04db2da3">
+<meta name="build" content="fb98d82aa1ae">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/login/icons/icon-192.png">
@@ -2113,7 +2113,7 @@ const agoT=t=>{const m=String(t||'').match(/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d
 const waLink=(p,t)=>p.phone&&/^07/.test(p.phone)?`<a class="wa" target="_blank" rel="noopener" href="https://wa.me/44${p.phone.slice(1)}?text=${encodeURIComponent(t)}">WhatsApp ${esc(String(p.name).split(' ')[0])}</a>`:'';
 const wkOf=d=>d>7?'Second week, day '+(d-7):'First week, day '+d;
 const newCard=(p,tr)=>`<button class="back" id="tm-back">Back to the list</button><div class="card"><div class="top"><span class="av s-new">${esc(String(p.full||p.name).split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase())}</span><div><h3>${esc(p.full||p.name)}</h3><div class="sub">${wkOf(p.day)}</div></div></div><div class="grid"><div><b>${p.wkCalls||0}</b><span>calls so far, out of ${PASS[0]}</span></div><div><b>${p.wkSpoke||0}</b><span>people spoken to, out of ${PASS[1]}</span></div><div><b>${p.today||0}</b><span>calls today</span></div><div><b>${p.wkPrev||0}</b><span>booked in</span></div></div><div class="rows">${p.under?`<div><span>Sits under</span><b>${esc(p.under)}</b></div>`:''}</div><p class="hint" style="margin-top:10px">You can see this because they’re still on their trial and you’ve passed yours.</p></div>`;
-function teamData(){const D=DB.team,F={};D.first.forEach(f=>F[f.name]=f);const c=ct(),f0=fw();return{mode:'rep',me:D.me,centre:D.centre,trial:!!S.trial,waiting:D.waiting||[],ambassadors:[],left:[],applications:[],updated:dOf(0).toISOString().slice(0,10),people:D.people.map(p=>{const f=F[p.name],q={...p};
+function teamData(){const D=DB.team,F={};D.first.forEach(f=>F[f.name]=f);const c=ct(),f0=fw();return{mode:'rep',me:D.me,centre:D.centre,trial:!!S.trial,waiting:[]/* 26 Dec: the tree is people with a login. Applicants are on the Pipeline */,ambassadors:[],left:[],applications:[],updated:dOf(0).toISOString().slice(0,10),people:D.people.map(p=>{const f=F[p.name],q={...p};
   if(p.name===D.me){Object.assign(q,{today:ct(TI).all,wkCalls:c.all,wkSpoke:c.spoke,wkPrev:c.d});if(S.trial&&!S.over)Object.assign(q,{colour:'new',role:wkName(),fc:f0.all,fs:f0.spoke,why:'First week.'})}
   else if(f&&p.other)Object.assign(q,{colour:'new',role:wkOf(f.day).split(',')[0],trial:true,day:f.day,wkCalls:f.all,wkSpoke:f.sp,wkPrev:f.d,today:f.td,lwCallsSame:f.all,lwPrevSame:f.d});
   else if(f)Object.assign(q,{colour:'new',role:wkOf(f.day).split(',')[0],fc:f.all,fs:f.sp,lwCallsSame:p.wkCalls,why:'First week.'});return q})}}

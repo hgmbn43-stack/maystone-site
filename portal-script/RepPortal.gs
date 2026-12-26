@@ -30,6 +30,9 @@ function rp_(me, a, req, lock) {
   if (a === 'rpNumbers') return rpNumbers_(me);
   if (a === 'rpChat') return rpChat_(me, req);
   if (a === 'rpSay') return rpSay_(me, req, lock);
+  if (a === 'rpBook') return rpBook_(me);
+  if (a === 'rpBookSave') return rpBookSave_(me, req, lock);
+  if (a === 'rpBookCancel') return rpBookCancel_(me, req, lock);
   return { ok: false, error: 'Unknown action.' };
 }
 
@@ -524,4 +527,103 @@ function rpSay_(me, req, lock) {
   rpTab_(RP_CHAT, RP_CHAT_HEAD).appendRow([new Date(at), mine, toE, rpText_(x)]); SpreadsheetApp.flush();
   try { c.put('rp:chat:last', String(at), 21600); } catch (e) {}
   return { ok: true, at: at, f: rpChatKey_(mine), t: to === 'all' ? 'all' : to, x: x };
+}
+
+/* ---------------- Booking a call with Harvey, and his Google Calendar (26 Dec 2026) ----------------
+   Anyone with a login picks a time for fifteen minutes with Harvey. It goes in the tab "Portal bookings" and straight into Harvey's
+   Google Calendar, so it's on his phone. A time is only offered if nothing's in his calendar then. One booking each at a time: picking
+   another time moves it. No limit on how many a day yet (RP_BOOK_DAY = 0). Set it to 1 for one a day.
+   rpCalSync (every 15 minutes, once rpCalSetup has been run) also keeps the live sessions and Harvey's call-backs in the calendar.
+   Everything it puts in the calendar is marked as its own, and it only ever changes or removes what it put there. */
+var RP_BOOK = 'Portal bookings', RP_BOOK_HEAD = ['Id', 'Made', 'Email', 'Name', 'Start', 'About', 'Status', 'Event', 'Changed'];
+var RP_BOOK_TIMES = ['10:00', '11:30', '14:00', '15:30', '17:00', '18:30'];   // London time, Monday to Friday
+var RP_BOOK_DAYS = 5;      // working days shown
+var RP_BOOK_MINS = 15;     // how long a call is
+var RP_BOOK_NOTICE = 120;  // minutes' notice Harvey gets
+var RP_BOOK_DAY = 0;       // most calls in one day. 0 = no limit
+var RP_BOOK_WHY = ['I\'m stuck on something', 'Go through my numbers', 'I want a different offer', 'Pay or my agreement'];
+var RP_CAL_TAG = 'maystone';
+function rpLon_(day, hm) { var g = new Date(day + 'T' + hm + ':00Z'), z = Utilities.formatDate(g, 'Europe/London', 'Z'), m = (Number(z.slice(1, 3)) * 60 + Number(z.slice(3, 5))) * (z.charAt(0) === '-' ? -1 : 1); return g.getTime() - m * 60000; }
+function rpCal_() { return CalendarApp.getDefaultCalendar(); }
+/** What's in Harvey's calendar between two times: [start, end] pairs. Kept for a minute so a page of people looking doesn't hammer it. */
+function rpBusy_(from, to) {
+  var c = CacheService.getScriptCache(), hit = c.get('rp:busy'); if (hit) { var h = JSON.parse(hit); if (h.f <= from && h.t >= to) return h.b; }
+  var b = []; try { rpCal_().getEvents(new Date(from), new Date(to)).forEach(function (e) { if (!e.isAllDayEvent()) b.push([e.getStartTime().getTime(), e.getEndTime().getTime()]); }); } catch (e) { return null; }
+  try { c.put('rp:busy', JSON.stringify({ f: from, t: to, b: b }), 60); } catch (e) {}
+  return b;
+}
+function rpBookRows_() {
+  var sh = SpreadsheetApp.getActive().getSheetByName(RP_BOOK); if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, RP_BOOK_HEAD.length).getValues().map(function (r, i) { return { row: i + 2, id: String(r[0]), email: cleanEmail_(r[2]), name: String(r[3]), at: new Date(r[4]).getTime() || 0, why: String(r[5]), status: String(r[6]), ev: String(r[7]) }; });
+}
+function rpBookOpen_(rows, now) { return rows.filter(function (r) { return r.status === 'Booked' && r.at > now - RP_BOOK_MINS * 60000; }); }
+function rpBook_(me) {
+  var now = Date.now(), mine = cleanEmail_(me.Email), open = rpBookOpen_(rpBookRows_(), now), days = [], d = new Date(now), n = 0, first = 0, last = 0;
+  for (var i = 0; i < 21 && days.length < RP_BOOK_DAYS; i++) {
+    var t = new Date(now + i * 86400000), u = Number(Utilities.formatDate(t, 'Europe/London', 'u')), day = Utilities.formatDate(t, 'Europe/London', 'yyyy-MM-dd'); if (u > 5) continue;
+    var sl = RP_BOOK_TIMES.map(function (hm) { return rpLon_(day, hm); }).filter(function (ms) { return ms > now + RP_BOOK_NOTICE * 60000; }); if (!sl.length) continue;
+    days.push({ day: day, slots: sl }); if (!first) first = sl[0]; last = sl[sl.length - 1];
+  }
+  var busy = first ? rpBusy_(first, last + RP_BOOK_MINS * 60000) : [], len = RP_BOOK_MINS * 60000, per = {};
+  open.forEach(function (r) { var k = Utilities.formatDate(new Date(r.at), 'Europe/London', 'yyyy-MM-dd'); per[k] = (per[k] || 0) + 1; });
+  var my = open.filter(function (r) { return r.email === mine; })[0] || null;
+  days = days.map(function (x) { return { day: x.day, slots: x.slots.map(function (ms) {
+    var taken = open.some(function (r) { return r.at === ms && r.email !== mine; }) || (busy || []).some(function (b) { return b[0] < ms + len && b[1] > ms && !(my && my.at === ms); }) || (RP_BOOK_DAY > 0 && (per[x.day] || 0) >= RP_BOOK_DAY && !(my && my.at === ms));
+    return [ms, taken ? 0 : 1]; }) }; });
+  var out = { ok: true, now: now, days: days, why: RP_BOOK_WHY, mins: RP_BOOK_MINS, mine: my ? { at: my.at, why: my.why } : null, cal: busy !== null };
+  if (isStaff_(me)) out.all = open.sort(function (a, b) { return a.at - b.at; }).map(function (r) { return { at: r.at, name: r.name, why: r.why, key: rpChatKey_(r.email) }; });
+  return out;
+}
+function rpBookEvent_(r, u) {   // into Harvey's calendar. If the calendar can't be reached the booking still stands, and the timer puts it in later
+  try { var ev = rpCal_().createEvent('Call: ' + r.name + ' (' + r.why + ')', new Date(r.at), new Date(r.at + RP_BOOK_MINS * 60000), { description: 'Booked on the Maystone portal. You ring them.' + (u && u.Phone ? '\nTheir number: ' + String(u.Phone) : '') }); ev.setTag(RP_CAL_TAG, 'book:' + r.id); try { ev.addPopupReminder(10); } catch (e) {} return ev.getId(); } catch (e) { return ''; }
+}
+function rpBookDrop_(evId) { if (!evId) return; try { var ev = rpCal_().getEventById(evId); if (ev && String(ev.getTag(RP_CAL_TAG) || '').indexOf('book:') === 0) ev.deleteEvent(); } catch (e) {} }
+function rpBookSave_(me, req, lock) {
+  var mine = cleanEmail_(me.Email), at = Number(req.at) || 0, w = Number(req.why), why = RP_BOOK_WHY[w] !== undefined ? RP_BOOK_WHY[w] : RP_BOOK_WHY[0];
+  lock.waitLock(20000); CacheService.getScriptCache().remove('rp:busy');
+  var b = rpBook_(me), ok = false; b.days.forEach(function (d) { d.slots.forEach(function (s) { if (s[0] === at && s[1]) ok = true; }); });
+  if (!ok) return { ok: false, error: 'That time\'s just gone. Pick another.', book: b };
+  var sh = rpTab_(RP_BOOK, RP_BOOK_HEAD), rows = rpBookOpen_(rpBookRows_(), Date.now()).filter(function (r) { return r.email === mine; }), now = new Date();
+  rows.forEach(function (r) { if (r.at === at) return; sh.getRange(r.row, 7, 1, 3).setValues([['Moved', '', now]]); rpBookDrop_(r.ev); });
+  var same = rows.filter(function (r) { return r.at === at; })[0];
+  if (same) { sh.getRange(same.row, 6).setValue(why); }
+  else { var r = { id: Utilities.getUuid().replace(/-/g, '').slice(0, 16), name: String(me.Name || '').trim(), at: at, why: why }, ev = rpBookEvent_(r, me); sh.appendRow([r.id, now, mine, r.name, new Date(at), why, 'Booked', ev, now]); }
+  SpreadsheetApp.flush(); CacheService.getScriptCache().remove('rp:busy'); log_(me.Email, 'call booked with Harvey', Utilities.formatDate(new Date(at), 'Europe/London', 'EEE d MMM HH:mm') + ', ' + why);
+  return { ok: true, book: rpBook_(me) };
+}
+function rpBookCancel_(me, req, lock) {
+  var mine = cleanEmail_(me.Email); lock.waitLock(20000); var sh = rpTab_(RP_BOOK, RP_BOOK_HEAD), n = 0;
+  rpBookOpen_(rpBookRows_(), Date.now()).forEach(function (r) { if (r.email !== mine) return; sh.getRange(r.row, 7, 1, 3).setValues([['Cancelled', '', new Date()]]); rpBookDrop_(r.ev); n++; });
+  SpreadsheetApp.flush(); CacheService.getScriptCache().remove('rp:busy'); if (n) log_(me.Email, 'call with Harvey cancelled', '');
+  return { ok: true, book: rpBook_(me) };
+}
+/** Every 15 minutes: the live sessions and Harvey's call-backs, kept in step in his calendar. Also puts in any booking that didn't get there. */
+function rpCalSync() {
+  var cal = rpCal_(), now = Date.now(), to = now + 21 * 86400000, want = {}, said = { added: 0, removed: 0, kept: 0, notes: [] };
+  try {   // live sessions, off the same list the website shows
+    var w = JSON.parse(UrlFetchApp.fetch(PIPE_HOOK.split('?')[0] + '?src=webinar-info', { muteHttpExceptions: true }).getContentText()), meet = '';
+    try { (pipeGet_('pipeline_settings?select=key,value&key=in.(webinar_meet)') || []).forEach(function (r) { meet = String(r.value || ''); }); } catch (e) {}
+    (w.slots || []).forEach(function (iso) { var t = new Date(iso).getTime(); if (t > now && t < to) want['session:' + t] = { title: 'Maystone live session', at: t, mins: 60, desc: 'The live session for applicants. People join from maystone.uk/webinar.' + (/^https:\/\/meet\.google\.com\//.test(meet) ? '\nYour Meet: ' + meet : ''), remind: 30 }; });
+  } catch (e) { said.notes.push('sessions: ' + e.message); want.__noSessions = 1; }
+  try {   // Harvey's own call-backs with a time on them
+    var me = findUser_(ADMIN_EMAIL), r = me ? cz2List_(me) : null;
+    if (r && r.ok) (r.rows || []).forEach(function (o) { if (!o.at || !o.time || o.at <= now || o.at >= to || ['overdue', 'today', 'tomorrow', 'later'].indexOf(o.section) === -1) return; want['ring:' + o.tab + ':' + o.id + ':' + o.at] = { title: 'Ring: ' + o.business, at: o.at, mins: 15, desc: [o.trade, o.town].filter(Boolean).join(', ') + (o.phone ? '\n' + o.phone : '') + '\nOn your closing list in the portal.', remind: 10 }; });
+    else want.__noRings = 1;
+  } catch (e) { said.notes.push('call-backs: ' + e.message); want.__noRings = 1; }
+  var have = {}; cal.getEvents(new Date(now), new Date(to)).forEach(function (ev) {
+    var tag = String(ev.getTag(RP_CAL_TAG) || ''); if (!tag || tag.indexOf('book:') === 0) return;
+    var kind = tag.split(':')[0]; if ((kind === 'session' && want.__noSessions) || (kind === 'ring' && want.__noRings)) { have[tag] = 1; return; }   // couldn't read the list this time: leave what's there
+    if (want[tag] && !have[tag]) { have[tag] = 1; said.kept++; } else { ev.deleteEvent(); said.removed++; }
+  });
+  Object.keys(want).forEach(function (tag) { if (tag.indexOf('__') === 0 || have[tag]) return; var x = want[tag], ev = cal.createEvent(x.title, new Date(x.at), new Date(x.at + x.mins * 60000), { description: x.desc }); ev.setTag(RP_CAL_TAG, tag); try { ev.addPopupReminder(x.remind); } catch (e) {} said.added++; });
+  var sh = SpreadsheetApp.getActive().getSheetByName(RP_BOOK);   // a booking made while the calendar couldn't be reached
+  if (sh) rpBookOpen_(rpBookRows_(), now).forEach(function (r) { if (r.ev) return; var id = rpBookEvent_(r, findUser_(r.email)); if (id) { sh.getRange(r.row, 8).setValue(id); said.added++; } });
+  try { CacheService.getScriptCache().remove('rp:busy'); } catch (e) {}
+  Logger.log(JSON.stringify(said)); return said;
+}
+/** Harvey runs this once, from the editor. Google asks him to allow the calendar, then the 15-minute timer goes on and the first lot goes in. */
+function rpCalSetup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'rpCalSync') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('rpCalSync').timeBased().everyMinutes(15).create();
+  var s = rpCalSync(); Logger.log('Calendar: ' + rpCal_().getName() + '. Timer on, every 15 minutes. ' + JSON.stringify(s)); return s;
 }

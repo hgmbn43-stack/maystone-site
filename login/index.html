@@ -7,7 +7,7 @@
 <title>Maystone rep portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0E2036">
-<meta name="build" content="43c126717db3">
+<meta name="build" content="fda592cd53e3">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/login/icons/icon-192.png">
@@ -646,6 +646,9 @@ dialog{margin:auto 0 0;width:100%;max-width:100%;max-height:calc(100dvh - 24px)}
 
 /* who's on what */
 .who9{margin:0 0 22px}.who9l{list-style:none;margin:0;padding:0}.who9l li{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--line)}.who9l li:first-child{border-top:0}.who9n b{display:block;font-weight:650}.who9n span{display:block;color:var(--mut);font-size:14px}.who9o{display:flex;gap:7px;flex-wrap:wrap}.who9o .cb9:disabled{opacity:.45}
+
+/* demo line strip on a call */
+.dm9{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0;padding:12px var(--px);border-bottom:1px solid var(--line);color:var(--soft);font-size:15px;line-height:1.35}.dm9 .b{min-height:40px;padding:0 14px;flex:none}.dm9 b{color:var(--ink);white-space:nowrap}.dm9 span{flex:1;min-width:220px}.dm9[data-on]{background:var(--panel)}
 </style>
 </head>
 <body>
@@ -1535,7 +1538,7 @@ const dur=()=>{const s=Math.floor((Date.now()-S.live)/1000);return Math.floor(s/
 const lines=z=>scriptOf(z).map((t,j)=>`<li${j===S.line?' aria-current="step"':''}><button data-a="line" data-i="${j}"><i>${j+1}</i><span><q${t[2]?' class="pq"':''}>${esc(t[0])}</q><small>${esc(t[1])}</small></span></button></li>`).join('');
 const objs=(z=lead())=>ansO(ofr(z)).map((a,j)=>`<li><button data-a="ans" data-i="${j}" aria-expanded="${S.ans===j}"><span class="kbd">${String.fromCharCode(65+j)}</span><span>${a[0]}</span>${ic('right')}</button>${S.ans===j?`<div><q>${esc(a[1])}</q>${a[2]?`<p>${a[2]}</p>`:''}${/number to ring/.test(a[1])?`<p>${txtB('lk')}</p>`:''}</div>`:''}</li>`).join('');
 const live=z=>`<section class="lv" aria-label="On a call"><header class="lvh"><button class="hg" data-a="hang" aria-label="Back to the list. Nothing gets logged." data-tip="Didn’t ring them? Back to the list (0)">${ic('left')}</button><div><h1 tabindex="-1">${esc(z.b)}</h1><p>Ask for ${esc(z.c||'the owner')}${multi()?`. ${OFF[ofr(z)].sh} call`:''}${z.note?`<span class="nn2">. ${esc(z.note)}</span>`:''}</p></div><p class="nb9"><span>${S.inb?'They rang you':'Ring on your phone'}</span><b>${z.p}</b></p><p class="tm1" role="timer" aria-label="Time on this call"><span id="dg" data-v="${dur()}">${digs(dur())}</span></p></header>
-  <div class="sw">${['What to say','If they say','About them'].map((t,j)=>`<button data-a="pan" data-i="${j}" aria-pressed="${S.pan===j}">${t}</button>`).join('')}</div>
+  ${demoStrip(z)}<div class="sw">${['What to say','If they say','About them'].map((t,j)=>`<button data-a="pan" data-i="${j}" aria-pressed="${S.pan===j}">${t}</button>`).join('')}</div>
   <div class="lvb" id="lb" data-p="${S.pan}"><section><h2>What to say</h2>${S.work?`<p class="wko"><span>Working on</span><b>${S.work.t}</b><button data-a="unwork" aria-label="Take it off">${ic('shut')}</button></p>`:''}${S.inb?'<p class="hnt">They’ve seen a missed call. Say who you are, then go straight to your question.</p>':ct().all<3?'<p class="hnt">Ring them on your phone. If they pick up, read line 1 out loud. If they don’t, press No answer and the next one’s ready.</p>':''}<p class="stp1" aria-hidden="true">${scriptOf(z).map((_,j)=>`<i class="${j<=S.line?'on':''}"></i>`).join('')}</p><ol class="say" id="say">${lines(z)}</ol></section><section><h2>If they say</h2><ul class="obj" id="obj">${objs(z)}</ul><div class="nt2">${notes(z,'a')}</div></section><section class="ab"><h2>About them</h2>${facts(z,1)}<div class="nt3">${notes(z,'b')}</div><h3 class="m" style="margin:20px 0 6px">Calls so far</h3>${hist(z)}</section></div>
   <footer class="out"><p>How did it go?</p><button class="o-n" data-a="na"><i>1</i>No answer</button><button class="o-s" data-a="box" data-i="back"><i>2</i>Call back</button><button class="o-x" data-a="box" data-i="no"><i>3</i>Not interested</button><button class="o-d" data-a="box" data-i="book"><i>4</i>Booked in</button></footer></section>`;
 function toLine(j){S.line=Math.max(0,Math.min(j,scriptOf(lead()).length-1));all('#say li').forEach((x,k)=>k===S.line?x.setAttribute('aria-current','step'):x.removeAttribute('aria-current'));all('.stp1 i').forEach((x,k)=>x.classList.toggle('on',k<=S.line));const c=one('#say [aria-current]');if(c)c.scrollIntoView({block:'nearest',behavior:RM?'auto':'smooth'})}
@@ -2640,6 +2643,12 @@ const whoH=()=>{const P1=whoPs(),U=whoUs();return`<section class="pn9 who9"><div
 const offers9=P.offers;P.offers=()=>{const h=offers9();if(!ST9()||!ADM()||!AD.d.ov)return h;const at=h.indexOf('</header>');return at<0?h+whoH():h.slice(0,at+9)+whoH()+h.slice(at+9)};
 A.whoset=function(d,t){const u=users().find(x=>x.email===d.i);if(!u||AD.whoB)return;const was=whoOf(u),of=was.includes(d.o)?was.filter(x=>x!==d.o):[...was,d.o],user={email:u.email,name:u.name,phone:u.phone||'',notes:u.notes||'',role:u.role,status:u.status,partner:of[0]||'',callListTab:u.callListTab,commission:u.commission,offers:of};AD.whoB=1;
   adDo(t,{action:'adminSaveUser',user,invite:false},`${w1(u.name)} ${of.includes(d.o)?'is on':'is off'} ${d.o}.`,r=>{if(r.users)AD.d.ov=r}).then(()=>{AD.whoB=0},()=>{AD.whoB=0})};
+
+/* ================= the demo line answers as the business they’re talking to =================
+   On an AI Receptionist call: press it, add the demo line to the call, merge. For 20 minutes a call from the rep’s own mobile is answered as that business. */
+const DM={at:{},busy:0};
+function demoStrip(z){if(!z||ofr(z)!=='rec'||!DEMO||!z.lid)return'';const on=DM.at[z.lid]&&NOW()-DM.at[z.lid]<20*6e4;return`<p class="dm9"${on?' data-on="1"':''}><button class="b o" data-a="demo">${on?'Set again':'Demo as '+esc(z.b)}</button><span>${on?`Ready. Add <b>${DEMO}</b> to this call and merge. It answers as ${esc(z.b)}. Mute yourself while it talks.`:`Press this first, then add <b>${DEMO}</b> to the call and merge. They hear it answer as their own business.`}</span></p>`}
+A.demo=async function(d,t){const z=lead();if(!z||!z.lid||DM.busy)return;DM.busy=1;t.disabled=true;const r=await ask({action:'rpDemo',id:z.lid});DM.busy=0;t.disabled=false;if(r&&r.ok){DM.at[z.lid]=NOW();const p=one('.dm9');if(p)p.outerHTML=demoStrip(z);toast(`Ready for ${r.mins} minutes. Add ${DEMO} to the call and merge.`)}else toast((r&&r.error)||'That didn’t work. Try again.')};
 
 /* ================= off we go ================= */
 S=newS();KEEP=ls.get('maystone-keep')==='1';setTheme(ls.get('maystone-theme')==='light'?'light':'dark');setHue(PAL[ls.get('maystone-hue')]?ls.get('maystone-hue'):'orange');setToday();

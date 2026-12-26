@@ -28,6 +28,8 @@ function rp_(me, a, req, lock) {
   if (a === 'rpStaff') return rpStaff_(me, req, lock);
   if (a === 'rpPic') return rpPic_(me, req, lock);
   if (a === 'rpNumbers') return rpNumbers_(me);
+  if (a === 'rpChat') return rpChat_(me, req);
+  if (a === 'rpSay') return rpSay_(me, req, lock);
   return { ok: false, error: 'Unknown action.' };
 }
 
@@ -485,4 +487,41 @@ function rpTestClean() {
   var es = table_('Users').filter(rpTest_).map(function (u) { return cleanEmail_(u.Email); }), lg = sheet_('Log'), last = lg.getLastRow(), from = Math.max(2, last - 3000), n = 0;
   if (last >= 2) lg.getRange(from, 1, last - from + 1, 4).getValues().forEach(function (r, i) { if (es.indexOf(cleanEmail_(r[1])) !== -1 && /TEST-RP/.test(String(r[3])) && !/\(test\)$/.test(String(r[2]))) { lg.getRange(from + i, 3).setValue(r[2] + ' (test)'); n++; } });
   Logger.log(rows.length + ' made-up leads gone, ' + n + ' lines in the Log marked as a test.'); return 'ok';
+}
+
+/* ---------------- Chat (26 Dec 2026) ----------------
+   One room everyone's in, and one-to-one. It all sits in one tab, "Portal chat": when, who from, who to ('all' or their email), what they said.
+   Nobody's email leaves here: people are a short code made from it, the same one the team map uses.
+   Harvey is sent every conversation, and the page tells everyone that he can read what's said. Everyone else is sent the room and their own. */
+var RP_CHAT = 'Portal chat', RP_CHAT_HEAD = ['At', 'From', 'To', 'Text'], RP_CHAT_KEEP = 800, RP_CHAT_MAX = 1000;
+function rpChatKey_(e) { return sha_(cleanEmail_(e)).slice(0, 12); }
+function rpChatFolk_() {
+  var o = {}, pics = rpPicIds_();
+  table_('Users').forEach(function (u) { var e = cleanEmail_(u.Email); if (e && String(u.Status) === 'Active') o[rpChatKey_(e)] = { e: e, n: String(u.Name || '').trim(), r: isAdmin_(u) ? 'Founder' : limited_(u) ? 'Growth partner' : String(u.Role || 'Rep'), p: pics[e] || '' }; });
+  return o;
+}
+function rpChat_(me, req) {
+  var mine = cleanEmail_(me.Email), boss = isAdmin_(me), since = Number(req.since) || 0, c = CacheService.getScriptCache(), out = { ok: true, me: rpChatKey_(mine), all: boss, now: Date.now(), msgs: [] };
+  if (req.folk) { var F = rpChatFolk_(); out.folk = Object.keys(F).map(function (k) { return { k: k, n: F[k].n, r: F[k].r, p: F[k].p }; }); }
+  var last = Number(c.get('rp:chat:last')) || 0; if (since && last && since >= last) return out;                 // nothing new since they last asked: the sheet isn't opened
+  var sh = SpreadsheetApp.getActive().getSheetByName(RP_CHAT), n = sh ? sh.getLastRow() - 1 : 0, mx = 0;
+  if (n > 0) {
+    var from = Math.max(2, n + 2 - RP_CHAT_KEEP);
+    sh.getRange(from, 1, n + 2 - from, 4).getValues().forEach(function (r) {
+      var at = new Date(r[0]).getTime() || 0, f = cleanEmail_(r[1]), t = String(r[2]).trim().toLowerCase(), x = String(r[3]); if (!at || !f || !x) return; if (at > mx) mx = at;
+      if (at > since && (boss || t === 'all' || f === mine || t === mine)) out.msgs.push({ at: at, f: rpChatKey_(f), t: t === 'all' ? 'all' : rpChatKey_(t), x: x });
+    });
+  }
+  try { c.put('rp:chat:last', String(mx || 1), 21600); } catch (e) {}
+  return out;
+}
+function rpSay_(me, req, lock) {
+  var mine = cleanEmail_(me.Email), to = String(req.to || ''), x = String(req.text || '').replace(/[\r\n\t]+/g, ' ').trim(), toE = 'all';
+  if (!x) return { ok: false, error: 'There\'s nothing to send.' };
+  if (x.length > RP_CHAT_MAX) return { ok: false, error: 'That\'s too long for one message. Split it in two.' };
+  if (to !== 'all') { var p = /^[a-f0-9]{12}$/.test(to) ? rpChatFolk_()[to] : null; if (!p || p.e === mine) return { ok: false, error: 'They\'re not on here any more.' }; toE = p.e; }
+  lock.waitLock(20000); var c = CacheService.getScriptCache(), at = Math.max(Date.now(), (Number(c.get('rp:chat:last')) || 0) + 1);   // never two at the same instant, so nobody misses one
+  rpTab_(RP_CHAT, RP_CHAT_HEAD).appendRow([new Date(at), mine, toE, rpText_(x)]); SpreadsheetApp.flush();
+  try { c.put('rp:chat:last', String(at), 21600); } catch (e) {}
+  return { ok: true, at: at, f: rpChatKey_(mine), t: to === 'all' ? 'all' : to, x: x };
 }

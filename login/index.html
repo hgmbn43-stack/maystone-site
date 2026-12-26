@@ -7,7 +7,7 @@
 <title>Maystone rep portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0E2036">
-<meta name="build" content="5d9a1155ee91">
+<meta name="build" content="23690a41834b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/login/icons/icon-180.png?v=2">
@@ -657,6 +657,9 @@ dialog{margin:auto 0 0;width:100%;max-width:100%;max-height:calc(100dvh - 24px)}
 .for9{margin:10px 0 2px;padding:10px 12px;border:1px solid var(--line,rgba(255,255,255,.16));border-radius:8px;font-size:14.5px;color:var(--soft)}.for9 b{display:block;color:var(--ink);font-size:15.5px;margin-bottom:2px}
 /* the side menu on smaller laptops and tablets: the words a touch smaller, so "Everything else" fits and nothing hangs off the edge (the menu keeps its width: the call list needs the room) */
 @media(min-width:681px) and (max-width:1339px){.rail nav a{font-size:14.5px;white-space:nowrap;padding-right:6px}}
+/* "Where people get stuck": the day headings stay on one line and the stage names are never cut short */
+.hm9 .h{white-space:nowrap;font-size:12px;padding-inline:0}.hm9 .l{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2;display:flex;align-items:center}
+@media(max-width:680px){.hm9{grid-template-columns:112px repeat(4,minmax(0,1fr))}}
 </style>
 </head>
 <body>

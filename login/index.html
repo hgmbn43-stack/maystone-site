@@ -7,7 +7,7 @@
 <title>Maystone rep portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0E2036">
-<meta name="build" content="f8445588ae85">
+<meta name="build" content="438ced2f7ad5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/login/icons/icon-180.png?v=2">
@@ -655,6 +655,8 @@ dialog{margin:auto 0 0;width:100%;max-width:100%;max-height:calc(100dvh - 24px)}
 /* what a closing lead is for: always on show, whatever the width */
 .leads .ab9{display:block;margin-top:3px;font-size:12.5px;font-weight:600;color:var(--soft)}.leads .ab9.rc{color:var(--mc)}
 .for9{margin:10px 0 2px;padding:10px 12px;border:1px solid var(--line,rgba(255,255,255,.16));border-radius:8px;font-size:14.5px;color:var(--soft)}.for9 b{display:block;color:var(--ink);font-size:15.5px;margin-bottom:2px}
+/* the side menu on smaller laptops and tablets: wide enough that "Everything else" fits and nothing hangs off the edge */
+@media(min-width:681px) and (max-width:1339px){:root{--rail:188px}.rail nav a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 </style>
 </head>
 <body>

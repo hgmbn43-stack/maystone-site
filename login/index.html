@@ -7,7 +7,7 @@
 <title>Maystone rep portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0E2036">
-<meta name="build" content="1c6e054bb758">
+<meta name="build" content="43c126717db3">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/login/icons/icon-192.png">
@@ -643,6 +643,9 @@ dialog{margin:auto 0 0;width:100%;max-width:100%;max-height:calc(100dvh - 24px)}
 
 /* chat */
 .chf.chf2{grid-template-columns:minmax(0,1fr) auto}.chf .b:disabled{opacity:.5}.cht .chl .chp h1{font:var(--wt) 25px/1.1 var(--fw);letter-spacing:-.01em;margin:0}
+
+/* who's on what */
+.who9{margin:0 0 22px}.who9l{list-style:none;margin:0;padding:0}.who9l li{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--line)}.who9l li:first-child{border-top:0}.who9n b{display:block;font-weight:650}.who9n span{display:block;color:var(--mut);font-size:14px}.who9o{display:flex;gap:7px;flex-wrap:wrap}.who9o .cb9:disabled{opacity:.45}
 </style>
 </head>
 <body>
@@ -2629,6 +2632,14 @@ const build3=build;build=function(){build3();if(SES)chGet()};
 setInterval(()=>{if(!SES||document.hidden||!S||!S.ready)return;if(page==='chat'||Date.now()-CH.at>55e3)chGet()},12e3);
 /* coming back to the tab or the app: look straight away, don’t wait for the next turn */
 addEventListener('focus',()=>{if(SES&&S&&S.ready&&Date.now()-CH.at>900)chGet()});
+
+
+/* ================= who’s on what: one tap to put someone on an offer or take them off (Harvey only) ================= */
+const whoOf=u=>[].concat(u.offers||u.partner||[]).filter(Boolean),whoPs=()=>((AD.d.ov||{}).partners||[]).filter(p=>p.status==='Active'),whoUs=()=>users().filter(u=>u.status==='Active'&&u.role!=='Admin'&&!/^partner/i.test(u.role||'')).sort((a,b)=>a.name.localeCompare(b.name));
+const whoH=()=>{const P1=whoPs(),U=whoUs();return`<section class="pn9 who9"><div class="pt9"><h2>Who’s on what</h2><span class="mu9 sm9">press an offer to put someone on it or take them off. It saves straight away</span></div>${U.length?`<ul class="who9l">${U.map(u=>{const on=whoOf(u);return`<li><span class="who9n"><b>${esc(u.name)}</b><span>${esc(u.role)}${on.length?'':' · on nothing yet'}</span></span><span class="who9o">${P1.map(p=>{const nv=/nuvora/i.test(p.name);return`<button class="cb9" data-a="whoset" data-i="${esc(u.email)}" data-o="${esc(p.name)}" aria-pressed="${on.includes(p.name)}"${nv?' disabled title="Change this one in the old portal"':''}>${esc(p.name)}</button>`}).join('')}</span></li>`}).join('')}</ul>`:'<p class="none">Nobody with an active login yet.</p>'}</section>`};
+const offers9=P.offers;P.offers=()=>{const h=offers9();if(!ST9()||!ADM()||!AD.d.ov)return h;const at=h.indexOf('</header>');return at<0?h+whoH():h.slice(0,at+9)+whoH()+h.slice(at+9)};
+A.whoset=function(d,t){const u=users().find(x=>x.email===d.i);if(!u||AD.whoB)return;const was=whoOf(u),of=was.includes(d.o)?was.filter(x=>x!==d.o):[...was,d.o],user={email:u.email,name:u.name,phone:u.phone||'',notes:u.notes||'',role:u.role,status:u.status,partner:of[0]||'',callListTab:u.callListTab,commission:u.commission,offers:of};AD.whoB=1;
+  adDo(t,{action:'adminSaveUser',user,invite:false},`${w1(u.name)} ${of.includes(d.o)?'is on':'is off'} ${d.o}.`,r=>{if(r.users)AD.d.ov=r}).then(()=>{AD.whoB=0},()=>{AD.whoB=0})};
 
 /* ================= off we go ================= */
 S=newS();KEEP=ls.get('maystone-keep')==='1';setTheme(ls.get('maystone-theme')==='light'?'light':'dark');setHue(PAL[ls.get('maystone-hue')]?ls.get('maystone-hue'):'orange');setToday();

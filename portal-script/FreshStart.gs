@@ -32,3 +32,37 @@ function fresh_(dry) {
     Logger.log(JSON.stringify(res)); return res;
   } finally { lock.releaseLock(); }
 }
+
+/* ---------------- Putting some back (26 Dec 2026, Harvey: the ones who said "in the new year") ----------------
+   Copies the named leads from the cleared tab onto Harvey's own tab, by heading, with Harvey as the closer, so they're on his closing
+   list on the day already written in their "Next contact". The row on the cleared tab stays, marked as put back, so it's never done twice.
+   freshBackDry() only says what it would do. freshBackGo() does it. */
+var FRESH_BACK = ['L1474', 'L304', 'L1497', 'L718'], FRESH_BACK_TAB = 'Harvey';
+function freshBackDry() { return freshBack_(true); }
+function freshBackGo() { return freshBack_(false); }
+function freshBack_(dry) {
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var ss = SpreadsheetApp.openById(CALL_LISTS_ID), src = ss.getSheetByName(FRESH_TAB), dst = ss.getSheetByName(FRESH_BACK_TAB); if (!src || !dst) throw new Error('tab missing');
+    var sv = src.getRange(1, 1, src.getLastRow(), src.getLastColumn()).getValues(), sh = sv[0].map(function (h) { return String(h).trim(); }), dh = dst.getRange(1, 1, 1, dst.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
+    var cId = sh.indexOf('Lead ID'), cFrom = sh.indexOf('Moved from'), dIds = dst.getLastRow() > 1 ? dst.getRange(2, 1, dst.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]).trim(); }) : [], plan = [], skipped = [];
+    if (cId === -1 || dh[0] !== 'Lead ID') throw new Error('headings not as expected');
+    FRESH_BACK.forEach(function (id) {
+      var i = -1; for (var k = 1; k < sv.length; k++) if (String(sv[k][cId]).trim() === id) { i = k; break; }
+      if (i === -1) { skipped.push(id + ': not on the cleared tab'); return; }
+      if (/^PUT BACK/.test(String(sv[i][cFrom]))) { skipped.push(id + ': already put back'); return; }
+      if (dIds.indexOf(id) !== -1) { skipped.push(id + ': already on ' + FRESH_BACK_TAB); return; }
+      var get = function (h) { var x = sh.indexOf(h); return x === -1 ? '' : sv[i][x]; };
+      if (get('Do not call') === true || /^not interested/i.test(String(get('CB status')))) { skipped.push(id + ': do not call or not interested'); return; }
+      plan.push({ id: id, row: i + 1, from: String(sv[i][cFrom]), business: String(get('Business')), next: get('Next contact') instanceof Date ? Utilities.formatDate(get('Next contact'), 'Europe/London', 'yyyy-MM-dd') : String(get('Next contact')), vals: dh.map(function (h) { return h === 'Closer' ? 'Harvey' : get(h); }) });
+    });
+    var res = { dry: dry, putting: plan.map(function (p) { return p.id + ' ' + p.business + ' (was ' + p.from + ', next ' + p.next + ')'; }), skipped: skipped, missingHeads: sh.filter(function (h) { return h && h !== 'Moved from' && h !== 'Moved at' && dh.indexOf(h) === -1; }) };
+    if (dry || !plan.length) { Logger.log(JSON.stringify(res)); return res; }
+    var at = dst.getLastRow() + 1; dst.getRange(at, 1, plan.length, dh.length).setValues(plan.map(function (p) { return p.vals; })); SpreadsheetApp.flush();
+    plan.forEach(function (p) { src.getRange(p.row, cFrom + 1).setValue('PUT BACK on ' + FRESH_BACK_TAB + ' 26 Dec (was ' + p.from + ')'); });
+    SpreadsheetApp.flush(); try { if (typeof fastBump_ === 'function') fastBump_(); } catch (e) {}
+    log_(ADMIN_EMAIL, 'closing list: put back', plan.map(function (p) { return p.id; }).join(', '));
+    res.onListNow = czRows_(ss).filter(function (o) { return FRESH_BACK.indexOf(String(o.id).trim()) !== -1; }).map(function (o) { return o.id + ' ' + o.section + ' ' + (o.day || ''); });
+    Logger.log(JSON.stringify(res)); return res;
+  } finally { lock.releaseLock(); }
+}

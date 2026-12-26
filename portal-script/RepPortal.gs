@@ -30,6 +30,7 @@ function rp_(me, a, req, lock) {
   if (a === 'rpNumbers') return rpNumbers_(me);
   if (a === 'rpChat') return rpChat_(me, req);
   if (a === 'rpSay') return rpSay_(me, req, lock);
+  if (a === 'rpDemo') return rpDemo_(me, req);
   return { ok: false, error: 'Unknown action.' };
 }
 
@@ -536,4 +537,22 @@ function rpChatBuzz_(me, mine, toE, x) {
     if (!to.length) return;
     pushQueue_().appendRow([new Date(), to.join(', '), toE === 'all' ? name + ' to everyone' : name, rpText_(x.slice(0, 160)), SITE_LOGIN + '#chat', false, '']);
   } catch (e) {}
+}
+
+/* ---------------- Demo line: answer as the business the rep's talking to (26 Dec 2026) ----------------
+   The demo line looks up who's ringing by their number. On a merged call it's the REP's phone that rings it, so it never knew the business.
+   The rep presses Demo on the lead: for the next 20 minutes a call from the rep's own mobile is answered as that business.
+   One row in the lookup table, under the rep's number, dated 20 minutes ahead. The 15-minute copy of the list leaves it alone until
+   that time's gone, then clears it. Business name and trade only. David Blundell's line never uses the lookup. */
+var RP_DEMO_MINS = 20;
+function rpDemo_(me, req) {
+  if (!isStaff_(me) && !rcOn_(me)) return { ok: false, error: 'You\'re not on the AI Receptionist.' };
+  var k = rcKey10_(me.Phone); if (!k) return { ok: false, error: 'Your mobile isn\'t on your login, so the demo line can\'t tell it\'s you. Ask Harvey to add it.' };
+  var t = rcSheet_(true), id = String(req.id || '').trim(); if (!t || !id) return { ok: false, error: 'Can\'t find that business.' };
+  var row = rcRows_(t).filter(function (o) { return String(o['Lead ID']).trim() === id; })[0], b = row ? str_(row.Business, 80) : '';
+  if (!b) return { ok: false, error: 'Can\'t find that business.' };
+  var r = sbFetch_('POST', 'rc_lookup?on_conflict=phone10', [{ phone10: k, business: b, trade: str_(row.Trade, 40), synced_at: new Date(Date.now() + RP_DEMO_MINS * 60000).toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+  if (r.code >= 300) return { ok: false, error: 'The demo line couldn\'t be set just then. Try again.' };
+  log_(me.Email, 'demo line set', id);
+  return { ok: true, business: b, mins: RP_DEMO_MINS, demo: String(rcSettings_().demoNumber || '') };
 }

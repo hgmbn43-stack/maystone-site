@@ -7,7 +7,7 @@
 <title>Maystone rep portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0E2036">
-<meta name="build" content="4f1597d26243">
+<meta name="build" content="d3ef04db2da3">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/login/icons/icon-192.png">
@@ -640,6 +640,9 @@ dialog{margin:auto 0 0;width:100%;max-width:100%;max-height:calc(100dvh - 24px)}
 @media(min-width:1750px){.rw9.fq9{grid-template-columns:minmax(0,1fr) 400px}.fq9 .pqs{display:block;max-height:430px}.fq9 .st9{min-height:230px}}
 .bg9 span{white-space:nowrap;flex:none}.bg9 .tr9{flex:none}.tls9 .ms{flex:none}
 .pdw .w9{white-space:normal;height:auto;min-height:52px;padding:10px 16px;line-height:1.25;overflow-wrap:anywhere}
+
+/* chat */
+.chf.chf2{grid-template-columns:minmax(0,1fr) auto}.chf .b:disabled{opacity:.5}.cht .chl .chp h1{font:var(--wt) 25px/1.1 var(--fw);letter-spacing:-.01em;margin:0}
 </style>
 </head>
 <body>
@@ -2571,6 +2574,61 @@ async function picDo(t,body,said){if(t.disabled)return;const w=t.textContent;t.d
 Object.assign(A,{picno(){picNew='';shut()},async picsv(d,t){const s=picNew,r=await picDo(t,{pic:s});if(!r)return;PIC[r.id]=s;jset(picK(r.id),s);picNew='';DB.me.pic=r.id;const p=((DB.team||{}).people||[]).find(q=>q.name===DB.team.me);if(p)p.pic=r.id;jset(dbk(),DB);shut();build();show(page,arg,1);toast('That’s your picture sorted.')},
   async picrm(d,t){const r=await picDo(t,{pic:''});if(!r)return;DB.me.pic='';const p=((DB.team||{}).people||[]).find(q=>q.name===DB.team.me);if(p)delete p.pic;jset(dbk(),DB);shut();build();show(page,arg,1);toast('It’s down. You’re back to your initials.')},
   async picoff(d,t){const u=users().find(x=>x.email===d.i),r=await picDo(t,{pic:'',email:d.i});if(!r)return;delete DB.me.staffInfo.pics[d.i];const m=mapOf(u);if(m)delete m.pic;jset(dbk(),DB);build();adDraw(1);toast(w1(u.name)+'\'s picture’s down.')}});
+
+/* ================= chat =================
+   One room everyone’s in, and one-to-one. Harvey is sent every conversation and the page says so to everyone.
+   People are a short code, never an email. What’s been read is kept on this device. */
+const CH={me:'',boss:0,folk:{},msgs:[],o:'all',v:'list',t:'chats',f:'',since:0,d:{},busy:0,got:0,at:0,fat:0,seen:null,err:''};
+const chFmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'numeric',minute:'2-digit',hour12:true}),chDF=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'short',day:'numeric',month:'short'});
+const chClk=ms=>chFmt.format(ms).replace(/\s/g,'').toLowerCase(),chDay=ms=>{const d=Math.round((dayNo(NOW())-dayNo(ms))/864e5);return d<=0?'Today':d===1?'Yesterday':chDF.format(ms)},
+  chSeen=()=>CH.seen||(CH.seen=jget('mp.chat.'+CH.me)||{}),chId=m=>m.t==='all'?'all':[m.f,m.t].sort().join('~'),chIn=id=>id==='all'||id.split('~').includes(CH.me),chTo=id=>id.split('~').find(k=>k!==CH.me)||'',
+  chOf=id=>CH.msgs.filter(m=>chId(m)===id),chWho=k=>CH.folk[k]||{n:'Someone who’s left',r:'',p:''},chFirst=k=>String(chWho(k).n).split(/\s+/)[0],
+  chName=id=>id==='all'?'Everyone':chIn(id)?chWho(chTo(id)).n:id.split('~').map(chFirst).join(' and '),
+  chUn=id=>chIn(id)?chOf(id).filter(m=>m.f!==CH.me&&m.at>(chSeen()[id]||0)).length:0,chLast=id=>{const a=chOf(id);return a.length?a[a.length-1].at:0},
+  chIds=()=>[...new Set(CH.msgs.map(chId))].filter(i=>i!=='all').sort((a,b)=>chLast(b)-chLast(a)),chUnAll=()=>CH.got?['all',...chIds()].reduce((a,i)=>a+chUn(i),0):0,
+  chIni=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase(),chAv=k=>{const p=chWho(k);return picH(picGet(p.p),chIni(p.n))},
+  chOk=id=>id==='all'||(/^[a-f0-9]{12}~[a-f0-9]{12}$/.test(id)&&(chOf(id).length||(chIn(id)&&CH.folk[chTo(id)])));
+function chRead(id){if(!chIn(id))return;const t=chLast(id),s=chSeen();if(t>(s[id]||0)){s[id]=t;jset('mp.chat.'+CH.me,s)}}
+const chItem=id=>{const a=chOf(id),x=a[a.length-1],n=chUn(id),on=CH.o===id,mine=chIn(id);return`<button class="ci${on?' on':''}" data-a="chopen" data-i="${id}"${on?' aria-current="true"':''}><span class="av">${id==='all'?bi('tree'):mine?chAv(chTo(id)):bi('chat')}</span><span><b>${esc(chName(id))}</b><span>${x?esc((x.f===CH.me?'You: ':id==='all'||!mine?chFirst(x.f)+': ':'')+x.x):id==='all'?'Say hello to everyone':'Say hello'}</span></span><span class="cw"><time>${x?(chDay(x.at)==='Today'?chClk(x.at):chDay(x.at).replace(/^(\w+) .*/,'$1')):''}</time>${n?`<i class="un" aria-label="${n} new">${n}</i>`:''}</span></button>`};
+const chPeople=()=>{const q=CH.f.toLowerCase().trim(),a=Object.keys(CH.folk).filter(k=>k!==CH.me&&(!q||(CH.folk[k].n+' '+CH.folk[k].r).toLowerCase().includes(q))).sort((x,y)=>CH.folk[x].n.localeCompare(CH.folk[y].n));return a.map(k=>`<button class="ci" data-a="chdm" data-i="${k}"><span class="av">${chAv(k)}</span><span><b>${esc(CH.folk[k].n)}</b><span>${esc(CH.folk[k].r)}</span></span><i class="msg"><span>Message</span>${bi('chat')}</i></button>`).join('')||`<p class="chn">${q?'Nobody by that name.':'Nobody else has a login yet.'}</p>`};
+const chList=()=>{const ids=chIds(),mine=ids.filter(chIn),oth=ids.filter(i=>!chIn(i)),nf=Object.keys(CH.folk).length;
+  return`<div class="chp"><h1 tabindex="-1">Chat</h1><div class="ch" role="group" aria-label="What to show">${[['chats','Chats'],['people','People']].map(k=>`<button data-a="chtab" data-i="${k[0]}" aria-pressed="${CH.t===k[0]}">${k[1]}</button>`).join('')}</div></div>
+  ${CH.t==='people'?`${nf>7?`<label class="pfl"><span class="vh">Find someone</span><input id="chq" autocomplete="off" placeholder="Find someone" value="${esc(CH.f)}"></label>`:''}<div id="chpl">${chPeople()}</div><p class="chn">Everyone with a login. Nobody’s phone number or email is on here.</p>`
+  :`${chItem('all')}<h3>Direct messages</h3>${mine.map(chItem).join('')||'<p class="chn">None yet. Press People to message someone.</p>'}${oth.length?`<h3>Between other people</h3>${oth.map(chItem).join('')}`:''}<p class="chn">${CH.boss?'You can open every conversation. Everyone’s told that on theirs.':'Harvey can read what’s said on here.'}</p>`}`};
+const chMsgs=id=>{let d='',w='',at=0;return chOf(id).map(m=>{const k=chDay(m.at),day=k!==d?`<p class="day"><span>${k}</span></p>`:'';if(k!==d)w='';d=k;const same=w===m.f&&m.at-at<20*6e4,p=chWho(m.f);w=m.f;at=m.at;
+  return day+`<article class="ms${same?' sm0':''}">${same?'<span></span>':`<span class="av${m.f===CH.me?' me':''}">${chAv(m.f)}</span>`}<div>${same?'':`<p class="mh"><b>${esc(p.n)}</b><span>${esc(p.r)}</span><time>${chClk(m.at)}</time></p>`}<p>${esc(m.x)}</p></div></article>`}).join('')||`<p class="sysm">Nothing here yet. Say hello.</p>`};
+const chConv=id=>{const can=chIn(id),nf=Object.keys(CH.folk).length,sub=id==='all'?`${nf} ${nf===1?'person':'people'}. Everyone with a login`:can?esc(chWho(chTo(id)).r):'You’re reading this one. You’re not in it';
+  return`<header class="chh"><button class="hg" data-a="chlist" aria-label="Back to your chats">${ic('left')}</button><div><h2 tabindex="-1">${esc(chName(id))}</h2><p>${sub}</p></div></header><div class="chm" id="chm">${chMsgs(id)}</div>
+  ${can?`<form class="chf chf2" id="chf"><label class="vh" for="cht">Message ${esc(chName(id))}</label><input id="cht" autocomplete="off" maxlength="1000" placeholder="Message ${id==='all'?'everyone':esc(chFirst(chTo(id)))}" value="${esc(CH.d[id]||'')}"><button class="b">Send</button></form>`:'<p class="chro">You can read this one. To say something, message either of them yourself.</p>'}`};
+const chEnd=()=>{const m=$('chm');if(m)m.scrollTop=m.scrollHeight};
+P.chat=()=>{if(!CH.got){chGet();return`<div class="pg"><header class="hd"><div><h1 tabindex="-1">Chat</h1><p>${CH.err?esc(CH.err):'Getting your messages.'}</p></div></header></div>`}if(!chOk(CH.o))CH.o='all';if(!small()||CH.v==='conv')chRead(CH.o);
+  return`<div class="cht" data-v="${CH.v}"><section class="chl" aria-label="Your chats">${chList()}</section><section class="chc" id="chc" aria-label="Messages">${chConv(CH.o)}</section></div>`};
+function chShow(focus){if(page!=='chat')return;show('chat',0,1);chEnd();if(focus&&!small()&&$('cht'))$('cht').focus({preventScroll:true})}
+/* new messages while the page is open: the list and the messages are redrawn, the box they’re typing in is left alone */
+function chPaint(){if(page!=='chat')return rail(SUBS[page]||page);const m=$('chm'),l=one('.chl');if(!m||!l)return chShow();const low=m.scrollHeight-m.scrollTop-m.clientHeight<90;if(!small()||CH.v==='conv')chRead(CH.o);const q=document.activeElement&&document.activeElement.id==='chq';if(!q)l.innerHTML=chList();m.innerHTML=chMsgs(CH.o);if(low)chEnd();rail('chat')}
+async function chPics(){const miss=[...new Set(Object.values(CH.folk).map(p=>p.p).filter(id=>id&&!picGet(id)))].slice(0,40);if(!miss.length)return;const r=await ask({action:'rpGet',want:['pics'],pics:miss}),g=r.ok&&r.pics&&r.pics.ok?r.pics.got:null;if(!g)return;let n=0;miss.forEach(id=>{if(picOk(g[id])){PIC[id]=g[id];jset(picK(id),g[id]);n++}});if(n&&page==='chat')chPaint()}
+async function chGet(){if(CH.busy||!SES)return;CH.busy=1;const first=!CH.got,fk=first||Date.now()-CH.fat>3e5,r=await ask({action:'rpChat',since:CH.since,folk:fk?1:0});CH.busy=0;CH.at=Date.now();
+  if(!r||!r.ok){if(first){CH.err=(r&&r.error)||'Chat couldn’t load. It’ll try again.';if(page==='chat')show('chat',0,1)}return}
+  if(CH.me&&CH.me!==r.me){CH.msgs=[];CH.since=0;CH.seen=null;CH.d={};CH.o='all';CH.got=0;CH.me=r.me;return chGet()}
+  CH.me=r.me;CH.boss=r.all?1:0;CH.err='';if(r.folk){CH.folk={};r.folk.forEach(p=>CH.folk[p.k]=p);CH.fat=Date.now();chPics()}
+  const have=new Set(CH.msgs.map(m=>m.at+m.f+m.t)),add=(r.msgs||[]).filter(m=>!have.has(m.at+m.f+m.t));if(add.length){CH.msgs=CH.msgs.concat(add).sort((a,b)=>a.at-b.at);CH.since=Math.max(CH.since,...add.map(m=>m.at))}
+  if(first){CH.got=1;if(!jget('mp.chat.'+CH.me)){/* first time on this device: what’s already there isn’t "new" */const s={};['all',...chIds()].forEach(i=>s[i]=chLast(i));CH.seen=s;jset('mp.chat.'+CH.me,s)}if(page==='chat')chShow();else rail(SUBS[page]||page)}else if(add.length)chPaint()}
+async function chSend(){const id=CH.o,i=$('cht'),x=(i?i.value:'').trim(),b=one('#chf .b');if(!x||!chIn(id)||CH.snd)return;CH.snd=1;if(b)b.disabled=true;const r=await ask({action:'rpSay',to:id==='all'?'all':chTo(id),text:x});CH.snd=0;if(b)b.disabled=false;
+  if(!r||!r.ok){toast((r&&r.error)||'That didn’t send. Try again.');return}CH.msgs.push({at:r.at,f:r.f,t:r.t,x:r.x});CH.since=Math.max(CH.since,r.at);CH.d[id]='';chRead(id);if(page==='chat'&&CH.o===id){const i2=$('cht');if(i2)i2.value='';const l=one('.chl');if(l)l.innerHTML=chList();$('chm').innerHTML=chMsgs(id);chEnd();if(i2)i2.focus({preventScroll:true})}}
+Object.assign(A,{chopen(d){CH.o=d.i;CH.v='conv';CH.t='chats';chShow(1)},chdm(d){CH.o=[CH.me,d.i].sort().join('~');CH.v='conv';CH.t='chats';chShow(1)},chlist(){CH.v='list';chShow()},chtab(d){CH.t=d.i;CH.v='list';chShow();const b=one(`[data-a=chtab][data-i=${d.i}]`);if(b)b.focus({preventScroll:true})}});
+document.addEventListener('submit',e=>{if(e.target.id==='chf'){e.preventDefault();chSend()}});
+document.addEventListener('input',e=>{if(e.target.id==='cht')CH.d[CH.o]=e.target.value;if(e.target.id==='chq'){CH.f=e.target.value;const p=$('chpl');if(p)p.innerHTML=chPeople()}});
+/* it’s in everybody’s menu, with a count of what’s new */
+NAV.push(['chat','Chat','chat']);{const i=TBS.indexOf('board');if(i>=0)TBS[i]='chat'}
+navS.splice(navS.findIndex(k=>k[0]==='team')+1,0,['chat','Chat','chat']);STP.push('chat');
+const adStart2=adStart;adStart=function(){const was=adOn;adStart2();if(!was){const i=TBS.indexOf('team');if(i>=0)TBS[i]='chat'}};
+const rail3=rail;rail=function(on){rail3(on);const n=chUnAll();if(!n)return;all('#n1 a[href="#chat"]').forEach(a=>a.insertAdjacentHTML('beforeend',`<b class="rcn">${n}</b>`));all('#tb a[href="#chat"] .tb0').forEach(e=>e.insertAdjacentHTML('beforeend',`<b class="un">${n}</b>`))};
+const show3=show;show=function(id,a,k){show3(id,a,k);if(id==='chat'&&CH.got){chEnd();rail('chat')}};
+const soft3=soft;soft=function(){if(page==='chat'){rail('chat');return}return soft3()};
+const build3=build;build=function(){build3();if(SES)chGet()};
+setInterval(()=>{if(!SES||document.hidden||!S||!S.ready)return;if(page==='chat'||Date.now()-CH.at>55e3)chGet()},12e3);
+/* coming back to the tab or the app: look straight away, don’t wait for the next turn */
+addEventListener('focus',()=>{if(SES&&S&&S.ready&&Date.now()-CH.at>900)chGet()});
 
 /* ================= off we go ================= */
 S=newS();KEEP=ls.get('maystone-keep')==='1';setTheme(ls.get('maystone-theme')==='light'?'light':'dark');setHue(PAL[ls.get('maystone-hue')]?ls.get('maystone-hue'):'orange');setToday();

@@ -7,7 +7,7 @@
 <title>Maystone rep portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0E2036">
-<meta name="build" content="ba74a55eea56">
+<meta name="build" content="5b0b3113067c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/login/icons/icon-192.png">
@@ -2640,6 +2640,26 @@ setInterval(()=>{if(!SES||document.hidden||!S||!S.ready)return;if(page==='chat'|
 /* coming back to the tab or the app: look straight away, don’t wait for the next turn */
 addEventListener('focus',()=>{if(SES&&S&&S.ready&&Date.now()-CH.at>900)chGet()});
 
+/* ================= booking a call with Harvey =================
+   Reps pick a time. It goes straight into Harvey’s Google Calendar. Harvey sees what’s booked on Today. */
+const BK={d:null,busy:0,sel:0,why:0,mv:0,err:''};
+const bkDay=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'long'}),bkNum=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',day:'numeric'}),bkMon=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',day:'numeric',month:'long'});
+const bkClk=ms=>chClk(ms).replace(':00',''),bkTod=ms=>dayNo(ms)===dayNo(NOW()),bkWhen=ms=>`${bkTod(ms)?'Today':bkDay.format(ms)+' '+bkMon.format(ms)}, ${bkClk(ms)}`,bkFace=()=>FACE0&&FACE0.Harvey?`<img src="${FACE0.Harvey}" alt="">`:'HM';
+async function bkGet(){if(BK.busy||!SES)return;BK.busy=1;const r=await ask({action:'rpBook'});BK.busy=0;if(r&&r.ok){BK.d=r;BK.err='';if(BK.sel&&!r.days.some(d=>d.slots.some(s=>s[0]===BK.sel&&s[1])))BK.sel=0}else BK.err=(r&&r.error)||'Couldn’t get Harvey’s times. Try again in a minute.';if(page==='book')show('book',0,1)}
+P.book=()=>{const D=BK.d;if(!D){bkGet();return`<div class="pg"><header class="hd"><div><h1 tabindex="-1">Book a call with Harvey</h1><p>${BK.err?esc(BK.err):'Getting his times.'}</p></div></header></div>`}
+  if(D.mine&&!BK.mv)return`<div class="pg"><header class="hd"><div><h1 tabindex="-1">You’re booked in with Harvey</h1><p>He rings you on the number you signed up with.</p></div></header><section class="fp ofh" style="max-width:640px"><div><h2>${bkWhen(D.mine.at)}</h2><p>${esc(D.mine.why)}. ${D.mins} minutes.</p><div class="row" style="margin-top:16px"><button class="b" data-a="bkmove">Move it</button><button class="b o" data-a="bkcancel">Cancel it</button></div></div></section></div>`;
+  const any=D.days.some(d=>d.slots.some(s=>s[1]));
+  return`<div class="pg"><header class="hd"><div><h1 tabindex="-1">${BK.mv?'Move your call with Harvey':'Book a call with Harvey'}</h1><p>${D.mins} minutes, just you and him. It goes straight in his calendar.</p></div>${BK.mv?'<button class="b o" data-a="bkback">Keep the time I had</button>':''}</header><div class="bkp"><form><section><h2>What’s it about?</h2><div class="ch">${D.why.map((w,j)=>`<button type="button" data-a="bkwhy" data-i="${j}" aria-pressed="${BK.why===j}">${esc(w)}</button>`).join('')}</div></section><section><h2>Pick a time</h2>${any?'':'<p class="s">Nothing free in the next few days. Have a look tomorrow, or message him in chat.</p>'}<div class="cal" style="grid-template-columns:repeat(${D.days.length||1},minmax(0,1fr))">${D.days.map(d=>{const t=d.slots[0][0];return`<div role="group" aria-label="${bkDay.format(t)} ${bkMon.format(t)}"><h3>${bkDay.format(t).slice(0,3)}<b>${bkNum.format(t)}</b></h3>${d.slots.map(s=>`<button type="button" data-a="bkslot" data-i="${s[0]}" aria-pressed="${BK.sel===s[0]}"${s[1]?'':' disabled'}>${bkClk(s[0])}</button>`).join('')}</div>`}).join('')}</div></section></form><aside class="fp"><p class="wh1"><span class="av">${bkFace()}</span><span><b>Harvey Matthews</b>Founder</span></p><h2>${BK.sel?bkWhen(BK.sel):'Pick a time'}</h2><p>${esc(D.why[BK.why])}. Harvey rings you.</p><button class="b" data-a="bkgo"${BK.sel?'':' disabled'} style="width:100%">${BK.mv?'Move it':'Book it'}</button></aside></div></div>`};
+Object.assign(A,{bkwhy(d){BK.why=+d.i;show('book',0,1)},bkslot(d){BK.sel=+d.i;show('book',0,1);const b=one(`[data-a=bkslot][data-i="${d.i}"]`);if(b)b.focus({preventScroll:true})},bkmove(){BK.mv=1;BK.sel=0;const i=BK.d.why.indexOf(BK.d.mine.why);BK.why=i<0?0:i;show('book');bkGet()},bkback(){BK.mv=0;BK.sel=0;show('book')},
+  async bkgo(d,t){if(!BK.sel||BK.busy)return;BK.busy=1;t.disabled=true;const r=await ask({action:'rpBookSave',at:BK.sel,why:BK.why});BK.busy=0;if(r&&r.book)BK.d=r.book;if(r&&r.ok){const was=BK.mv;BK.mv=0;BK.sel=0;show('book');toast(was?'Moved. It’s in Harvey’s calendar.':'Booked. It’s in Harvey’s calendar.')}else{BK.sel=0;show('book',0,1);toast((r&&r.error)||'That didn’t save. Try again.')}},
+  async bkcancel(d,t){if(BK.busy)return;BK.busy=1;t.disabled=true;const r=await ask({action:'rpBookCancel'});BK.busy=0;if(r&&r.book)BK.d=r.book;BK.mv=0;BK.sel=0;show('book');toast(r&&r.ok?'Cancelled. It’s out of his calendar.':(r&&r.error)||'That didn’t save. Try again.')}});
+NAV2.push(['book','Book Harvey','book']);
+const show4=show;show=function(id,a,k){if(id==='book'&&!k&&BK.d&&!BK.busy)setTimeout(bkGet,50);show4(id,a,k)};
+const soft4=soft;soft=function(){if(page==='book')return;return soft4()};
+/* Harvey’s side: what’s booked with him, on Today */
+SRCQ.bk=['rpBook'];
+const today9=P.today;P.today=()=>{const h=today9(),B=AD.d.bk,L=B&&B.all||[];if(!B)return h;const sec=`<section class="pn9 mt9"><div class="pt9"><h2>Calls booked with you <span class="mu9">${L.length||''}</span></h2><span class="mu9 sm9">${B.cal?'these are in your Google Calendar too':'your calendar isn’t connected yet'}</span></div>${L.length?`<ul class="nds">${L.map(x=>`<li><b class="fg" style="font-size:15px">${esc(bkTod(x.at)?bkClk(x.at):bkDay.format(x.at).slice(0,3)+' '+bkNum.format(x.at))}</b><span><b>${esc(x.name)}</b><span>${esc(bkWhen(x.at))}. ${esc(x.why)}. You ring them.</span></span><button class="act" data-a="chdm" data-i="${esc(x.key)}">Message</button></li>`).join('')}</ul>`:'<p class="none">Nobody’s booked a call yet. Reps book from Book Harvey in their menu.</p>'}</section>`,at='<section class="pn9 mt9"><div class="pt9"><h2>The team this week';return h.includes(at)?h.replace(at,sec+at):h+sec};
+const chdm0=A.chdm;A.chdm=function(d){if(page==='chat')return chdm0(d);if(!CH.me)return void(location.hash='chat');CH.o=[CH.me,d.i].sort().join('~');CH.v='conv';CH.t='chats';location.hash='chat'};
 
 /* ================= who’s on what: one tap to put someone on an offer or take them off (Harvey only) ================= */
 const whoOf=u=>[].concat(u.offers||u.partner||[]).filter(Boolean),whoPs=()=>((AD.d.ov||{}).partners||[]).filter(p=>p.status==='Active'),whoUs=()=>users().filter(u=>u.status==='Active'&&u.role!=='Admin'&&!/^partner/i.test(u.role||'')).sort((a,b)=>a.name.localeCompare(b.name));

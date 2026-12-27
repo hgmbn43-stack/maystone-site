@@ -7,7 +7,7 @@
 <title>Maystone rep portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0E2036">
-<meta name="build" content="a75ab193db03">
+<meta name="build" content="c677a60669e2">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/login/icons/icon-180.png?v=2">
@@ -693,6 +693,8 @@ body.tron .toast{top:calc(14px + env(safe-area-inset-top));bottom:auto}
 /* "Where people get stuck": the day headings stay on one line and the stage names are never cut short */
 .hm9 .h{white-space:nowrap;font-size:12px;padding-inline:0}.hm9 .l{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2;display:flex;align-items:center}
 @media(max-width:680px){.hm9{grid-template-columns:112px repeat(4,minmax(0,1fr))}}
+
+.sgf .sgw{display:block;font-weight:400;font-size:15px;line-height:1.45;opacity:.86;margin:3px 0 9px}
 </style>
 </head>
 <body>
@@ -2732,7 +2734,7 @@ P.sign=()=>{const D=SG.d,hd=(h,p)=>`<header class="hd"><div><h1 tabindex="-1">${
   if(D.at)return`<div class="pg">${hd('That’s signed',`You signed it ${sgWhen(D.at)}, as ${esc(D.as)}.`)}<section class="pn2 sgn"><h2>What happens now</h2><ul><li>your call list opens straight away. It opens here by itself.</li><li>Your trial starts when your list opens, not now.</li><li>${D.sent===false?'Your copy didn’t send. Ask Harvey for it.':'A copy’s on its way to '+esc(D.email)+'.'}</li></ul><div class="row"><a class="b" href="#practice-call">Make a practice call</a><a class="b o" href="#academy">Start the Academy</a></div></section></div>`;
   if(!D.ready)return`<div class="pg">${hd('Your agreement','It isn’t ready to sign yet. It’ll be here when it is.')}<a class="b o" href="#chat">Message Harvey</a></div>`;
   const f=SG.f;return`<div class="pg">${hd('Your agreement','Read it through, then sign at the bottom. Anything you’re not sure of, ask Harvey first.')}<article class="sgd">${sgDoc(D.doc)}</article>
-  <form class="sgf" id="sgf"><h2>Sign it</h2><label>Your home address<textarea id="sg-a" rows="3" autocomplete="street-address" maxlength="250">${esc(f.a||'')}</textarea></label>
+  <form class="sgf" id="sgf"><h2>Sign it</h2><label>Your home address<span class="sgw" id="sg-w">This shows it’s you who signed, and gives us somewhere to post anything about your agreement. In the portal, only Harvey can see it.</span><textarea id="sg-a" aria-describedby="sg-w" rows="3" autocomplete="street-address" maxlength="250">${esc(f.a||'')}</textarea></label>
   <label class="sgc"><input type="checkbox" id="sg-o"${f.o?' checked':''}><span>I’m 18 or over.</span></label><label class="sgc"><input type="checkbox" id="sg-y"${f.y?' checked':''}><span>I’ve read this agreement and I agree to it.</span></label>
   <label>Type your full name to sign<input id="sg-n" autocomplete="name" maxlength="80" value="${esc(f.n||'')}"></label><p class="err" id="sg-e" role="alert">${esc(SG.say)}</p><div class="row"><button type="button" class="b lg" data-a="sgsign">Sign it</button><a class="b o lg" href="#chat">Ask Harvey something</a></div><p class="s">We keep your name, address, the date and time, and exactly what you signed. You’ll get a copy by email.</p></form></div>`};
 Object.assign(A,{sign(){location.hash='sign'},sgagain(){SG.err='';show('sign',0,1)},

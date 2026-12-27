@@ -615,6 +615,47 @@ function rpBookCancel_(me, req, lock) {
   SpreadsheetApp.flush(); CacheService.getScriptCache().remove('rp:busy'); if (n) log_(me.Email, 'call with Harvey cancelled', '');
   return { ok: true, book: rpBook_(me) };
 }
+/* Who's booked on each live session (27 Dec 2026). The title says how many, the names are inside, and only one with somebody on it reminds him.
+   About an hour before, a session nobody's booked is closed to bookings (its date goes in webinar_skip, the same list a skipped session uses), so nobody turns up to an empty call. */
+var RP_OFF_MINS = 65;   // the timer's every 15 minutes, so this closes it 50 to 65 minutes before
+function rpSeats_(now) {
+  return pipeGet_('pipeline_people?select=id,name,booking_at,status&status=in.(active,dormant)&booking_at=gte.' + encodeURIComponent(new Date(now - 3 * 3600000).toISOString()) + '&limit=1000')
+    .map(function (p) { return { id: String(p.id), name: String(p.name || '').trim() || 'Somebody', at: new Date(p.booking_at).getTime() || 0 }; }).filter(function (p) { return p.at; });
+}
+function rpSeatsOn_(want, now, said) {
+  var seats = rpSeats_(now), on = function (l, t) { return l.filter(function (p) { return p.at === t; }); };
+  Object.keys(want).forEach(function (tag) {
+    var x = want[tag], l = on(seats, x.at);
+    if (!l.length && x.at - now <= RP_OFF_MINS * 60000 && rpSkip_(x.at, true)) {
+      if (on(rpSeats_(now), x.at).length) { rpSkip_(x.at, false); l = on(rpSeats_(now), x.at); }   // somebody booked in that second: it's back on
+      else { PropertiesService.getScriptProperties().setProperty('RP_OFF', String(x.at)); x.title = 'Live session: off, nobody booked'; x.desc = 'Nobody booked, so it\'s closed to new bookings. The next one\'s still open.'; x.remind = 0; said.notes.push('closed ' + new Date(x.at).toISOString()); return; }
+    }
+    x.title = 'Live session: ' + (l.length ? l.length + ' booked' : 'nobody yet'); x.remind = l.length ? 30 : 0;
+    x.desc = (l.length ? 'Booked: ' + l.map(function (p) { return p.name; }).join(', ') : 'Nobody\'s booked yet. If that\'s still true an hour before, it closes by itself.') + '\n\n' + x.desc;
+  });
+  rpSeatTell_(seats.filter(function (p) { return want['session:' + p.at]; }), now);
+}
+/** Takes one session's date in or out of the website's list of days off. */
+function rpSkip_(at, on) {
+  var day = Utilities.formatDate(new Date(at), 'Europe/London', 'yyyy-MM-dd'), was = pipeGet_('pipeline_settings?select=key,value&key=eq.webinar_skip')[0];
+  var l = String(was && was.value || '').split(/[,;\s]+/).filter(function (d) { return d && d !== day; }); if (on) l.push(day);
+  var r = sbFetch_('POST', 'pipeline_settings?on_conflict=key', [{ key: 'webinar_skip', value: l.join(', '), updated_at: new Date().toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+  if (r.code >= 300) throw new Error('days off ' + r.code); return true;
+}
+function rpCalFresh_(ev, x) {   // only touches it when something's changed
+  if (x.keep) return; var v = [x.title, x.desc, x.remind].join('|'); if (ev.getTag('maystone_v') === sha_(v).slice(0, 16)) return;
+  ev.setTitle(x.title); ev.setDescription(x.desc); ev.removeAllReminders(); if (x.remind) ev.addPopupReminder(x.remind); ev.setTag('maystone_v', sha_(v).slice(0, 16));
+}
+/** A buzz to Harvey for each new booking. Between 8pm and 8am it waits for the morning. An agreement signed overnight waits too. */
+function rpSeatTell_(seats, now) {
+  var hr = Number(Utilities.formatDate(new Date(now), 'Europe/London', 'H')); if (hr < 8 || hr >= 20) return;
+  var P = PropertiesService.getScriptProperties(), raw = P.getProperty('RP_TOLD'), told = {}, next = {}, q = [];
+  try { told = JSON.parse(raw || '{}'); } catch (e) {}
+  seats.slice(0, 200).forEach(function (p) { var k = p.id.slice(0, 8) + p.at.toString(36); next[k] = 1; if (raw && !told[k]) q.push([p.name + ' booked the live session', Utilities.formatDate(new Date(p.at), 'Europe/London', 'EEEE d MMMM, HH:mm') + '. ' + seats.filter(function (o) { return o.at === p.at; }).length + ' booked on it so far.', '#sessions']); });
+  try { var w = rsWaiting_(); Object.keys(w).forEach(function (e) { var h = Number(Utilities.formatDate(new Date(w[e].at), 'Europe/London', 'H')), k = 's' + w[e].at.toString(36); if (h >= 8 && h < 20) return; next[k] = 1; if (!told[k]) q.push([w[e].as + ' has signed', 'Have a look, then open their list.', '#logins']); }); } catch (e) {}
+  P.setProperty('RP_TOLD', JSON.stringify(next));   // saved first, so a hiccup can't buzz him twice
+  q.forEach(function (m) { pushQueue_().appendRow([new Date(), ADMIN_EMAIL, rpText_(m[0]), m[1], SITE_LOGIN + m[2], false, '']); });
+}
 /** Every 15 minutes: the live sessions and Harvey's call-backs, kept in step in his calendar. Also puts in any booking that didn't get there. */
 function rpCalSync() {
   var cal = rpCal_(), now = Date.now(), to = now + 21 * 86400000, want = {}, said = { added: 0, removed: 0, kept: 0, notes: [] };
@@ -622,18 +663,22 @@ function rpCalSync() {
     var w = JSON.parse(UrlFetchApp.fetch(PIPE_HOOK.split('?')[0] + '?src=webinar-info', { muteHttpExceptions: true }).getContentText()), meet = '';
     try { (pipeGet_('pipeline_settings?select=key,value&key=in.(webinar_meet)') || []).forEach(function (r) { meet = String(r.value || ''); }); } catch (e) {}
     (w.slots || []).forEach(function (iso) { var t = new Date(iso).getTime(); if (t > now && t < to) want['session:' + t] = { title: 'Maystone live session', at: t, mins: 60, desc: 'The live session for applicants. People join from maystone.uk/webinar.' + (/^https:\/\/meet\.google\.com\//.test(meet) ? '\nYour Meet: ' + meet : ''), remind: 30 }; });
+    try { rpSeatsOn_(want, now, said); } catch (e) { said.notes.push('seats: ' + e.message); Object.keys(want).forEach(function (k) { want[k].keep = 1; }); }   // can't see who's booked: leave the titles alone, close nothing
   } catch (e) { said.notes.push('sessions: ' + e.message); want.__noSessions = 1; }
   try {   // Harvey's own call-backs with a time on them
     var me = findUser_(ADMIN_EMAIL), r = me ? cz2List_(me) : null;
     if (r && r.ok) (r.rows || []).forEach(function (o) { if (!o.at || !o.time || o.at <= now || o.at >= to || ['overdue', 'today', 'tomorrow', 'later'].indexOf(o.section) === -1) return; want['ring:' + o.tab + ':' + o.id + ':' + o.at] = { title: 'Ring: ' + o.business, at: o.at, mins: 15, desc: [o.trade, o.town].filter(Boolean).join(', ') + (o.phone ? '\n' + o.phone : '') + '\nOn your closing list in the portal.', remind: 10 }; });
     else want.__noRings = 1;
   } catch (e) { said.notes.push('call-backs: ' + e.message); want.__noRings = 1; }
+  var off = 'session:' + (PropertiesService.getScriptProperties().getProperty('RP_OFF') || '');
   var have = {}; cal.getEvents(new Date(now), new Date(to)).forEach(function (ev) {
     var tag = String(ev.getTag(RP_CAL_TAG) || ''); if (!tag || tag.indexOf('book:') === 0) return;
     var kind = tag.split(':')[0]; if ((kind === 'session' && want.__noSessions) || (kind === 'ring' && want.__noRings)) { have[tag] = 1; return; }   // couldn't read the list this time: leave what's there
-    if (want[tag] && !have[tag]) { have[tag] = 1; said.kept++; } else { ev.deleteEvent(); said.removed++; }
+    if (want[tag] && !have[tag]) { have[tag] = 1; said.kept++; if (kind === 'session') rpCalFresh_(ev, want[tag]); }
+    else if (kind === 'session' && tag === off && !have[tag]) { have[tag] = 1; said.kept++; }   // closed by itself because nobody booked: it stays, saying so
+    else { ev.deleteEvent(); said.removed++; }
   });
-  Object.keys(want).forEach(function (tag) { if (tag.indexOf('__') === 0 || have[tag]) return; var x = want[tag], ev = cal.createEvent(x.title, new Date(x.at), new Date(x.at + x.mins * 60000), { description: x.desc }); ev.setTag(RP_CAL_TAG, tag); try { ev.addPopupReminder(x.remind); } catch (e) {} said.added++; });
+  Object.keys(want).forEach(function (tag) { if (tag.indexOf('__') === 0 || have[tag]) return; var x = want[tag], ev = cal.createEvent(x.title, new Date(x.at), new Date(x.at + x.mins * 60000), { description: x.desc }); ev.setTag(RP_CAL_TAG, tag); if (tag.indexOf('session:') === 0) rpCalFresh_(ev, x); else try { ev.addPopupReminder(x.remind); } catch (e) {} said.added++; });
   var sh = SpreadsheetApp.getActive().getSheetByName(RP_BOOK);   // a booking made while the calendar couldn't be reached
   if (sh) rpBookOpen_(rpBookRows_(), now).forEach(function (r) { if (r.ev) return; var id = rpBookEvent_(r, findUser_(r.email)); if (id) { sh.getRange(r.row, 8).setValue(id); said.added++; } });
   try { CacheService.getScriptCache().remove('rp:busy'); } catch (e) {}

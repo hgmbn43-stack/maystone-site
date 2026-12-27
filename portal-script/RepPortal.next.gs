@@ -44,7 +44,9 @@ function rp_(me, a, req, lock) {
 /** Each part stands on its own, so one that fails doesn't take the rest of the page with it. */
 function rpGet_(me, req, lock) {
   RP_ROWS = null;
+  var view = !!(req.asrep && isAdmin_(me)); if (view) me = rpAsRep_(me);   // 27 Dec: Harvey's "See the rep portal"
   var P = { me: rpMe_, leads: rpLeads_, online: rpOnline_, calls: rpCalls_, team: rpTeam_, sales: rpSales_, pics: rpPics_ }, out = { ok: true, now: Date.now(), who: cleanEmail_(me.Email) };
+  if (view) P.leads = function () { return { ok: true, leads: rpViewLeads_(), lists: { rec: { free: 0, error: '' } } }; };   // made-up businesses: nothing real is ever handed to him here
   (Array.isArray(req.want) ? req.want : ['me']).forEach(function (k) {
     if (!P.hasOwnProperty(k)) return;
     try { out[k] = P[k](me, req, lock); } catch (e) { console.error(e); out[k] = { ok: false, error: 'Something went wrong. Try again in a minute.' }; }
@@ -717,4 +719,13 @@ function rpDemo_(me, req) {
   if (r.code >= 300) return { ok: false, error: 'The demo line couldn\'t be set just then. Try again.' };
   log_(me.Email, 'demo line set', id);
   return { ok: true, business: b, mins: RP_DEMO_MINS, demo: String(rcSettings_().demoNumber || '') };
+}
+
+/* ---------------- See the rep portal (27 Dec 2026) ----------------
+   Harvey only (isAdmin_). He sees exactly what a rep on the AI Receptionist sees, with eight made-up businesses on Ofcom's TV numbers.
+   The page saves nothing in this view, and leads are never dealt (P.leads is replaced, rpRecLeads_ never runs). */
+function rpAsRep_(me) { return Object.assign({}, me, { Role: 'Rep', Offers: 'AI Receptionist', Contract: 'Signed' }); }
+function rpViewLeads_() {
+  var now = Date.now(), k = [['Roofing', 'Roofer', 'New'], ['Plumbing', 'Plumber', 'New'], ['Electrical', 'Electrician', 'New'], ['Fencing', 'Fencer', 'New'], ['Tiling', 'Tiler', 'No answer'], ['Joinery', 'Carpenter', 'Call back'], ['Heating', 'Heating engineer', 'New'], ['Landscapes', 'Landscaper', 'Demo booked']];
+  return k.map(function (x, i) { return rpRec_({ 'Lead ID': 'VIEW-' + (i + 1), Business: 'Example ' + x[0] + ' (made up)', Trade: x[1], Town: 'Shoreham', Phone: '0163296010' + i, Added: new Date(now - 86400000), 'RC status': x[2], 'RC tries': x[2] === 'New' ? 0 : 1, 'RC next call': x[2] === 'Call back' ? new Date(now + 3600000) : x[2] === 'No answer' ? new Date(now - 60000) : '', 'RC last call': x[2] === 'New' ? '' : new Date(now - 7200000), 'RC contact': x[2] === 'Demo booked' ? 'Dave' : '' }); });
 }

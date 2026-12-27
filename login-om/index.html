@@ -2693,7 +2693,7 @@ window.MSBridge={
   session:()=>SES,admin:()=>(AD&&AD.d&&AD.d.ov)||null,
   toast:(h,ok)=>{const t=String(h||'').replace(/<\/(b|span|p)>/g,'. ').replace(/<[^>]+>/g,'').replace(/\.\s*\./g,'.').replace(/\s+/g,' ').trim();if(t)toast(t)},
   confetti:()=>{},previewOffer:()=>{},rerender:()=>{}};
-const omLoad=src=>OM.js[src]||(OM.js[src]=new Promise((ok,no)=>{const e=document.createElement('script');e.src='/old-portal/'+src+'?v='+OMV;e.onload=ok;e.onerror=()=>{delete OM.js[src];no(new Error('Couldn’t load '+src))};document.head.appendChild(e)}));
+const omLoad=src=>OM.js[src]||(OM.js[src]=new Promise((ok,no)=>{const e=document.createElement('script');e.src='/old-portal/'+src+'?v='+OMV+(OM.n?'&r='+OM.n:'');e.onload=ok;e.onerror=()=>{delete OM.js[src];no(new Error('Couldn’t load '+src))};document.head.appendChild(e)}));
 const omCss=()=>{if(OM.css)return;OM.css=1;const l=document.createElement('link');l.rel='stylesheet';l.href='/login/offers-host.css?v='+OMV;document.head.appendChild(l);
   /* pop-ups the old screens put straight on the page get the same dress */
   OM.obs=new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1&&n.parentNode===document.body&&/\b(ms-|nv|gr|pt-|pp-)/.test(n.className||''))n.classList.add('om')})));OM.obs.observe(document.body,{childList:true})};
@@ -2704,6 +2704,7 @@ const OMT={garrard:[['pipeline','Pipeline'],['leads','Job leads'],['tenders','Te
 P.garrard=()=>{const st=ST9();if(st&&!OMT.garrard.some(t=>t[0]===OM.tab.garrard))OM.tab.garrard='pipeline';return`<div class="pg"><header class="hd"><div><h1 tabindex="-1">Garrard Construction</h1><p>${st?'Firms we ring for Ryan, the jobs they send, council tenders and new planning. Maystone gets 10% of the work.':'Ring the firms, log what they say. Anyone interested goes to Harvey with the date it came from you.'}</p></div></header>${st?omTabs('garrard',OMT.garrard):''}<div class="om omr" id="omr"><p class="m">Getting it.</p></div></div>`};
 P.nuvora=()=>{const st=ST9();if(st&&!OMT.nuvora.some(t=>t[0]===OM.tab.nuvora))OM.tab.nuvora='admin';return`<div class="pg"><header class="hd"><div><h1 tabindex="-1">Nuvora Scaling</h1><p>${st?'US clinics, called from the laptop. Bookings go to Fred and Taiwo.':'US clinics, called from your laptop. Book them in with Fred and Taiwo.'}</p></div></header>${st?omTabs('nuvora',OMT.nuvora):''}<div class="om omr" id="omr"><p class="m">Getting it.</p></div></div>`};
 async function omMount(k){const seq=++OM.seq,root=$('omr');if(!root)return;omCss();const st=ST9(),tab=st?OM.tab[k]:'reps',gone=()=>seq!==OM.seq||!root.isConnected;
+  if(st&&tab!=='reps'&&OM.dirty){OM.dirty=0;OM.n=(OM.n||0)+1;OM.js={}}if(st&&tab==='reps')OM.dirty=1;
   const fail=e=>{if(!gone())root.innerHTML=`<p class="m">${esc(e&&e.message||'That didn’t load.')} <a href="${OLDP}">Open the old portal</a></p>`};
   try{
     if(k==='garrard'){await omLoad('garrard.js');await omLoad('garrard-leads.js');const m=await omMe();if(gone())return;root.innerHTML='<div></div>';const el=root.firstChild;

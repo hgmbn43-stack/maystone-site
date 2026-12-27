@@ -7,7 +7,7 @@
 <title>Maystone rep portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0E2036">
-<meta name="build" content="c677a60669e2">
+<meta name="build" content="2234a899fcc3">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/login/icons/icon-180.png?v=2">
@@ -751,7 +751,7 @@ const SAYS=['I answer my own calls','We’ve already got something','People won�
 const NEVER='Never say a price, promise jobs or money, or pretend it’s a person.';
 /* the approved script, one line at a time, with how to say it from the notebook */
 const script=z=>[
-  z.s==='back'?[`Hi ${z.c}, it’s ${me1()} from Maystone. You said to give you a ring about now.`,'Warm. You know each other now.']:[`Hi, is that ${z.c||z.b}? It’s ${me1()} from Maystone. We rang you the other day and couldn’t get through, which is actually why I’m calling.`,'Smile. Say it like you know them.'],
+  z.s==='back'?[`Hi ${z.c}, it’s ${me1()} from Maystone. You said to give you a ring about now.`,'Warm. You know each other now.']:[`Hi, is that ${z.c||z.b}? It’s ${me1()} from Maystone. We rang you the other day and couldn’t get through, so I’m trying you again. I’ll be straight with you, it’s a sales call. Have you got 30 seconds?`,'Smile. Say it like you know them.'],
   [ICE[z.t]||ICE0,'Skip this one if they’re in a rush.'],
   ['Quick one: when you’re on a job and a new customer rings, who picks up?','Then stop. Let them answer.'],
   ['We’ve got an AI receptionist that picks up when you can’t, takes the caller’s details and passes them on to you.','Lift your voice. This is the good news.'],
@@ -814,7 +814,7 @@ const L=[
 {c:'call',id:'ten-seconds',t:'The first ten seconds',v:[
 b('If they’ve said “what do you want?”, you took too long.','They want to know who you are, why you’re ringing and why they should care. You’ve got about ten seconds.'),
 l('Second by second',[['0 to 2','“Hi, is that Dave?”'],['2 to 5','“It’s [your name] from Maystone.”'],['5 to 10','Why you’re ringing, in one line.']]),
-q('Yours is already written','“We rang you the other day and couldn’t get through, which is actually why I’m calling.”','That’s the receptionist one. It’s true, so they can’t argue with it.'),
+q('Yours is already written','“We rang you the other day and couldn’t get through, so I’m trying you again. I’ll be straight with you, it’s a sales call. Have you got 30 seconds?”','That’s the receptionist one. It’s true, and it says it’s a sales call, so they can’t argue with it.'),
 n('2.1x','Calls that gave a reason for ringing did about twice as well as calls that didn’t.','Gong. Mostly office sales, so take it as a guide.'),
 no('Bin these',['“Is this a bad time?” It hands them the way out.','“How are you today?” in a sing-song voice.','A compliment before they know who you are.','Asking why they haven’t got one. It feels like a dig.']),
 l('Two ways in',[['Calm','Friendly, no fuss, straight to the reason.'],['Straight up','“I’ll be honest, you weren’t expecting this call. Can I take 20 seconds?”'],['Which one?','Do ten of each. Keep the one that gets you further.'],['They ask if it’s a sales call','Say yes. Then your reason.']]),

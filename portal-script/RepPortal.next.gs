@@ -34,6 +34,9 @@ function rp_(me, a, req, lock) {
   if (a === 'rpBook') return rpBook_(me);
   if (a === 'rpBookSave') return rpBookSave_(me, req, lock);
   if (a === 'rpBookCancel') return rpBookCancel_(me, req, lock);
+  if (a === 'rpSignGet') return rpSignGet_(me);          // RepSign.gs
+  if (a === 'rpSign') return rpSign_(me, req, lock);
+  if (a === 'rpSignRead') return rpSignRead_(me, req);
   return { ok: false, error: 'Unknown action.' };
 }
 
@@ -53,7 +56,7 @@ function rpGet_(me, req, lock) {
 function rpMe_(me) {
   var email = cleanEmail_(me.Email), names = String(me.Name || '').trim().split(/\s+/), offers = offersOf_(me), done = progressFor_(email), f = rpFirst_(me), s = rcOn_(me) ? rcPublic_(rcSettings_(), false) : null;
   return { ok: true, pic: rpPicIds_()[email] || '', name: String(me.Name || '').trim(), first: names[0] || 'there', email: email, role: String(me.Role || 'Rep'), staff: isStaff_(me), admin: isAdmin_(me), limited: limited_(me), staffInfo: isStaff_(me) ? rpStaffInfo_() : null, joined: me.Joined ? new Date(me.Joined).getTime() || 0 : 0,
-    hasPassword: hasPassword_(email), offers: offers, locked: onbLeadsLocked_(me), signed: /^signed$/i.test(String(me.Contract || '').trim()), first7: f,
+    hasPassword: hasPassword_(email), offers: offers, locked: onbLeadsLocked_(me), sign: typeof rsState_ === 'function' ? rsState_(me) : null, signed: /^signed$/i.test(String(me.Contract || '').trim()), first7: f,
     pass: [ONB_STANDARD, ONB_CONVOS], events: eventsFor_(LEVEL[me.Role] || 1), lessons: Object.keys(done).filter(function (t) { return t.indexOf('Lesson: ') === 0; }).map(function (t) { return t.slice(8); }),
     prefs: rpPrefs_(email).prefs, recep: s ? { demo: s.demoNumber, script: s.script, scriptOk: s.scriptOk, answers: s.answers, answersOk: s.answersOk } : null };
 }
@@ -98,14 +101,14 @@ function rpPic_(me, req, lock) {
 
 /* ---------- Harvey's side. Everything else on it uses the actions the old portal already has ---------- */
 /** Who's signed and who hasn't, off the Contract column on Users. The old portal never sends it. */
-function rpStaffInfo_() { var c = {}; table_('Users').forEach(function (u) { var v = String(u.Contract || '').trim(); if (v) c[cleanEmail_(u.Email)] = v; }); return { contract: c, pics: rpPicIds_() }; }
+function rpStaffInfo_() { var c = {}; table_('Users').forEach(function (u) { var v = String(u.Contract || '').trim(); if (v) c[cleanEmail_(u.Email)] = v; }); return { contract: c, pics: rpPicIds_(), agr: typeof rsWaiting_ === 'function' ? rsWaiting_() : {} }; }
 /** Harvey only: marks someone's agreement as signed, which opens their list. The same as typing Signed in their Contract cell. */
 function rpStaff_(me, req, lock) {
   if (!isAdmin_(me)) return { ok: false, error: 'Only Harvey can do that.' };
   if (req['do'] !== 'signed') return { ok: false, error: 'Unknown action.' };
   var u = findUser_(cleanEmail_(req.email)); if (!u) return { ok: false, error: 'They haven\'t got a login yet.' };
   if (!/^waiting$/i.test(String(u.Contract || '').trim())) return { ok: false, error: 'They\'re not waiting to sign.' };
-  lock.waitLock(20000); userColSet_(u.Email, 'Contract', 'Signed'); log_(me.Email, 'agreement signed', cleanEmail_(u.Email));
+  lock.waitLock(20000); userColSet_(u.Email, 'Contract', 'Signed'); log_(me.Email, 'agreement signed', cleanEmail_(u.Email)); try { if (typeof rsApprove_ === 'function') rsApprove_(cleanEmail_(u.Email), cleanEmail_(me.Email)); } catch (e) { console.error(e); }
   try { CacheService.getScriptCache().remove('onb:board2'); if (typeof fastBump_ === 'function') fastBump_(); } catch (e) {}
   return { ok: true };
 }
@@ -465,6 +468,7 @@ function rpPrefs_(email) { var sh = SpreadsheetApp.getActive().getSheetByName(RP
 function rpSavePrefs_(me, q) {
   var email = cleanEmail_(me.Email), had = rpPrefs_(email), p = had.prefs, n = q.prefs || {};
   if (n.goal !== undefined) p.goal = Math.max(50, Math.min(1500, Math.round(Number(n.goal)) || 300));
+  if (n.tour) p.tour = 1;   // seen the tour, or skipped it
   var sh = rpTab_(RP_PREFS, RP_PREFS_HEAD); if (had.row) sh.getRange(had.row, 2, 1, 2).setValues([['\'' + JSON.stringify(p), new Date()]]); else sh.appendRow([email, '\'' + JSON.stringify(p), new Date()]);
   return { ok: true, prefs: p };
 }

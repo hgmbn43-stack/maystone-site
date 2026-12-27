@@ -1,7 +1,7 @@
 
 /* ===================== Phone notifications (2 Dec 2026): OneSignal web push =====================
  * Lives at the end of Code.gs in the portal script. Wired in doPost just before the cz2 line:
- *   if (a === 'pushId' || a === 'pushTest') return json_(push_(me, a));
+ *   if (a === 'pushId' || a === 'pushTest' || a === 'pushOn') return json_(push_(me, a));
  * - The REST API key is a Script property, ONESIGNAL_KEY. Harvey pastes it (Project Settings > Script properties). Never put it in code.
  * - Each person has a private random "Push ID" (extra column on the Users tab). The portal page logs their device in to OneSignal with it.
  * - Anything that wants to notify someone adds a row to the "Push queue" tab of the Team Portal sheet:
@@ -33,6 +33,11 @@ function pushIds_(make) {
 }
 function push_(me, a) {
   if (a === 'pushId') { var id = pushIds_(me.Email)[cleanEmail_(me.Email)]; return id ? { ok: true, id: id } : { ok: false, error: 'No login found.' }; }
+  if (a === 'pushOn') {   // 27 Dec: the first time someone turns their alerts on, Harvey gets a buzz so he can message them while they're on it
+    var u = findUser_(me.Email) || {}, was = String(u['Alerts on'] || '').trim();
+    if (!was) { userColSet_(me.Email, 'Alerts on', new Date()); log_(me.Email, 'alerts on', ''); if (!isAdmin_(me)) pushQueue_().appendRow([new Date(), ADMIN_EMAIL, 'Alerts on', String(u.Name || me.Email).trim().split(/\s+/)[0] + ' just turned their alerts on. Good time to message them.', SITE_LOGIN + '#team', true, '']); }
+    return { ok: true, first: !was };
+  }
   if (a === 'pushTest') { var r = pushSend_([me.Email], 'Maystone', 'Test: your notifications are working 👍', SITE_LOGIN); return r.ok ? { ok: true } : r; }
   return { ok: false, error: 'Unknown action.' };
 }

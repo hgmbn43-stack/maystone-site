@@ -650,7 +650,8 @@ function rpCalSetup() {
 var RP_DEMO_MINS = 20;
 function rpDemo_(me, req) {
   if (!isStaff_(me) && !rcOn_(me)) return { ok: false, error: 'You\'re not on the AI Receptionist.' };
-  var k = rcKey10_(me.Phone); if (!k) return { ok: false, error: 'Your mobile isn\'t on your login, so the demo line can\'t tell it\'s you. Ask Harvey to add it.' };
+  var k = rcKey10_(me.Phone); if (!k && isMobile_(req.mobile)) { setUserField_(me.Email, 'Phone', String(req.mobile).replace(/[\s\-().]/g, '')); k = rcKey10_(req.mobile); log_(me.Email, 'mobile added', 'from the Demo button'); }   // 27 Dec: asked for once on the Demo button, saved to their login
+  if (!k) return { ok: false, nomob: true, error: 'Pop your mobile in so the demo line knows it\'s you.' };
   var t = rcSheet_(true), id = String(req.id || '').trim(); if (!t || !id) return { ok: false, error: 'Can\'t find that business.' };
   var row = rcRows_(t).filter(function (o) { return String(o['Lead ID']).trim() === id; })[0], b = row ? str_(row.Business, 80) : '';
   if (!b) return { ok: false, error: 'Can\'t find that business.' };

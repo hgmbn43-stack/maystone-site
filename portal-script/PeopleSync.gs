@@ -24,7 +24,7 @@ function ps_(me, a, req) {
 }
 
 function psPipe_() {
-  var r = sbFetch_('GET', 'pipeline_people?select=id,name,email,stage,status,login_at&limit=5000');
+  var r = sbFetch_('GET', 'pipeline_people?select=id,name,email,phone,stage,status,login_at&limit=5000');
   if (r.code !== 200 || !Array.isArray(r.json)) throw new Error('pipeline read ' + r.code);
   var by = {}; r.json.forEach(function (p) { var e = cleanEmail_(p.email); if (e && !by[e]) by[e] = p; });
   return by;
@@ -55,6 +55,10 @@ function psSync_(dry) {
       if (p && !String(p.name || '').trim() && name) {
         did.push(e + ': name filled in');
         if (!dry) sbFetch_('PATCH', 'pipeline_people?id=eq.' + p.id, { name: name }, { Prefer: 'return=minimal' });
+      }
+      if (p && st === 'Active' && !String(u.Phone || '').trim() && isMobile_(p.phone)) {   // 27 Dec: their mobile off the application, so the receptionist Demo button works straight away
+        did.push(e + ': mobile filled in from their application');
+        if (!dry) setUserField_(e, 'Phone', String(p.phone).replace(/[\s\-().]/g, ''));
       }
       if (p || st !== 'Active' || !PS_ROLES[u.Role]) return;
       var stage = /^waiting$/i.test(String(u.Contract || '').trim()) ? 'onboarded' : psStage_(u, sales);

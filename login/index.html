@@ -7,7 +7,7 @@
 <title>Maystone rep portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0E2036">
-<meta name="build" content="cf9f3995d635">
+<meta name="build" content="fff86e8a3925">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/login/icons/icon-180.png?v=2">
@@ -2679,7 +2679,12 @@ A.whoset=function(d,t){const u=users().find(x=>x.email===d.i);if(!u||AD.whoB)ret
    On an AI Receptionist call: press it, add the demo line to the call, merge. For 20 minutes a call from the rep’s own mobile is answered as that business. */
 const DM={at:{},busy:0};
 function demoStrip(z){if(!z||ofr(z)!=='rec'||!DEMO||!z.lid)return'';const on=DM.at[z.lid]&&NOW()-DM.at[z.lid]<20*6e4;return`<p class="dm9"${on?' data-on="1"':''}><button class="b o" data-a="demo">${on?'Set again':'Demo as '+esc(z.b)}</button><span>${on?`Ready. Add <b>${DEMO}</b> to this call and merge. It answers as ${esc(z.b)}. Mute yourself while it talks.`:`Press this first, then add <b>${DEMO}</b> to the call and merge. They hear it answer as their own business.`}</span></p>`}
-A.demo=async function(d,t){const z=lead();if(!z||!z.lid||DM.busy)return;DM.busy=1;t.disabled=true;const r=await ask({action:'rpDemo',id:z.lid});DM.busy=0;t.disabled=false;if(r&&r.ok){DM.at[z.lid]=NOW();const p=one('.dm9');if(p)p.outerHTML=demoStrip(z);toast(`Ready for ${r.mins} minutes. Add ${DEMO} to the call and merge.`)}else toast((r&&r.error)||'That didn’t work. Try again.')};
+const DMK='maystone.mob',dmMob=()=>{try{return localStorage.getItem(DMK)||''}catch(e){return''}};
+A.demo=async function(d,t){const z=lead();if(!z||!z.lid||DM.busy)return;const box=one('#dm-mob'),typed=box?box.value.replace(/[\s\-().]/g,''):'';if(box&&!/^(?:\+?44|0)7\d{9}$/.test(typed)){toast('That doesn’t look like a UK mobile. It starts 07.');box.focus();return}
+  const mob=typed||dmMob();DM.busy=1;t.disabled=true;const r=await ask(mob?{action:'rpDemo',id:z.lid,mobile:mob}:{action:'rpDemo',id:z.lid});DM.busy=0;t.disabled=false;
+  if(r&&r.ok){if(typed)try{localStorage.setItem(DMK,typed)}catch(e){}DM.at[z.lid]=NOW();const p=one('.dm9');if(p)p.outerHTML=demoStrip(z);toast(`Ready for ${r.mins} minutes. Add ${DEMO} to the call and merge.`)}
+  else if(r&&r.nomob){const p=one('.dm9');if(p)p.outerHTML=`<p class="dm9"><span>Your mobile, once, so the demo line knows it’s you ringing.</span><input id="dm-mob" type="tel" inputmode="tel" autocomplete="tel" placeholder="07…" style="max-width:150px"><button class="b o" data-a="demo">Save and set the demo</button></p>`;const b=one('#dm-mob');if(b)b.focus()}
+  else toast((r&&r.error)||'That didn’t work. Try again.')};
 
 /* ================= off we go ================= */
 S=newS();KEEP=ls.get('maystone-keep')==='1';setTheme(ls.get('maystone-theme')==='light'?'light':'dark');setHue(PAL[ls.get('maystone-hue')]?ls.get('maystone-hue'):'orange');setToday();

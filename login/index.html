@@ -7,7 +7,7 @@
 <title>Maystone rep portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0E2036">
-<meta name="build" content="a9fcc6c32848">
+<meta name="build" content="f819650d09a4">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/login/icons/icon-180.png?v=2">
@@ -2817,6 +2817,17 @@ const menu8=menu;menu=function(){menu8();if(!ST9())return;const bar=[...all('#tb
   [...NAV,...NAV2].forEach(k=>{if(!seen.has(k[0])){seen.add(k[0]);L.push(k)}});
   all('#mn .n2x,#mn .n2p,#mn .n9x').forEach(e=>e.remove());$('mn').insertAdjacentHTML('afterbegin',L.map(k=>`<a class="n2x n9x" href="#${k[0]}">${bi(k[2])}${k[1]}</a>`).join(''))};
 
+/* see the rep portal (27 Dec, Harvey: "give me access to the rep portal so i can just see what it looks like").
+   Harvey's menu → "See the rep portal". This tab only, until he presses Back to yours. The page is told he's not staff;
+   the server still knows it's him, so nothing gets dealt to him and his own list is the one he sees */
+const ASR=()=>{try{return sessionStorage.getItem('mp.asrep')==='1'}catch(e){return false}},asrFix=m=>{if(m&&typeof m==='object'){m.staff=false;m.admin=false;m.limited=false;m.staffInfo=null}};
+if(ASR()){const ask9=ask;ask=async function(b,ms){const r=await ask9(b,ms);if(r&&r.me)asrFix(r.me);return r};
+  const setUid9=setUid;setUid=function(e){setUid9(e);if(DB&&DB.me)asrFix(DB.me);const w=jget('mp.who');if(w&&w.staff)jset('mp.who',{...w,staff:0})};
+  const w0=jget('mp.who');if(w0&&w0.staff)jset('mp.who',{...w0,staff:0});
+  addEventListener('DOMContentLoaded',()=>{});document.body.insertAdjacentHTML('beforeend',`<div id="asr" style="position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:90;display:flex;gap:10px;align-items:center;background:#CC4A19;color:#fff;padding:6px 8px 6px 14px;border-radius:999px;font-size:14px;font-weight:650;box-shadow:0 4px 14px rgba(0,0,0,.3)">Rep view<button type="button" data-a="asrepx" style="background:#fff;color:#142D4C;border:0;border-radius:999px;padding:5px 12px;font:inherit;cursor:pointer">Back to yours</button></div>`)}
+A.asrep=function(){try{sessionStorage.setItem('mp.asrep','1')}catch(e){}jdel(dbk());location.hash='home';location.reload()};
+A.asrepx=function(){try{sessionStorage.removeItem('mp.asrep')}catch(e){}jdel(dbk());const w=jget('mp.who');if(w)jset('mp.who',{...w,staff:1});location.hash='today';location.reload()};
+const menu9=menu;menu=function(){menu9();if(ST9()&&!ASR())$('mn').insertAdjacentHTML('afterbegin',`<button data-a="asrep" class="n9x">${bi('tree')}See the rep portal</button>`)};
 /* ================= off we go ================= */
 S=newS();KEEP=ls.get('maystone-keep')==='1';setTheme(ls.get('maystone-theme')==='light'?'light':'dark');setHue(PAL[ls.get('maystone-hue')]?ls.get('maystone-hue'):'orange');setToday();
 (async()=>{const t=location.hash.match(/[#&]t=([a-f0-9]+)/);if(t){history.replaceState(null,'',location.pathname+location.search+'#home');SES='-';show('wait');one('h1').textContent='Logging you in';const r=await ask({action:'verify',token:t[1],session:''});SES='';if(r.ok){newSes(r.session,(r.user||{}).email);getIn();return}OUT=esc(r.net?'Can’t reach Maystone. Check your internet, then press the link in your email again.':srvSay(r.error))}

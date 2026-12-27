@@ -12,8 +12,8 @@
    It makes two tabs in the Team Portal sheet the first time it needs them: "Portal saves" (one line per press, so it can be undone and never
    counted twice) and "Portal prefs". Nothing has to be added by hand. */
 var RP_READY = 15;        // leads a rep can ring RIGHT NOW. The old page counts every open one, so 15 no-answers and they've got nobody to ring
-var RP_HOLD = 90;         // the most they can hold that are due in the next two days. Same two numbers, and the same six tries, as the fix to Receptionist.gs
-var RP_TRIES = 6;         // this many tries and nobody: left alone for two weeks
+var RP_HOLD = 90;         // the most they can hold that are due in the next two days. Same two numbers, as the fix to Receptionist.gs
+var RP_TRIES = 4;         // this many tries and nobody: left alone for two weeks
 var RP_DAYS = 36;         // how far back their own calls go (this week and the four before)
 var RP_LOG = 20000;       // lines of the Log read, same as Onboard.gs
 var RP_UNDO = 720;        // minutes a call can be undone or changed for: the rest of that day. Never once Harvey's picked the booking up
@@ -330,7 +330,7 @@ function rpOne_(me, q, lock) {
 }
 /** When they pressed it, not when it got here. A call made with no signal at 10:05 was made at 10:05. Never in the future, never more than 3 days back. */
 function rpAt_(q) { var n = Date.now(), t = Number(q.at) || n; return new Date(Math.min(n, Math.max(n - 3 * 86400000, t))); }
-/** No answer: three hours later, or 10 the next morning after 4pm. Six tries and nobody: two weeks. The same rule as Receptionist.gs, so there's only the one. */
+/** No answer: three hours later, or 10 the next morning after 4pm. Four tries and nobody (Harvey, 27 Dec 2026, it was six): two weeks. */
 function rpNext_(at, tries) { var d = new Date(at.getTime() + 3 * 3600000); if (Number(Utilities.formatDate(at, 'Europe/London', 'H')) >= 16) { d = new Date(at.getTime() + 86400000); d.setHours(10, 0, 0, 0); } if (tries >= RP_TRIES) d = new Date(at.getTime() + 14 * 86400000); return d; }
 /** Checks what they typed before anything's touched. Returns { error } or the clean version. */
 function rpCheck_(q, at) {
@@ -479,6 +479,15 @@ function rpNeeds() {
   var g = this, need = 'findUser_ offersOf_ onOffer_ rcOn_ rcSheet_ rcRows_ rcSettings_ rcPublic_ rcDigits_ leadTab_ headOf_ lastIdRowOf_ saveLead_ repTabs_ teamMap_ colour_ onbPeople_ onbStart_ onbLeadsLocked_ eventsFor_ progressFor_ hasPassword_ table_ sheet_ appendRow_ ensureSheet_ cleanEmail_ str_ sha_ log_ isStaff_ isAdmin_ limited_ userColSet_ deleteRowsList_ LEVEL ONB_STANDARD ONB_CONVOS ONB_WEEK_DAYS ONB_TRIAL_DAYS ONB_NA CLEAR_DAYS POOL_TAB OFFER_HGM CALL_LISTS_ID ADMIN_EMAIL'.split(' '), miss = need.filter(function (n) { try { return typeof g[n] === 'undefined'; } catch (e) { return true; } });
   var t = rcSheet_(true), u = sheet_('Users').getRange(1, 1, 1, sheet_('Users').getLastColumn()).getValues()[0].map(String); RC_COLS.forEach(function (c) { if (!t || t.head.indexOf(c) === -1) miss.push('AI receptionist list column: ' + c); }); ['Offers', 'Contract', 'Week start'].forEach(function (c) { if (u.indexOf(c) === -1) miss.push('Users column: ' + c); });
   var m = miss.length ? 'STOP. Missing: ' + miss.join(', ') : 'Everything it needs is there.'; Logger.log(m); return m;
+}
+/** Is everybody who's waiting to sign set up right? Looks at it the way the portal will when they log in. Changes nothing. */
+function rpStarters() {
+  var t = rcSheet_(true), rows = t ? rcRows_(t) : [], free = rows.filter(function (o) { return !cleanEmail_(o['RC rep']) && !o['RC status'] && rcDigits_(o.Phone); }).length, s = rcPublic_(rcSettings_(), false), out = [];
+  table_('Users').filter(function (u) { return u.Status === 'Active' && onbLeadsLocked_(u); }).forEach(function (u) {
+    var g = rpSignGet_(u), m = rpMe_(u); out.push(u.Name + ': offers ' + offersOf_(u).join(' + ') + ', receptionist ' + (rcOn_(u) ? 'on' : 'OFF') + ', list locked ' + m.locked + ', mobile ' + (rcDigits_(u.Phone) ? 'yes' : 'NO') + ', agreement ' + (g.ready ? 'ready, ' + g.doc.length + ' parts' : g.at ? 'signed' : 'NOT READY') + ', pass ' + m.pass.join('/') + ', leads he can see now ' + rpLeads_(u, {}, null).leads.length);
+  });
+  out.push('Leads nobody has yet: ' + free + ' of ' + rows.length, 'Tries before two weeks off: ' + RP_TRIES, 'Demo line: ' + s.demoNumber, 'Script approved: ' + s.scriptOk + ', answers approved: ' + s.answersOk, 'Script starts: ' + String(typeof s.script === 'string' ? s.script : JSON.stringify(s.script)).slice(0, 700));
+  out.push('Timers: ' + ScriptApp.getProjectTriggers().map(function (x) { return x.getHandlerFunction(); }).join(', ')); Logger.log(out.join('\n')); return out.join('\n');
 }
 /** Reads everything as the person you name and says how long each bit took. Changes nothing... unless they're on their first day, when it starts their week, so use someone settled. */
 function rpCheck() { var u = findUser_(ADMIN_EMAIL), lock = LockService.getScriptLock(), out = []; ['me', 'leads', 'calls', 'team', 'sales'].forEach(function (k) { var t = Date.now(), r = rpGet_(u, { want: [k] }, lock)[k]; out.push(k + ': ' + (r.ok ? 'fine' : 'NOT WORKING: ' + r.error) + ', ' + JSON.stringify(r).length + ' letters, ' + (Date.now() - t) + 'ms'); }); Logger.log(out.join('\n')); return out.join('\n'); }

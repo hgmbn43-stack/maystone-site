@@ -7,7 +7,7 @@
 <title>Maystone rep portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0E2036">
-<meta name="build" content="75802059349d">
+<meta name="build" content="a9fcc6c32848">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/login/icons/icon-180.png?v=2">
@@ -717,7 +717,7 @@ const FACE={Harvey:'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD//gARTGF2Y
 /* Everything in this file is made up for the draft, apart from the script, the answers,
    the demo number and the pass marks, which are the live ones. */
 
-let DEMO='',PASS=[250,50];const TRIES=6,EMAIL='harvey@maystone.uk';
+let DEMO='',PASS=[250,50];const TRIES=4,EMAIL='harvey@maystone.uk';
 
 const WEEK=['Mon','Tue','Wed','Thu','Fri','Sat'];
 const at=(h,m=0,d=0)=>d*1440+h*60+m;
@@ -2054,7 +2054,7 @@ async function pull(want,ids){const w=want.filter(k=>!busy[k]);if(!w.length||!SE
 
 /* ================= from what we know to what’s on the screen ================= */
 const pretty=p=>/^07\d{9}$/.test(p)?p.slice(0,5)+' '+p.slice(5,8)+' '+p.slice(8):/^0\d{10}$/.test(p)?/^0(2|3|8|11|1\d1)/.test(p)?p.slice(0,4)+' '+p.slice(4,7)+' '+p.slice(7):p.slice(0,5)+' '+p.slice(5,8)+' '+p.slice(8):p;
-/* the same rule as the script: three hours, or 10 the next morning after four. Six tries and nobody, two weeks. Nobody’s rung on a Sunday, so one that lands there shows on the Monday */
+/* the same rule as the script: three hours, or 10 the next morning after four. Four tries and nobody, two weeks. Nobody’s rung on a Sunday, so one that lands there shows on the Monday */
 const notSun=m=>{const d=Math.floor(m/1440);return wdOf(d)==='Sunday'?at(10,0,d+1):m};
 const nextTry=(ms,n)=>{const m=minOf(ms);if(n>=6)return notSun(m+14*1440);const d=Math.floor(m/1440),l=m-d*1440>=960,w=d+(l?1:0);return wdOf(w)==='Sunday'?at(10,0,w+1):l?at(10,0,w):m+180};
 function applyOp(q,L,C){const k=q.o+q.id;if(q.fix){const y=L.get(k);L.set(k,{...q.before,r:y?.r,v:y?.v,web:y?.web,maps:y?.maps});const i=C.findIndex(c=>sameCall(c,q.id,q.was0));if(i>=0)C.splice(i,1)}const z=L.get(k);

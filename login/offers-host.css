@@ -786,3 +786,14 @@ html[data-theme=dark] .om .dx-mbar i.ans,html[data-theme=dark] .om .dx-key i.ans
 .om .cz-upnext span{font-size:13px;color:var(--soft)}
 .om .cz-upnext span.red{color:var(--bad);font-weight:700}
 .om .cz-upnext span.hot{color:var(--accent);font-weight:700}
+
+/* clashes with the new page's own class names (27 Dec) */
+.om .gr{display:block;grid-template-columns:none;gap:0;border-top:0;padding:0}.om .gr section>p{color:inherit}.om .gr>:last-child{grid-column:auto}
+.om .bk{display:revert}.om .g{display:block}.om .g li{display:revert;grid-template-columns:none;gap:0;padding:0;border-top:0;font-size:inherit;line-height:inherit}
+.om .pt td{vertical-align:revert;padding-block:revert}.om .pt td b{font-size:inherit}.om .pt thead{display:revert}.om .pt tr:not(.no){display:revert;grid-template-columns:none;gap:0;padding:0;border-bottom:0}
+.om .sc{overflow:visible;flex:none;padding:0}.om .won>div+div{padding:0}
+.om .sm{font-size:revert;line-height:inherit;color:inherit;margin-top:0;max-width:none}
+.om .out:not(.btn){display:revert;grid-template-columns:none;gap:0;background:none;box-shadow:none}.om .out p{font-weight:inherit;padding-right:0}
+.om h1,.om h2,.om h3{text-wrap:wrap}
+.omr{margin-top:6px}
+.pg .ch.omt{margin:4px 0 18px}

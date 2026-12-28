@@ -55,11 +55,12 @@ h1,h2,h3{font-family:var(--fw);font-weight:660;text-wrap:balance}p{text-wrap:pre
 .who{display:flex;align-items:center;gap:18px;margin-top:clamp(24px,2.6vw,38px)}.who img{width:104px;height:104px;border-radius:14px;object-fit:cover;object-position:42% 22%;flex:none}.who b{display:block;font:660 19px/1.2 var(--fw);letter-spacing:-.015em}.who span{display:block;color:var(--soft);font-size:17px;line-height:1.4;margin-top:5px}
 .pts{margin-top:clamp(22px,2.4vw,34px);border-top:1px solid var(--line)}.pts li{padding:14px 0;border-bottom:1px solid var(--line);color:var(--soft)}.pts b{color:var(--ink);font-weight:650}
 .pick{background:#fff;border-radius:16px;overflow:hidden}.pick iframe{display:block;width:100%;height:690px;border:0}
+.tap{display:none;width:100%;min-height:62px;margin-top:26px;font-size:19px}
 .alt{margin-top:14px;color:var(--mut);font-size:16px}.alt a{color:var(--soft)}
 .job{color:var(--mut);font-size:16.500px;padding-block:22px;border-top:1px solid var(--line)}.job a{color:var(--soft)}
 @media(max-width:940px){.cl{grid-template-columns:1fr;gap:24px}.cl .ld{margin-top:14px}.who{margin-top:18px}.who img{width:72px;height:72px;border-radius:12px}.lft .pts{display:none}.pts.p2{display:block}.pick iframe{height:760px}}
 @media(min-width:941px){.pts.p2{display:none}}
-@media(max-width:680px){body{font-size:17px}.top{padding-block:18px;gap:18px}.logo{font-size:18px}.logo svg:not(.wm){width:32px;height:32px}.top nav{gap:18px;font-size:16px}.cl{padding-top:4px}.pick{margin-inline:calc(var(--px)*-.5)}}
+@media(max-width:680px){body{font-size:17px}.top{padding-block:18px;gap:18px}.logo{font-size:18px}.logo svg:not(.wm){width:32px;height:32px}.top nav{gap:18px;font-size:16px}.cl{padding-top:4px}.rgt{display:none}.lft .pts{display:block}.tap{display:flex}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -74,10 +75,11 @@ h1,h2,h3{font-family:var(--fw);font-weight:660;text-wrap:balance}p{text-wrap:pre
     <h1>Grab ten minutes.</h1>
     <p class="ld">Pick a time and it goes straight in my diary. I’ll ask what you sell, who buys it, and what a booked call or a sale is worth to you.</p>
     <div class="who"><img src="/assets/harvey-col-s.webp" alt="Harvey Matthews" width="540" height="518"><p><b>Harvey Matthews</b><span>I run Maystone, and it’s me you’ll be talking to.</span></p></div>
+    <a class="b go tap" href="https://calendar.app.google/1aPyxBRWnGK6B2js6">Pick a time</a>
     <ul class="pts"><li><b>You only pay for what we book or sell.</b></li><li>We start with two weeks, then <b>we both decide</b>.</li></ul>
   </div>
   <div class="rgt">
-    <div class="pick"><iframe src="https://calendar.google.com/calendar/appointments/schedules/AcZssZ2VXlZW8wWGLvdWmfBw42zOE9hz2CqXR-mcovQXA7ugKuO8d7q-r5yrFMugmxGIMxpXCQ-dOMmM?gv=true" title="Pick a time to talk to Harvey"></iframe></div>
+    <div class="pick"><iframe data-src="https://calendar.google.com/calendar/appointments/schedules/AcZssZ2VXlZW8wWGLvdWmfBw42zOE9hz2CqXR-mcovQXA7ugKuO8d7q-r5yrFMugmxGIMxpXCQ-dOMmM?gv=true" title="Pick a time to talk to Harvey"></iframe></div>
     <p class="alt">Can’t see any times? <a href="https://calendar.app.google/1aPyxBRWnGK6B2js6" target="_blank" rel="noopener">Open them in a new tab</a>.</p>
     <ul class="pts p2"><li><b>You only pay for what we book or sell.</b></li><li>We start with two weeks, then <b>we both decide</b>.</li></ul>
   </div>
@@ -85,5 +87,7 @@ h1,h2,h3{font-family:var(--fw);font-weight:660;text-wrap:balance}p{text-wrap:pre
 <div class="w"><p class="job">This page is for businesses. If you’re looking for work with us, <a href="/apply/">apply here</a>.</p></div>
 </main>
 <footer class="foot"><div class="w"><p>© 2026 Maystone Sales Group. A trading name of Harvey-George Matthews, sole trader. Near Shoreham-by-Sea, West Sussex.</p><nav aria-label="Small print"><a href="mailto:hello@maystone.uk">hello@maystone.uk</a><a href="/#called">Had a call from us?</a><a href="/#privacy">Privacy</a></nav></div></footer>
+<script>/* the calendar only loads where it's shown: phones get the button instead */
+(function(){var f=document.querySelector('.pick iframe'),m=matchMedia('(min-width:681px)');function go(){if(m.matches&&!f.src)f.src=f.getAttribute('data-src')}go();if(m.addEventListener)m.addEventListener('change',go)})()</script>
 </body>
 </html>

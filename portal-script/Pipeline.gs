@@ -144,17 +144,51 @@ function pipeLinkSave_(me, req) {
      if (kind === 'apply' && n === 0) { try { applyConfirm_(f, email, phone); } catch (err) { log_('system', 'apply confirm failed', err.message); } }
    Sent as the script owner (harvey@maystone.uk), replies come back to Harvey. Plain text, no links, no claims. */
 function applyConfirm_(f, email, phone) {
-  var first = String(f.first || '').trim().slice(0, 60) || 'there';
-  var m = String(f.note || '').match(/\bMS-[A-Z2-9]{5}\b/), ref = m ? m[0] : '';
-  var subject = 'Your Maystone application' + (ref ? ' (' + ref + ')' : '');
-  var body = 'Hi ' + first + ',\n\n'
-    + 'Thanks for applying to Maystone. Your application is in and we\'ll read it ourselves.\n\n'
-    + 'If it looks like a fit, we\'ll call you on ' + phone + ' for a quick chat about how it all works.\n\n'
-    + (ref ? 'Your reference is ' + ref + ' if you need it.\n\n' : '')
-    + 'Speak soon,\nHarvey\nMaystone Sales Group';
-  GmailApp.sendEmail(email, subject, body, { name: 'Harvey at Maystone', replyTo: ADMIN_EMAIL });
+  var first = applyFirst_(f.first), m = String(f.note || '').match(/\bMS-[A-Z2-9]{5}\b/), ref = m ? m[0] : '';
+  // 29 Dec 2026, Harvey's wording. It used to say "we'll call you", so people waited for a call instead of saving a seat.
+  applySend_(email, 'Your Maystone application' + (ref ? ' (' + ref + ')' : ''), ['Hi ' + first + ',',
+    'Thanks for applying to Maystone. Your application\'s in.', 'The next step is one of our live sessions. It\'s free, takes about an hour, and you can ask us anything.', null,
+    'If you\'ve already saved your seat, you\'re sorted. Any questions, just reply to this.', 'Harvey\nMaystone Sales Group']);
   log_(email, 'apply', 'confirmation sent');
 }
+function applyFirst_(n) { var w = String(n || '').trim().split(/\s+/)[0] || ''; return w ? w.charAt(0).toUpperCase() + w.slice(1, 30) : 'there'; }
+/** Plain and simple, so it lands like a normal email. null in the list is where the link to the sessions goes. */
+function applySend_(to, subject, L) {
+  var U = 'https://maystone.uk/webinar/', E = function (x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'); };
+  GmailApp.sendEmail(to, subject, L.map(function (x) { return x === null ? 'Pick a day here: ' + U : x; }).join('\n\n'), { name: 'Harvey at Maystone', replyTo: ADMIN_EMAIL,
+    htmlBody: '<div style="font:400 16px/1.55 Helvetica,Arial,sans-serif;color:#22364C;max-width:560px">' + L.map(function (x) { return '<p style="margin:0 0 16px">' + (x === null ? '<a href="' + U + '" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#0E2036;color:#F8F6F2;font-weight:700;text-decoration:none">Pick a day</a>' : E(x)) + '</p>'; }).join('') + '</div>' });
+}
+
+/* ---------------- Applied, but hasn't saved a seat (29 Dec 2026, Harvey: "set something up so that never happens again") ----------------
+   Goes round with the calendar sync (rpCalSync, every 15 minutes). Only people who applied after it was switched on.
+     1. The next day (20 hours or more after they applied, 10am to 6pm): one email, once.
+     2. Two days after they applied, still no seat: Harvey's phone buzzes, once, so he can message them.
+   Written on their history first (seat_reminder, harvey_told), so nobody gets it twice. Stops the moment they save a seat, move stage, or are marked as left.
+   Off: set APPLY_CHASE to false and save. applyChaseDry says who's due and sends nothing. */
+var APPLY_CHASE = true, APPLY_FROM = '2026-12-29T19:00:00Z';
+function applyChaseDue_(p, ev, now) {
+  var age = (now - Date.parse(p.created_at)) / 3600000, h = Number(Utilities.formatDate(new Date(now), 'Europe/London', 'H')), had = function (t) { return ev.some(function (e) { return e.pipeline_id === p.id && e.type === t; }); };
+  if (p.stage !== 'applied' || p.booking_at || p.login_at || !p.email || Date.parse(p.created_at) < Date.parse(APPLY_FROM)) return null;
+  if (age >= 48 && h >= 9 && h < 20 && !had('harvey_told')) return 'harvey_told';
+  if (age >= 20 && age < 24 * 7 && h >= 10 && h < 18 && !had('seat_reminder')) return 'seat_reminder';
+  return null;
+}
+function applyChase_(now, dry) {
+  if (!APPLY_CHASE && !dry) return [];
+  var L = pipeGet_('pipeline_people?select=id,name,email,stage,booking_at,login_at,created_at&status=eq.active&stage=eq.applied&booking_at=is.null&created_at=gte.' + new Date(Math.max(Date.parse(APPLY_FROM), now - 14 * 86400000)).toISOString() + '&order=created_at.asc&limit=40');
+  if (!L.length) return [];
+  var ev = pipeGet_('pipeline_events?select=pipeline_id,type&type=in.(seat_reminder,harvey_told)&pipeline_id=in.(' + L.map(function (p) { return p.id; }).join(',') + ')&limit=1000'), out = [];
+  L.forEach(function (p) {
+    var k = applyChaseDue_(p, ev, now); if (!k) return; out.push(k + ' ' + p.name); if (dry) return;
+    if (sbFetch_('POST', 'pipeline_events', [{ pipeline_id: p.id, type: k, source: 'portal', details: {} }], { Prefer: 'return=minimal' }).code >= 300) return;   // couldn't write it down: send nothing, try again next time
+    var first = applyFirst_(p.name);
+    if (k === 'harvey_told') pushQueue_().appendRow([new Date(now), ADMIN_EMAIL, rpText_(first + ' still hasn\'t saved a seat'), 'Applied two days ago. Give them a message, it\'s written for you.', SITE_LOGIN + '#pipeline', false, '']);
+    else applySend_(p.email, 'Pick a day for your live session', ['Hi ' + first + ',', 'You applied to Maystone but haven\'t picked a day yet.', 'The next step is one of our live sessions. It\'s free, takes about an hour, and you can ask us anything.', null, 'If it\'s not for you any more, that\'s fine, just reply and say.', 'Harvey\nMaystone Sales Group']);
+  });
+  if (out.length && !dry) log_('system', 'applied, no seat', out.map(function (x) { return x.split(' ')[0]; }).join(', '));
+  return out;
+}
+function applyChaseDry() { Logger.log('Due now: ' + (applyChase_(Date.now(), true).join(' | ') || 'nobody')); }
 
 /* Editor test: sends the confirmation to Harvey's own inbox only, so he can see it. */
 function applyConfirmTest() {

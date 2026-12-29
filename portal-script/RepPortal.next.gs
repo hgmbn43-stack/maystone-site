@@ -686,6 +686,7 @@ function rpSeatTell_(seats, now) {
 }
 /** Every 15 minutes: the live sessions and Harvey's call-backs, kept in step in his calendar. Also puts in any booking that didn't get there. */
 function rpCalSync() {
+  try { applyChase_(Date.now()); } catch (e) { log_('system', 'seat reminder failed', String(e && e.message || e).slice(0, 200)); }   // applied, no seat (Pipeline.gs, 29 Dec)
   var cal = rpCal_(), now = Date.now(), to = now + 21 * 86400000, want = {}, said = { added: 0, removed: 0, kept: 0, notes: [] };
   try {   // live sessions, off the same list the website shows
     var w = JSON.parse(UrlFetchApp.fetch(PIPE_HOOK.split('?')[0] + '?src=webinar-info', { muteHttpExceptions: true }).getContentText()), meet = '';

@@ -2700,20 +2700,20 @@ async function chGet(){if(CH.busy||!SES)return;CH.busy=1;const first=!CH.got,fk=
   if(CH.me&&CH.me!==r.me){Object.assign(CH,{msgs:[],since:0,seen:null,d:{},o:'all',got:0,me:r.me});return chGet()}
   Object.assign(CH,{me:r.me,boss:r.all?1:0,b2:r.b2?1:0,rooms:r.rooms||[],help:r.help==='all'?'*':(r.help||''),test:r.test?1:0,err:''});
   if(r.folk){CH.folk={};r.folk.forEach(p=>CH.folk[p.k]=p);CH.fat=Date.now();chPics()}
-  const key=m=>m.at+m.f,idx=new Map(CH.msgs.map((m,i)=>[key(m),i]));let add=0,chg=0;
+  const key=m=>m.at+'|'+m.f;{const sn=new Set();CH.msgs=CH.msgs.filter(m=>{const k=key(m);if(sn.has(k))return false;sn.add(k);return true})}const idx=new Map(CH.msgs.map((m,i)=>[key(m),i]));let add=0,chg=0;
   (r.msgs||[]).forEach(m=>{const i=idx.get(key(m));if(i==null){CH.msgs.push(m);add++}else{CH.msgs[i]=m;chg++}CH.since=Math.max(CH.since,m.at,m.e||0)});
   if(add)CH.msgs.sort((a,b)=>a.at-b.at);if(r.msgs&&r.msgs.length)CH.since=Math.max(CH.since,...r.msgs.map(m=>m.at));
   if(first){CH.got=1;if(!jget('mp.chat.'+CH.me)){const s={};chAllIds().forEach(i=>s[i]=chLast(i));CH.seen=s;jset('mp.chat.'+CH.me,s)}if(page==='chat')chShow();else rail(SUBS[page]||page)}else if(add||chg)chPaint()}
 async function chSend(){const id=CH.o,i=$('cht'),x=(i?i.value:'').trim(),b=one('#chf .b');if(!x||!chCan(id)||CH.snd)return;CH.snd=1;if(b)b.disabled=true;
   const to=chRoomId(id)?id:chHelp(id)?(id===CH.help&&!CH.b2?'help':id):chTo(id),r=await ask({action:'rpSay2',to,text:x});CH.snd=0;if(b)b.disabled=false;
-  if(!r||!r.ok){toast((r&&r.error)||'That didn’t send. Try again.');return}CH.msgs.push({at:r.at,f:r.f,t:r.t,x:r.x});CH.since=Math.max(CH.since,r.at);CH.d[id]='';chRead(id);if(page==='chat'&&CH.o===id){const i2=$('cht');if(i2)i2.value='';const l=one('.chl');if(l)l.innerHTML=chList();$('chm').innerHTML=chMsgs(id);chEnd();if(i2)i2.focus({preventScroll:true})}}
+  if(!r||!r.ok){toast((r&&r.error)||'That didn’t send. Try again.');return}if(!CH.msgs.some(m=>m.at===r.at&&m.f===r.f))CH.msgs.push({at:r.at,f:r.f,t:r.t,x:r.x});CH.since=Math.max(CH.since,r.at);CH.d[id]='';chRead(id);if(page==='chat'&&CH.o===id){const i2=$('cht');if(i2)i2.value='';const l=one('.chl');if(l)l.innerHTML=chList();$('chm').innerHTML=chMsgs(id);chEnd();if(i2)i2.focus({preventScroll:true})}}
 async function chEdSave(f){const at=Number(f.dataset.at),i=f.querySelector('input'),x=(i?i.value:'').trim(),m=CH.msgs.find(q=>q.at===at&&q.f===CH.me);if(!m||!x)return;if(x===m.x){CH.ed=0;chPaint();return}
   const b=f.querySelector('.b');if(b)b.disabled=true;const r=await ask({action:'rpEdit',at,text:x});if(!r||!r.ok){if(b)b.disabled=false;toast((r&&r.error)||'That didn’t save. Try again.');return}
-  m.x=r.x;if(r.e){m.e=r.e;CH.since=Math.max(CH.since,r.e)}CH.ed=0;chPaint();toast('Changed. Nobody’s buzzed for an edit.')}
+  CH.msgs.forEach(q=>{if(q.at===at&&q.f===CH.me){q.x=r.x;if(r.e)q.e=r.e}});if(r.e)CH.since=Math.max(CH.since,r.e);CH.ed=0;chPaint();toast('Changed. Nobody’s buzzed for an edit.')}
 Object.assign(A,{chopen(d){CH.o=d.i;CH.v='conv';CH.t='chats';CH.ed=0;chShow(1)},chdm(d){CH.o=[CH.me,d.i].sort().join('~');CH.v='conv';CH.t='chats';CH.ed=0;chShow(1)},chlist(){CH.v='list';CH.ed=0;chShow()},chtab(d){CH.t=d.i;CH.v='list';chShow();const b=one(`[data-a=chtab][data-i=${d.i}]`);if(b)b.focus({preventScroll:true})},
   ched(d){CH.ed=Number(d.i);CH.rmq=0;chPaint();const i=$('che-'+d.i);if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},chedx(){CH.ed=0;chPaint()},
   chso(d){CH.so[d.i]=!CH.so[d.i];chPaint()},
-  async chrm(d,t){const at=Number(d.i);if(CH.rmq!==at){CH.rmq=at;chPaint();setTimeout(()=>{if(CH.rmq===at){CH.rmq=0;chPaint()}},5000);return}CH.rmq=0;if(t)t.disabled=true;const r=await ask({action:'rpDel',at});if(!r||!r.ok){toast((r&&r.error)||'That didn’t work. Try again.');chPaint();return}const m=CH.msgs.find(q=>q.at===at);if(m){m.rm=1;CH.since=Math.max(CH.since,r.rm||0)}chPaint();toast('Removed. It’s kept on the sheet.')}});
+  async chrm(d,t){const at=Number(d.i);if(CH.rmq!==at){CH.rmq=at;chPaint();setTimeout(()=>{if(CH.rmq===at){CH.rmq=0;chPaint()}},5000);return}CH.rmq=0;if(t)t.disabled=true;const r=await ask({action:'rpDel',at});if(!r||!r.ok){toast((r&&r.error)||'That didn’t work. Try again.');chPaint();return}CH.msgs.forEach(q=>{if(q.at===at)q.rm=1});CH.since=Math.max(CH.since,r.rm||0);chPaint();toast('Removed. It’s kept on the sheet.')}});
 document.addEventListener('submit',e=>{if(e.target.id==='chf'){e.preventDefault();chSend()}else if(e.target.classList&&e.target.classList.contains('che')){e.preventDefault();chEdSave(e.target)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&CH.ed&&e.target.closest&&e.target.closest('.che')){CH.ed=0;chPaint()}});
 document.addEventListener('input',e=>{if(e.target.id==='cht')CH.d[CH.o]=e.target.value;if(e.target.id==='chq'){CH.f=e.target.value;const p=$('chpl');if(p)p.innerHTML=chPeople()}});
@@ -2967,7 +2967,7 @@ addEventListener('hashchange',()=>{const t=location.hash.match(/[#&]t=([a-f0-9]{
 .chwas{display:grid;gap:3px;margin:4px 0;padding:8px 10px;border-radius:10px;background:var(--raise);font-size:14px;color:var(--soft)}.chwas span:last-child{font-size:12px;color:var(--mut)}
 .chrm{color:var(--mut);font-style:italic}.chrm s{opacity:.7}.chrm span{font-size:13px}
 .che{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0}.che input{flex:1;min-width:180px;min-height:42px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line2);background:var(--panel);color:var(--ink);font:inherit}.che .b{min-height:42px;padding:0 14px}
-.crtest{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;background:#7A3CC2;color:#fff;font-size:13px;font-weight:650;padding:6px 12px;border-radius:999px;white-space:nowrap;pointer-events:none}@media(min-width:681px){.crtest{bottom:14px}}
+.crtest{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:80;background:#7A3CC2;color:#fff;font-size:13px;font-weight:650;padding:6px 12px;border-radius:999px;white-space:nowrap;pointer-events:none}
 </style>
 <p class="crtest" aria-hidden="true">Test copy · chat rooms · goes to a test tab</p></body>
 </html>

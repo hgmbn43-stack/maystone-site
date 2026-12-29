@@ -10,7 +10,7 @@
 var LIMITED = ['kamronmirgajadhar@gmail.com'];
 var LIMITED_READS = ['me', 'teamMap', 'module', 'slide', 'leads', 'leadSeen', 'callbacks', 'adminPreviews', 'adminOverview', 'closerList', 'closerLead',
   'academy', 'academyModule', 'academyAdmin', 'cz2Who', 'cz2List', 'cz2Lead', 'cz2Stats'];
-var LIMITED_WRITES = ['adminSaveUser', 'adminSendLink', 'teamMapSetUnder', 'cz2Approve',
+var LIMITED_WRITES = ['adminSaveUser', 'adminSendLink', 'adminCopyLink', 'teamMapSetUnder', 'cz2Approve',
   'logout', 'setPassword', 'markDone', 'academyStart', 'academyMark', 'academySubmit', 'pushId', 'pushTest'];
 function limited_(u) { return !!u && LIMITED.indexOf(cleanEmail_(u.Email)) !== -1; }
 /** '' = allowed. Also trims what a limited manager may set on a login. */

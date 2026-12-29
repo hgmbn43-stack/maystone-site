@@ -17,6 +17,7 @@ var FROM_NAME = 'Maystone';
 var CALL_LISTS_ID = '1QWrKee1Li45r1Zw2YcIV4XMSUyC-oFueAx4wWglWoEQ';
 var CL = { id: 1, biz: 2, outcome: 10, link: 13, pkg: 18, paid: 19 };   // Call Lists columns (A, B, J, M, R, S)
 var LINK_MINUTES = 30;
+var FIRST_LINK_DAYS = 7;          // a link somebody at Maystone sends a rep (29 Dec 2026). One they ask for themselves is still LINK_MINUTES
 var SESSION_DAYS = 30;
 var CLEAR_DAYS = 14;                                                   // refund window before a sale clears
 
@@ -81,6 +82,7 @@ function doPost(e) {
     if (a === 'adminOverview') return json_(adminOverview_());
     if (a === 'adminSaveUser') return json_(adminSaveUser_(me, req.user || {}, !!req.invite));
     if (a === 'adminSendLink') return json_(adminSendLink_(me, req.email));
+    if (a === 'adminCopyLink') return json_(adminCopyLink_(me, req.email));
     if (a === 'adminSetPassword') return json_(adminSetPassword_(me, req.email, req.password));
     if (a === 'adminSavePartner') return json_(adminSavePartner_(me, req.partner || {}));
     if (a === 'adminAddSale') return json_(adminAddSale_(me, req.sale || {}));
@@ -320,16 +322,22 @@ function requestLink_(email) {
   return generic;
 }
 
-function sendLoginLink_(u, welcome) {
+/** Makes a login link that works once. long = lasts FIRST_LINK_DAYS, and only ever for reps, never an Admin or Manager login. */
+function longLink_(u) { return u.Role !== 'Admin' && u.Role !== 'Manager'; }
+function makeLink_(u, long) {
   var token = randomToken_();
-  appendRow_('Links', [sha_(token), u.Email, new Date(Date.now() + LINK_MINUTES * 60000), '']);
-  var link = SITE_LOGIN + '#t=' + token;
+  appendRow_('Links', [sha_(token), u.Email, new Date(Date.now() + (long ? FIRST_LINK_DAYS * 1440 : LINK_MINUTES) * 60000), '']);
+  return SITE_LOGIN + '#t=' + token;
+}
+function sendLoginLink_(u, welcome, long) {
+  long = !!long && longLink_(u);
+  var link = makeLink_(u, long);
   var first = String(u.Name || '').split(' ')[0] || 'there';
   var subject = welcome ? 'Welcome to Maystone – your login' : 'Your Maystone login link';
   var intro = welcome
     ? 'Hi ' + first + ',\n\nWelcome to Maystone Sales Group. Your rep login is ready. Tap the link below to log in and see your training, your numbers and the leaderboard.'
     : 'Hi ' + first + ',\n\nHere is your Maystone login link.';
-  var body = intro + '\n\n' + link + '\n\nThe link works once, for ' + LINK_MINUTES + ' minutes. Next time, go to ' + SITE_LOGIN + ' and enter your email to get a new one.\n\nIf you didn\'t ask for this, you can ignore this email.\n\nMaystone Sales Group';
+  var body = intro + '\n\n' + link + (long ? '\n\nThe link works once, and lasts ' + FIRST_LINK_DAYS + ' days. Pick a password when you\'re in. After that, log in any time at ' + SITE_LOGIN + ' with your email and password.\n\nIf you' : '\n\nThe link works once, for ' + LINK_MINUTES + ' minutes. Next time, go to ' + SITE_LOGIN + ' and enter your email to get a new one.\n\nIf you') + ' didn\'t ask for this, you can ignore this email.\n\nMaystone Sales Group';
   var opts = { name: FROM_NAME };
   try { if (GmailApp.getAliases().indexOf(FROM_ALIAS) !== -1) opts.from = FROM_ALIAS; } catch (e) {}
   GmailApp.sendEmail(u.Email, subject, body, opts);
@@ -536,7 +544,7 @@ function adminSaveUser_(me, d, invite) {
   log_(me.Email, isNew ? 'added login' : 'updated login', email + ' · ' + role + ' · ' + status);
   var shared = [];
   if (isNew && status === 'Active') shared = shareTraining_(email, role);
-  if (invite && status === 'Active') sendLoginLink_(findUser_(email), isNew);
+  if (invite && status === 'Active') sendLoginLink_(findUser_(email), isNew, true);
   var out = adminOverview_();
   out.message = (isNew ? 'Login created for ' + name + '.' : 'Saved.') + (madeTab ? ' Call list tab "' + madeTab + '" made.' : '') + (invite && status === 'Active' ? ' Login email sent to ' + email + '.' : '') +
                 (shared.length ? ' Shared ' + shared.length + ' training file' + (shared.length === 1 ? '' : 's') + '.' : '');
@@ -558,8 +566,18 @@ function adminSendLink_(me, email) {
   if (!u) return { ok: false, error: 'No login with that email.' };
   if (u.Status !== 'Active') return { ok: false, error: 'That login is ' + u.Status + '. Set it to Active first.' };
   if (!isAdmin_(me) && (u.Role === 'Admin' || u.Role === 'Manager') && cleanEmail_(u.Email) !== me.Email) return { ok: false, error: 'Only Harvey can do that.' };
-  sendLoginLink_(u, false);
+  sendLoginLink_(u, false, true);
   return { ok: true, message: 'Login link sent to ' + u.Email + '.' };
+}
+/** The same link, handed back so Harvey or Kameron can send it on WhatsApp. Reps' logins only. */
+function adminCopyLink_(me, email) {
+  var u = findUser_(email);
+  if (!u) return { ok: false, error: 'No login with that email.' };
+  if (u.Status !== 'Active') return { ok: false, error: 'That login is ' + u.Status + '. Set it to Active first.' };
+  if (!longLink_(u)) return { ok: false, error: 'Links to copy are only for reps. Email that one instead.' };
+  var link = makeLink_(u, true);
+  log_(me.Email, 'login link copied for', u.Email);
+  return { ok: true, link: link, days: FIRST_LINK_DAYS };
 }
 
 function adminSavePartner_(me, d) {

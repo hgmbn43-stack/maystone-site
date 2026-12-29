@@ -186,7 +186,7 @@ function dbSchema() {
 /** Leads keep being copied (sheet -> database) every 10 min after the people switch: leads + Nuvora (upserts only, never deletes)
     and new lead lines from the portal Log -> lead_events. People are NOT copied (the database owns them now). */
 function dbLeadsMirror() {
-  var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
+  var busy = CacheService.getScriptCache(); if (busy.get('dbm_busy')) return; busy.put('dbm_busy', '1', 420);   // NOT the script lock (29 Dec 2026): this takes over a minute, and every save in the portal waits on that
   try {
     SB_QUIET = true;
     var b = sbBuildLeads_(), d = dbLeadsDrift_(b.rows);
@@ -195,7 +195,7 @@ function dbLeadsMirror() {
     try { dbCopyExtras(); } catch (e2) { dbWarn_('extras copy', e2); }
     dbDriftNote_(d);
   } catch (e) { dbWarn_('leads mirror', e); }
-  finally { lock.releaseLock(); }
+  finally { busy.remove('dbm_busy'); }
 }
 function installDbLeadsMirror() {
   if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'dbLeadsMirror'; })) { Logger.log('already on'); return; }

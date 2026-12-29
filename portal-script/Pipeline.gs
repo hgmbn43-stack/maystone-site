@@ -40,8 +40,9 @@ function pipeList_(me) {
   var funnel = []; try { funnel = pipeGet_('pipeline_funnel?select=step,visits,visits_7d'); } catch (e) {}   // application drop-off
   var webinar = null; try { webinar = pipeWebinar_(me); } catch (e) {}
   var week1 = {}; try { week1 = onbWeek1_(people); } catch (e) {}   // first-week calls, conversations, checks (Onboard.gs, 24 Dec)
+  var steps = {}; try { steps = rpSteps_(people); } catch (e) {}   // how far each new person has got (RepPortal.gs, 29 Dec)
   var checks = []; try { checks = onbChecks_(); } catch (e) {}   // webinar connection panel (20 Dec)
-  return { ok: true, people: people, events: events, stats: stats, links: links, clicks: clicks, funnel: funnel, webinar: webinar, week1: week1, checks: checks, stages: PIPE_STAGES, at: new Date().toISOString() };
+  return { ok: true, people: people, events: events, stats: stats, links: links, clicks: clicks, funnel: funnel, webinar: webinar, week1: week1, steps: steps, checks: checks, stages: PIPE_STAGES, at: new Date().toISOString() };
 }
 
 /* Webinar connection (20 Dec 2026). The webinar page (Kameron's Base44 app) POSTs to the pipeline-hook with ?src=webinar

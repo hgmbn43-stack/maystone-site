@@ -470,9 +470,25 @@ function rpPrefs_(email) { var sh = SpreadsheetApp.getActive().getSheetByName(RP
 function rpSavePrefs_(me, q) {
   var email = cleanEmail_(me.Email), had = rpPrefs_(email), p = had.prefs, n = q.prefs || {};
   if (n.goal !== undefined) p.goal = Math.max(50, Math.min(1500, Math.round(Number(n.goal)) || 300));
-  if (n.tour) p.tour = 1;   // seen the tour, or skipped it
+  if (n.tour && p.tour !== 'done') p.tour = n.tour === 'done' || n.tour === 'skip' ? n.tour : 1;   // got to the end, or skipped it. 1 is from before 29 Dec, when it didn't say which
   var sh = rpTab_(RP_PREFS, RP_PREFS_HEAD); if (had.row) sh.getRange(had.row, 2, 1, 2).setValues([['\'' + JSON.stringify(p), new Date()]]); else sh.appendRow([email, '\'' + JSON.stringify(p), new Date()]);
   return { ok: true, prefs: p };
+}
+
+/* ---------------- How far each new person has got (29 Dec 2026, Harvey: "okay add that") ----------------
+   For the Pipeline: link sent, logged in, password, tutorial, signed. The first call comes from the first week's numbers (Onboard.gs).
+   Reads only. { email: { link, in, pw, tour, tourAt, sign, signAt, wait } }, times in ms, 0 when it hasn't happened. */
+function rpSteps_(people) {
+  var out = {}, ss = SpreadsheetApp.getActive(), ms = function (v) { var t = v ? new Date(v).getTime() : 0; return isNaN(t) ? 0 : t; },
+    rows = function (n, w, most) { var sh = ss.getSheetByName(n), l = sh ? sh.getLastRow() : 0; if (l < 2) return []; var from = Math.max(2, l - most + 1); return sh.getRange(from, 1, l - from + 1, w).getValues(); };
+  people.forEach(function (p) { var e = cleanEmail_(p.email); if (e && p.login_at) out[e] = { link: 0, in: 0, pw: 0, tour: '', tourAt: 0, sign: 0, signAt: 0, wait: 0 }; });
+  if (!Object.keys(out).length) return out;
+  table_('Users').forEach(function (u) { var o = out[cleanEmail_(u.Email)]; if (!o) return; o.in = ms(u['Last login']); o.sign = /^waiting$/i.test(String(u.Contract || '').trim()) ? 0 : 1; });
+  rows('Passwords', 4, 5000).forEach(function (r) { var o = out[cleanEmail_(r[0])]; if (o && r[1]) o.pw = ms(r[3]) || 1; });
+  rows(RP_PREFS, 3, 5000).forEach(function (r) { var o = out[cleanEmail_(r[0])], t; if (!o) return; try { t = JSON.parse(r[1]).tour; } catch (e) {} if (t) { o.tour = t === 'done' || t === 'skip' ? t : 'seen'; o.tourAt = ms(r[2]); } });
+  rows('Log', 4, 8000).forEach(function (r) { var a = String(r[2]), o = a === 'welcome link sent' || a === 'login link sent' ? out[cleanEmail_(r[1])] : a === 'login link copied for' ? out[cleanEmail_(r[3])] : null; if (o) o.link = Math.max(o.link, ms(r[0])); });
+  if (typeof rsRows_ === 'function') rsRows_().forEach(function (r) { var o = out[cleanEmail_(r.email)]; if (o) { o.signAt = ms(r.at); o.wait = r.ok ? 0 : 1; } });
+  return out;
 }
 
 /* ================= run these from the editor ================= */

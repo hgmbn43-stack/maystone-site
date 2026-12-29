@@ -60,6 +60,7 @@ function crWhere_(t) { var h = crHelpOf_(t); if (h) return 'help:' + rpChatKey_(
 function crRoomId_(t) { return t === 'all' || t === 'ann' || t === 'wins' || /^offer:/.test(t); }
 
 function crRead_(me, req) {
+  if (req.asrep && isAdmin_(me) && typeof rpAsRep_ === 'function') me = rpAsRep_(me);   // Harvey's "See the rep portal": the chat as a rep sees it
   var mine = cleanEmail_(me.Email), boss = isAdmin_(me), b2 = crBoss_(me), since = Number(req.since) || 0, c = CacheService.getScriptCache();
   var out = { ok: true, me: rpChatKey_(mine), all: boss, b2: b2, partner: crPartner_(me), test: CR_TEST, now: Date.now(), msgs: [],
     rooms: CR_ROOMS.filter(function (r) { return r.on && crSees_(me, r); }).map(function (r) { return { id: r.id, n: r.n, d: r.d, post: crCanPost_(me, r) }; }) };

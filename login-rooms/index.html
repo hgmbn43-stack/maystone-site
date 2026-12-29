@@ -2876,9 +2876,9 @@ const menu8=menu;menu=function(){menu8();if(!ST9())return;const bar=[...all('#tb
    Harvey's menu → "See the rep portal". This tab only, until he presses Back to yours. The page is told he's not staff;
    the server still knows it's him, so nothing gets dealt to him and his own list is the one he sees */
 const ASR=()=>{try{return sessionStorage.getItem('mp.asrep')==='1'}catch(e){return false}},asrFix=m=>{if(m&&typeof m==='object'){m.staff=false;m.admin=false;m.limited=false;m.staffInfo=null}};
-if(ASR()){const ask9=ask,ASRW=/^(rpDemo|rpSay|rpPic|rpBookSave|rpBookCancel|rpSign|setPassword|pushId|pushTest)$/;let asrT=0;const asrSay=()=>{if(Date.now()-asrT>8000){asrT=Date.now();toast('Rep view: nothing you press here is saved.')}};
+if(ASR()){const ask9=ask,ASRW=/^(rpDemo|rpSay|rpSay2|rpEdit|rpDel|rpPic|rpBookSave|rpBookCancel|rpSign|setPassword|pushId|pushTest)$/;let asrT=0;const asrSay=()=>{if(Date.now()-asrT>8000){asrT=Date.now();toast('Rep view: nothing you press here is saved.')}};
   ask=async function(b,ms){if(b&&b.action==='rpDo'){asrSay();return{ok:true,who:UID,done:(b.ops||[]).map(o=>({op:o.op,ok:true}))}}if(b&&ASRW.test(b.action||'')){asrSay();return{ok:false,error:'Rep view: nothing gets saved here.'}}
-    const r=await ask9(b&&b.action==='rpGet'?{...b,asrep:1}:b,ms);if(r&&r.me)asrFix(r.me);return r};
+    const r=await ask9(b&&(b.action==='rpGet'||b.action==='rpChat2')?{...b,asrep:1}:b,ms);if(r&&r.me)asrFix(r.me);return r};
   const setUid9=setUid;setUid=function(e){setUid9(e);if(DB&&DB.me)asrFix(DB.me);const w=jget('mp.who');if(w&&w.staff)jset('mp.who',{...w,staff:0})};
   const w0=jget('mp.who');if(w0&&w0.staff)jset('mp.who',{...w0,staff:0});
   addEventListener('DOMContentLoaded',()=>{});document.body.insertAdjacentHTML('beforeend',`<div id="asr" style="position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:90;display:flex;gap:10px;align-items:center;background:#CC4A19;color:#fff;padding:6px 8px 6px 14px;border-radius:999px;font-size:14px;font-weight:650;box-shadow:0 4px 14px rgba(0,0,0,.3)">Rep view<button type="button" data-a="asrepx" style="background:#fff;color:#142D4C;border:0;border-radius:999px;padding:5px 12px;font:inherit;cursor:pointer">Back to yours</button></div>`)}

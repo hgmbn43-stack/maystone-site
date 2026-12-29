@@ -30,6 +30,7 @@ function rp_(me, a, req, lock) {
   if (a === 'rpNumbers') return rpNumbers_(me);
   if (a === 'rpChat') return rpChat_(me, req);
   if (a === 'rpSay') return rpSay_(me, req, lock);
+  if (a === 'rpChat2' || a === 'rpSay2' || a === 'rpEdit' || a === 'rpDel') return crRoute_(me, a, req, lock);   // ChatRooms.gs (29 Dec, test copy)
   if (a === 'rpDemo') return rpDemo_(me, req);
   if (a === 'rpBook') return rpBook_(me);
   if (a === 'rpBookSave') return rpBookSave_(me, req, lock);

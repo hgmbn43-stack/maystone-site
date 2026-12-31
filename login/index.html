@@ -7,7 +7,7 @@
 <title>Maystone rep portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0E2036">
-<meta name="build" content="f5a024746cb7">
+<meta name="build" content="ec42f2d534ab">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/login/icons/icon-180.png?v=2">
@@ -2789,7 +2789,7 @@ const phDraw=()=>{if(TR.on)trDraw();if(S.box==='phone'&&$('bx').open)box('phone'
 BOX.phone=()=>{const c=PH.card();return`<h2>${c.t}</h2><div class="phv">${c.v}</div><p>${c.b}</p><div class="row">${c.x||''}<button class="b" data-a="shut">Done</button></div>`};
 A.phadd=async()=>{const e=PH.ev;if(!e)return;PH.ev=null;try{e.prompt();const c=await e.userChoice;if(c&&c.outcome==='accepted')PH.done=1}catch(x){}phDraw()};
 const TOUR=[
-  {go:'home',big:1,t:()=>`Welcome in, ${esc(me1())}`,b:()=>'Eight quick steps and you’re ready to go.',v:()=>trSix('go'),n:'Start'},
+  {go:'home',big:1,t:()=>`Welcome in, ${esc(me1())}`,b:()=>`${trL().length===8?'Eight':'Seven'} quick steps and you’re ready to go.`,v:()=>trSix('go'),n:'Start'},
   {go:'home',hi:'.who,.bar [data-a=menu]',t:()=>DB.me.pic?'That’s your picture sorted':'Put a face to your name',b:()=>DB.me.pic?'The team can see who you are now.':'So the team knows who you are.',v:()=>trRow(picH(myPic(),S.me.ini),trFull(),'This is how the team sees you'),x:()=>DB.me.pic?'':'<button class="b" data-a="box" data-i="pic">Add a picture</button>'},
   {go:'home',hi:'.trcd',if:()=>S.trial,t:()=>'Pass your trial',b:()=>locked()?'The 7 days start when your call list opens. When you ring is up to you.':'When you ring is up to you.',v:()=>`<div class="tnm"><span><b>${PASS[0]}</b>calls</span><span><b>${PASS[1]}</b>proper conversations</span><span><b>7</b>days</span></div>`},
   {go:'calls',hi:()=>trNav('calls'),t:()=>'Ring from your call list',b:()=>'Press Call, read your script, then press what happened.'+(locked()?' Try one on somebody made up.':''),v:()=>`<div class="tch"><i class="cl0">${ic('phone')||''}Call</i><i>No answer</i><i>Call back</i><i>Not interested</i><i class="on">Booked in</i></div>`,x:()=>'<button class="b o" data-a="prac">Practice call</button>'},
@@ -2813,7 +2813,7 @@ addEventListener('resize',()=>{if(TR.on)trDraw()});addEventListener('scroll',()=
 function trGo(i,f){TR.i=i;const k=trL()[Math.max(0,Math.min(trL().length-1,i))];if(location.hash!=='#'+k.go)location.hash=k.go;else if(page!==k.go)route();trDraw();if(f){const h=one('#tour h2');if(h)h.focus({preventScroll:true})}}
 /* seen it or skipped it: remembered on their login, so it doesn’t come back on their other phone */
 function trStop(how){TR.on=0;trDraw();jset(trK(),1);const had=(DB.me.prefs||{}).tour;if(!had||(how==='done'&&had!=='done'))put({do:'prefs',prefs:{tour:how==='done'?'done':'skip',...(S.goal?{goal:S.goal}:{})}})}
-const trDue=()=>S.ready&&DB&&DB.me&&!DB.me.staff&&S.trial&&(locked()||S.stage==='one')&&!jget(trK())&&!(DB.me.prefs||{}).tour;
+const trDue=()=>S.ready&&DB&&DB.me&&!DB.me.staff&&(S.trial?locked()||S.stage==='one':!S.none&&S.offers.length>0)&&!jget(trK())&&!(DB.me.prefs||{}).tour;
 Object.assign(A,{trnx(){trGo(TR.i+1,1)},trbk(){trGo(TR.i-1,1)},trskip(){trStop();toast('Skipped. It’s in your menu as Show me round.')},trend(d){trStop('done');if(d.go)location.hash=d.go},tour(){closeMenu();TR.on=1;TR.i=0;trGo(0,1)}});
 const show7=show;show=function(id,a,k){if(page==='sign')sgKeep();show7(id,a,k);if(TR.on&&S.live){trStop();return}if(!TR.on&&page==='home'&&trDue()){TR.on=1;TR.i=PH.app()?Math.max(0,trL().findIndex(x=>x.ph)):0}trDraw()};   /* ringing somebody real: they don’t need showing round any more */
 /* in off a link and no password yet (29 Dec): pick one first, so they never need another link */

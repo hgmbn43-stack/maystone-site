@@ -79,7 +79,7 @@ check(!G(harvey, 'grJob', { firmId: id, job: 'Void flat', value: 'lots' }).ok, '
 r = G(harvey, 'grJob', { firmId: id, job: 'Void flat refurb', site: 'Hove', value: '£2,400' });
 check(r.ok && r.job.id === 'J1' && r.job.value === 2400 && r.job.cut === 240 && r.job.stage === 'New job', 'job logged with value and Maystone 10%');
 check(pushes.length === 2 && /new job/i.test(pushes[1][1]), 'alert on a new job');
-check(P[Number(id.slice(1))][col('Stage')] === 'On their list', 'firm moves to On their list when it sends a job');
+check(P[Number(id.slice(1))][col('Stage')] === 'Working with us', 'firm moves to Working with us when it sends a job (31 Dec)');
 r = G(harvey, 'grJob', { firmId: 'G9', job: 'Doors' }); check(r.ok && R.length === 4 && R[3][R[0].indexOf('What happened')].includes('before an intro'), 'job for a firm with no intro stamps one first');
 r = G(harvey, 'grJobSave', { id: 'J1', stage: 'Won', value: '3000' });
 check(r.ok && r.job.stage === 'Won' && r.job.cut === 300 && r.job.passed && r.job.won, 'Won: 10% follows the value, passed-to-Ryan date filled');
@@ -88,4 +88,33 @@ r = G(fin, 'grAdmin');
 check(r.ok && r.money.won === 3000 && r.money.cut === 300 && r.money.quoted === 800 && r.stages['Won'] === 1 && r.stages['To call'] >= 10, 'admin: stages and money add up');
 check(r.register.length === 3 && r.reps[0].name === 'Rena' && r.reps[0].details >= 1 && r.firms.find(f => f.id === id).repName === 'Rena', 'admin: register and reps');
 check(!G(harvey, 'grJobSave', { id: 'J1', stage: 'Nope' }).ok, 'unknown job stage refused');
+
+// ---- 31 Dec: the new pipeline (reps never pick a stage; every outcome sets the next call) ----
+{
+  const fr = G(rena, 'grFirms').firms.filter(f => f.stage === 'To call'), a = fr[0].id, b = fr[1].id, c = fr[2].id, d = fr[3].id, e = fr[4].id;
+  let x = G(rena, 'grLog', { id: a, outcome: 'Got a name' }); check(!x.ok, 'Got a name needs a name');
+  x = G(rena, 'grLog', { id: a, outcome: 'Got a name', contact: 'Sarah Example', reception: 'Jade', when: new Date(Date.now() + 3 * 3600e3).toISOString() });
+  check(x.ok && x.firm.stage2 === 'Right person' && x.firm.reception === 'Jade' && x.firm.contact === 'Sarah Example' && x.firm.since > 0, 'Got a name: Right person, reception + who to ask for saved');
+  check(x.firm.due > Date.now() + 2 * 3600e3, 'Got a name: next call at the time they gave');
+  x = G(rena, 'grLog', { id: a, outcome: 'Got the route', said: 'fill in our contractor form', contact: 'Sarah Example' }); check(!x.ok && /add a contractor/.test(x.error), 'Got the route needs the route');
+  const pushes0 = pushes.length;
+  x = G(rena, 'grLog', { id: a, outcome: 'Got the route', said: 'fill in our contractor form', route: 'Contractor form on their website, needs £5m PL', sends: 'Tom, maintenance' });
+  check(x.ok && x.firm.stage2 === 'Route confirmed' && x.firm.intro && x.firm.route.startsWith('Contractor form') && x.firm.sends === 'Tom, maintenance', 'Got the route: Route confirmed, intro stamped, route saved');
+  check(pushes.length === pushes0 + 1 && /pack/i.test(pushes[pushes.length - 1][1]), 'Harvey told to send Ryan\'s pack');
+  x = G(rena, 'grLog', { id: a, outcome: 'No answer' }); check(x.ok && x.firm.stage2 === 'Route confirmed', 'a later no answer never moves a firm back');
+  for (let i = 0; i < 5; i++) x = G(rena, 'grLog', { id: b, outcome: 'No answer' });
+  check(x.ok && x.firm.stage2 === 'Parked' && /5 tries/.test(x.firm.parked) && x.firm.due > Date.now() + 60 * 864e5, '5 no answers: parked, back in about 2-3 months');
+  x = G(rena, 'grLog', { id: c, outcome: 'Not now', said: 'contract up for review in March' }); check(!x.ok, 'Not now needs a date');
+  x = G(rena, 'grLog', { id: c, outcome: 'Not now', said: 'contract up for review in March', when: new Date(Date.now() + 60 * 864e5).toISOString() });
+  check(x.ok && x.firm.stage2 === 'Parked' && /^Not now/.test(x.firm.parked) && x.firm.due > Date.now(), 'Not now: parked with a date to come back');
+  x = G(rena, 'grLog', { id: d, outcome: 'Don\'t call again' });
+  check(x.ok && x.firm.dnc && x.firm.stage2 === 'Parked', 'Don\'t call again: marked and parked');
+  check(!G(rena, 'grLog', { id: d, outcome: 'No answer' }).ok, 'nobody can log a call to a firm that asked not to be called');
+  const jobs0 = (tabs['Garrard jobs'] || { g: [[]] }).g.length;
+  x = G(rena, 'grLog', { id: e, outcome: 'Got a job', said: 'leaking flat roof at one of their blocks, wants a price', contact: 'Ali Example', site: 'Hove' });
+  check(x.ok && x.job && x.job.stage === 'New job' && x.firm.intro && tabs['Garrard jobs'].g.length === jobs0 + 1, 'Got a job: intro stamped first, then a New job for Harvey');
+  check(G(rena, 'grFirms').firms.length >= 5, 'rep still holds open firms');
+  check(G(harvey, 'grSaveFirm', { id: a, firm: { stage: 'Pack in' } }).firm.stage2 === 'Pack in', 'Harvey moves a firm to Pack in');
+  check(G(harvey, 'grSaveFirm', { id: c, firm: { next: '' } }).ok, 'Harvey can clear a next call');
+}
 console.log(fails.length ? '\n' + fails.length + ' check(s) failed' : '\nAll checks passed'); process.exit(fails.length ? 1 : 0);

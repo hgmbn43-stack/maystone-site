@@ -16,15 +16,27 @@
 var GR_TAB = 'Garrard pipeline', GR_JOBS = 'Garrard jobs', GR_REG = 'Garrard intro register';
 var GR_COLS = ['Firm ID', 'Firm', 'Type', 'Town', 'Phone', 'Email', 'Website', 'Tier', 'Stage', 'Rep', 'Tries', 'Last call', 'Next call',
   'Contact name', 'Contact role', 'Direct line', 'Contact email', 'Jobs per month', 'Common work', 'Requirements', 'Notes', 'Why not',
-  'Intro date', 'Intro by', 'Added', 'Added by', 'Last spoken', 'Last said', 'Last by'];
+  'Intro date', 'Intro by', 'Added', 'Added by', 'Last spoken', 'Last said', 'Last by',
+  'Reception', 'Sends jobs', 'Route', 'Parked why', 'Stage since', 'Do not call'];   // 31 Dec: new pipeline (who to ask for, how they add contractors, why parked)
 var GR_JOB_COLS = ['Job ID', 'Firm ID', 'Firm', 'Job', 'Site', 'Contact', 'Stage', 'Value £', 'Maystone 10% £', 'Logged', 'Logged by',
   'Passed to Ryan', 'Quoted', 'Won', 'Notes'];
 var GR_REG_COLS = ['Date', 'Firm ID', 'Firm', 'Contact', 'Who called', 'What happened'];
 var GR_LOG = 'Garrard call log';   // every call, check-in and stage move, one row each, never edited (7 Dec)
 var GR_LOG_COLS = ['When', 'Firm ID', 'Firm', 'Who', 'What happened', 'What they said', 'Spoke to'];
 var GR_HOW = ['Call', 'Email', 'Visit', 'Text', 'Note'];
-var GR_STAGES = ['To call', 'Spoke', 'Send details', 'Details sent', 'On their list', 'Not interested'];
-var GR_REP_OUT = ['No answer', 'Call back', 'Spoke', 'Send details', 'Not interested'];   // what a rep can log
+var GR_STAGES = ['To call', 'Spoke', 'Send details', 'Details sent', 'On their list', 'Not interested',   // old names, still accepted
+  'Right person', 'Spoke to them', 'Route confirmed', 'Pack in', 'Approved', 'Working with us', 'Parked'];   // 31 Dec pipeline
+var GR_NEW = ['To call', 'Right person', 'Spoke to them', 'Route confirmed', 'Pack in', 'Approved', 'Working with us'];   // in order; Parked sits outside
+var GR_OLD = { 'Spoke': 'Spoke to them', 'Send details': 'Route confirmed', 'Details sent': 'Pack in', 'On their list': 'Approved', 'Not interested': 'Parked' };
+var GR_REP_OUT = ['No answer', 'Call back', 'Spoke', 'Send details', 'Not interested',   // old outcomes, still accepted
+  'Got a name', 'Call back booked', 'Got the route', 'Got a job', 'Not now', 'Not a fit', 'Don\'t call again'];   // 31 Dec
+var GR_TRIES = 5;      // tries with no answer before a firm is parked for a while
+var GR_REST = 75;      // days a firm rests after GR_TRIES with no answer
+function grStage_(s) { s = String(s || 'To call'); return GR_OLD[s] || s; }
+function grRank_(s) { var i = GR_NEW.indexOf(grStage_(s)); return i === -1 ? -1 : i; }
+function grUp_(o, to) { return grRank_(o.Stage) >= grRank_(to) ? grStage_(o.Stage) : to; }   // never moves a firm backwards
+function grAt_(ms, hour) { var d = new Date(ms); d.setHours(hour, 0, 0, 0); return d; }
+function grWorkDays_(from, n) { var d = new Date(from); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) n--; } d.setHours(10, 0, 0, 0); return d; }
 var GR_JOB_STAGES = ['New job', 'Passed to Ryan', 'Quoted', 'Won', 'Lost'];
 var GR_CUT = 0.10;     // Maystone's share of a job (the 10% deal with Ryan)
 var GR_BATCH = 10;     // firms a rep holds at once (the list is small)
@@ -56,7 +68,9 @@ function grFirm_(o, staff) {
     contact: str_(o['Contact name'], 80), role: str_(o['Contact role'], 80), direct: grDigits_(o['Direct line']), cemail: str_(o['Contact email'], 120),
     jobsPm: str_(o['Jobs per month'], 40), work: str_(o['Common work'], 300), needs: str_(o['Requirements'], 300), notes: str_(o.Notes, 800), why: str_(o['Why not'], 300),
     intro: o['Intro date'] ? fmt_(o['Intro date'], true) : '', introBy: str_(o['Intro by'], 80),
-    lastCall: grMs_(o['Last call']), spoken: grMs_(o['Last spoken']), said: str_(o['Last said'], 300), by: str_(o['Last by'], 80) };
+    lastCall: grMs_(o['Last call']), spoken: grMs_(o['Last spoken']), said: str_(o['Last said'], 300), by: str_(o['Last by'], 80),
+    stage2: grStage_(o.Stage), reception: str_(o.Reception, 120), sends: str_(o['Sends jobs'], 120), route: str_(o.Route, 300), parked: str_(o['Parked why'], 300),
+    since: grMs_(o['Stage since']), dnc: String(o['Do not call'] || '') === 'Yes' };
   if (staff) f.rep = cleanEmail_(o.Rep);
   return f;
 }
@@ -136,29 +150,56 @@ function grFirms_(me, staff) {
   var rows = grRows_(t, 'Firm ID');
   if (staff) return { ok: true, free: rows.filter(function (o) { return !cleanEmail_(o.Rep) && (o.Stage || 'To call') === 'To call'; }).length, firms: rows.map(function (o) { return grFirm_(o, true); }) };
   var email = cleanEmail_(me.Email), mine = rows.filter(function (o) { return cleanEmail_(o.Rep) === email; });
-  var open = mine.filter(function (o) { return ['Not interested', 'Details sent', 'On their list'].indexOf(o.Stage) === -1; }).length;
+  var open = mine.filter(function (o) { return ['Parked', 'Approved', 'Working with us'].indexOf(grStage_(o.Stage)) === -1; }).length;
   var tier = function (o) { return { A: 0, B: 1, C: 2 }[String(o.Tier || '').trim().toUpperCase()]; };
-  var free = rows.filter(function (o) { return !cleanEmail_(o.Rep) && (o.Stage || 'To call') === 'To call' && grDigits_(o.Phone); })
+  var free = rows.filter(function (o) { return !cleanEmail_(o.Rep) && (o.Stage || 'To call') === 'To call' && grDigits_(o.Phone) && String(o['Do not call'] || '') !== 'Yes'; })
     .sort(function (x, y) { return (tier(x) === undefined ? 3 : tier(x)) - (tier(y) === undefined ? 3 : tier(y)) || x._row - y._row; });
   if (open < GR_BATCH && free.length) t = grTab_(GR_TAB, GR_COLS);   // writing: make sure all headings exist
   while (open < GR_BATCH && free.length) { var o = free.shift(); grSet_(t, o._row, { 'Rep': email, 'Stage': o.Stage || 'To call' }); o.Rep = email; o.Stage = o.Stage || 'To call'; mine.push(o); open++; }
   return { ok: true, free: free.length, firms: mine.map(function (o) { return grFirm_(o, false); }) };
 }
 
-/** A call logged by a rep (or staff). Saves the 4 call-kit answers whatever the outcome. */
+/** A call logged by a rep (or staff). Saves the call-kit answers whatever the outcome.
+    31 Dec: every outcome moves the firm itself (reps never pick a stage) and sets the next call, so "Ring next" is always right. */
 function grLog_(me, staff, q) {
   var out = String(q.outcome || ''); if (GR_REP_OUT.indexOf(out) === -1) return { ok: false, error: 'Pick what happened.' };
   var t = grTab_(GR_TAB, GR_COLS), id = String(q.id || '').trim(), o = grRows_(t, 'Firm ID').filter(function (x) { return String(x['Firm ID']).trim() === id; })[0];
   if (!o) return { ok: false, error: 'That firm isn\'t on the list any more.' };
   if (!staff && cleanEmail_(o.Rep) !== cleanEmail_(me.Email)) return { ok: false, error: 'That firm is someone else\'s.' };
-  var now = new Date(), was = o.Stage || 'To call', f = { 'Last call': now, 'Tries': Number(o.Tries || 0) + 1 };
+  if (String(o['Do not call'] || '') === 'Yes' && out !== 'Don\'t call again') return { ok: false, error: 'They asked not to be called again.' };
+  var now = new Date(), was = o.Stage || 'To call', tries = Number(o.Tries || 0) + 1, f = { 'Last call': now, 'Tries': tries };
   var ans = { 'Contact name': str_(q.contact, 80), 'Contact role': str_(q.role, 80), 'Direct line': grDigits_(q.direct), 'Contact email': str_(q.cemail, 120).toLowerCase(),
-    'Jobs per month': str_(q.jobsPm, 40), 'Common work': str_(q.work, 300), 'Requirements': str_(q.needs, 300) };
+    'Jobs per month': str_(q.jobsPm, 40), 'Common work': str_(q.work, 300), 'Requirements': str_(q.needs, 300),
+    'Reception': str_(q.reception, 120), 'Sends jobs': str_(q.sends, 120), 'Route': str_(q.route, 300) };
   Object.keys(ans).forEach(function (k) { if (ans[k]) f[k] = ans[k]; });   // never blank an answer someone already logged
   if (q.notes != null && str_(q.notes, 800) !== str_(o.Notes, 800)) f.Notes = str_(q.notes, 800);
-  if (out === 'No answer') { var nx = new Date(now.getTime() + 24 * 3600000); nx.setHours(10, 0, 0, 0); f['Next call'] = nx; }
-  if (out === 'Call back') { var w = new Date(q.when); if (isNaN(w.getTime()) || w.getTime() < now.getTime() - 60000) return { ok: false, error: 'Pick when to ring them back.' }; f['Next call'] = w; }
+  var said = str_(q.said, 500), when = q.when ? new Date(q.when) : null; if (when && isNaN(when.getTime())) when = null;
+  var future = function (msg) { if (!when || when.getTime() < now.getTime() - 60000) return msg; return ''; };
+  var need = '';
+  if (out === 'No answer') {
+    if (tries >= GR_TRIES && grRank_(was) <= 1) { f.Stage = 'Parked'; f['Parked why'] = 'No answer after ' + tries + ' tries'; f['Next call'] = grAt_(now.getTime() + GR_REST * 86400000, 10); }
+    else f['Next call'] = when && when.getTime() > now.getTime() ? when : grAt_(now.getTime() + (tries % 2 ? 2 : 1) * 86400000, tries % 2 ? 16 : 10);   // try a different time of day
+  }
+  if (out === 'Call back' || out === 'Call back booked') { need = future('Pick when to ring them back.'); f['Next call'] = when; if (out === 'Call back booked') f.Stage = grUp_(o, 'Spoke to them'); }
+  if (out === 'Got a name') {
+    if (!(f['Contact name'] || o['Contact name'])) need = 'Who should you ask for? Put their name in.';
+    f.Stage = grUp_(o, 'Right person'); f['Next call'] = when && when.getTime() > now.getTime() ? when : grAt_(now.getTime() + 86400000, 10);
+  }
   if (out === 'Spoke') { f.Stage = ['Send details', 'Details sent', 'On their list'].indexOf(o.Stage) === -1 ? 'Spoke' : o.Stage; f['Next call'] = ''; }
+  if (out === 'Got the route') {
+    if (!(f.Route || o.Route)) need = 'How do they add a contractor? (their form, a portal, or a pack to someone)';
+    if (!(f['Contact name'] || o['Contact name'])) need = need || 'Who did you speak to?';
+    if (!said) need = need || 'Write a line on what they said, so whoever rings next knows.';
+    f.Stage = grUp_(o, 'Route confirmed'); f['Next call'] = when && when.getTime() > now.getTime() ? when : grWorkDays_(now, 2);
+  }
+  if (out === 'Got a job') {
+    if (!said) need = 'What\'s the job? Write what they said.';
+    if (!(f['Contact name'] || o['Contact name'])) need = need || 'Who did you speak to?';
+    f.Stage = grUp_(o, 'Spoke to them'); f['Next call'] = grWorkDays_(now, 2);
+  }
+  if (out === 'Not now') { need = future('When should we try them again?'); if (!said) need = need || 'Why not now? One line, so the next call makes sense.'; f.Stage = 'Parked'; f['Parked why'] = 'Not now: ' + said; f['Next call'] = when; }
+  if (out === 'Not a fit') { var why0 = str_(q.why, 300) || said; if (!why0) need = 'Why aren\'t they a fit?'; f.Stage = 'Parked'; f['Parked why'] = 'Not a fit: ' + why0; f['Why not'] = why0; f['Next call'] = ''; }
+  if (out === 'Don\'t call again') { f.Stage = 'Parked'; f['Parked why'] = 'Asked not to be called again'; f['Do not call'] = 'Yes'; f['Next call'] = ''; }
   if (out === 'Not interested') { var why = str_(q.why, 300); if (!why) return { ok: false, error: 'Say why they weren\'t interested.' }; f.Stage = 'Not interested'; f['Why not'] = why; f['Next call'] = ''; }
   if (out === 'Send details') {
     var name = f['Contact name'] || o['Contact name'], em = f['Contact email'] || o['Contact email'];
@@ -166,18 +207,31 @@ function grLog_(me, staff, q) {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(em || ''))) return { ok: false, error: 'Add the email Harvey should send Garrard\'s details to.' };
     f.Stage = ['Details sent', 'On their list'].indexOf(o.Stage) === -1 ? 'Send details' : o.Stage; f['Next call'] = '';
   }
-  var said = str_(q.said, 500);
+  if (need) return { ok: false, error: need };
   if ((out === 'Spoke' || out === 'Send details') && !said) return { ok: false, error: 'Write a line on what they said, so whoever rings next knows.' };
+  if (f.Stage && f.Stage !== was) f['Stage since'] = now;
+  var talked = ['Spoke', 'Send details', 'Not interested', 'Call back booked', 'Got the route', 'Got a job', 'Not now', 'Not a fit', 'Don\'t call again'].indexOf(out) !== -1;
+  if (talked) { f['Last spoken'] = now; if (said) f['Last said'] = said; f['Last by'] = grName_(me); }
   grSet_(t, o._row, f); Object.keys(f).forEach(function (k) { o[k] = f[k]; });
-  var talked = out === 'Spoke' || out === 'Send details' || out === 'Not interested';
-  grLogLine_(t, o, grName_(me), out + (out === 'Call back' ? ' (' + Utilities.formatDate(f['Next call'], 'Europe/London', 'EEE d MMM, HH:mm') + ')' : ''), out === 'Not interested' ? (said || f['Why not']) : said,
-    talked ? (o['Contact name'] || 'someone') : '');
+  var whenTxt = f['Next call'] instanceof Date ? ' (next: ' + Utilities.formatDate(f['Next call'], 'Europe/London', 'EEE d MMM, HH:mm') + ')' : '';
+  grLogLine_(t, o, grName_(me), out + whenTxt, out === 'Not interested' ? (said || f['Why not']) : said, talked ? (o['Contact name'] || 'someone') : '');
   if (out === 'Send details' && ['Send details', 'Details sent', 'On their list'].indexOf(was) === -1) {   // alert once, when a firm first asks
     var fresh = grIntro_(t, o, grName_(me), 'Interested: send details');
     grAlert_('Garrard: send details', String(o.Firm) + ' wants Garrard\'s details · ' + o['Contact name'] + ' · logged by ' + grName_(me) + (fresh ? '' : ' (intro already on file)'));
   }
+  if (out === 'Got the route' && grRank_(was) < grRank_('Route confirmed')) {
+    grIntro_(t, o, grName_(me), 'Route confirmed: ' + str_(o.Route, 100));
+    grAlert_('Garrard: send Ryan\'s pack', String(o.Firm) + ' · ' + str_(o.Route, 80) + ' · ' + (o['Contact name'] || '') + ' · ' + grName_(me));
+  }
+  var res = { ok: true };
+  if (out === 'Got a job') {   // dated intro first, then a New job for Harvey (never straight to Ryan)
+    grIntro_(t, o, grName_(me), 'Job: ' + said.slice(0, 100));
+    var jr = grJobAdd_(me, { firmId: id, job: said, site: str_(q.site, 160), contact: o['Contact name'] || '' }, true);
+    if (jr && jr.ok) res.job = jr.job;
+    grAlert_('Garrard: a job', String(o.Firm) + ' · ' + said.slice(0, 80) + ' · ' + grName_(me));
+  }
   log_(me.Email, 'Garrard call', id + ' · ' + out);
-  return { ok: true, firm: grFirm_(o, staff) };
+  res.firm = grFirm_(o, staff); return res;
 }
 
 /** Harvey/Fin: change a firm's stage, holder or details. Stage "Details sent"/"On their list" also stamps the intro if missing. */
@@ -188,15 +242,19 @@ function grSaveFirm_(me, q) {
   if (p.stage != null) { if (GR_STAGES.indexOf(p.stage) === -1) return { ok: false, error: 'Unknown stage.' }; f.Stage = p.stage; }
   if (p.rep != null) f.Rep = cleanEmail_(p.rep);
   var txt = { firm: ['Firm', 120], type: ['Type', 60], town: ['Town', 60], email: ['Email', 120], website: ['Website', 160], tier: ['Tier', 4], contact: ['Contact name', 80], role: ['Contact role', 80],
-    cemail: ['Contact email', 120], jobsPm: ['Jobs per month', 40], work: ['Common work', 300], needs: ['Requirements', 300], notes: ['Notes', 800], why: ['Why not', 300] };
+    cemail: ['Contact email', 120], jobsPm: ['Jobs per month', 40], work: ['Common work', 300], needs: ['Requirements', 300], notes: ['Notes', 800], why: ['Why not', 300],
+    reception: ['Reception', 120], sends: ['Sends jobs', 120], route: ['Route', 300], parked: ['Parked why', 300] };
   Object.keys(txt).forEach(function (k) { if (p[k] != null) f[txt[k][0]] = str_(p[k], txt[k][1]); });
   if (p.phone != null) f.Phone = grDigits_(p.phone);
   if (p.direct != null) f['Direct line'] = grDigits_(p.direct);
   if (f.Firm === '') return { ok: false, error: 'The firm needs a name.' };
+  if (p.next != null) { var nx = p.next ? new Date(p.next) : ''; if (nx && isNaN(nx.getTime())) return { ok: false, error: 'Pick a date for the next call.' }; f['Next call'] = nx; }
+  if (p.dnc != null) f['Do not call'] = p.dnc ? 'Yes' : '';
   var moved = f.Stage && f.Stage !== (o.Stage || 'To call');
+  if (moved) f['Stage since'] = new Date();
   grSet_(t, o._row, f); Object.keys(f).forEach(function (k) { o[k] = f[k]; });
   if (moved) grLogLine_(t, o, grName_(me), 'Moved to ' + f.Stage, '', '');
-  if (['Send details', 'Details sent', 'On their list'].indexOf(o.Stage) !== -1) grIntro_(t, o, String(q.introBy || '').trim() ? str_(q.introBy, 80) : grName_(me), 'Stage set to ' + o.Stage);
+  if (['Send details', 'Details sent', 'On their list', 'Route confirmed', 'Pack in', 'Approved', 'Working with us'].indexOf(o.Stage) !== -1) grIntro_(t, o, String(q.introBy || '').trim() ? str_(q.introBy, 80) : grName_(me), 'Stage set to ' + o.Stage);
   log_(me.Email, 'Garrard firm', id + ' · ' + Object.keys(f).join(', '));
   return { ok: true, firm: grFirm_(o, true) };
 }
@@ -224,19 +282,20 @@ function grAddFirms_(me, text) {
 }
 
 /** Harvey: a firm has sent a job. The firm must be introduced first (stamped now if it isn't). Alerts Harvey's phone. */
-function grJobAdd_(me, q) {
+function grJobAdd_(me, q, quiet) {
   var t = grTab_(GR_TAB, GR_COLS), id = String(q.firmId || '').trim(), o = grRows_(t, 'Firm ID').filter(function (x) { return String(x['Firm ID']).trim() === id; })[0];
   if (!o) return { ok: false, error: 'Pick the firm the job came from.' };
   var job = str_(q.job, 300); if (!job) return { ok: false, error: 'Say what the job is.' };
   grIntro_(t, o, String(q.introBy || '').trim() ? str_(q.introBy, 80) : grName_(me), 'Job logged before an intro was on file');
-  if (o.Stage !== 'On their list') grSet_(t, o._row, { 'Stage': 'On their list' });
+  var to = GR_NEW.indexOf(grStage_(o.Stage)) !== -1 || grStage_(o.Stage) === 'Parked' ? 'Working with us' : 'On their list';   // they sent a job: they work with us
+  if (o.Stage !== to) grSet_(t, o._row, { 'Stage': to, 'Stage since': new Date() });
   var j = grTab_(GR_JOBS, GR_JOB_COLS), max = 0; grRows_(j, 'Job ID').forEach(function (x) { var m = String(x['Job ID']).match(/^J(\d+)$/); if (m) max = Math.max(max, Number(m[1])); });
   var v = q.value === '' || q.value == null ? 0 : grMoney_(q.value); if (isNaN(v)) return { ok: false, error: 'The value should be a number of pounds.' };
   var row = { 'Job ID': 'J' + (max + 1), 'Firm ID': id, 'Firm': o.Firm, 'Job': job, 'Site': str_(q.site, 160), 'Contact': str_(q.contact, 120), 'Stage': 'New job',
     'Value £': v || '', 'Maystone 10% £': v ? Math.round(v * GR_CUT * 100) / 100 : '', 'Logged': new Date(), 'Logged by': grName_(me), 'Notes': str_(q.notes, 800) };
   grAppend_(j, row);
   grLogLine_(t, o, grName_(me), 'Job in: ' + job.slice(0, 100), '', '');
-  grAlert_('Garrard: new job', String(o.Firm) + ' · ' + job.slice(0, 80));
+  if (!quiet) grAlert_('Garrard: new job', String(o.Firm) + ' · ' + job.slice(0, 80));
   log_(me.Email, 'Garrard job', row['Job ID'] + ' · ' + id);
   return { ok: true, job: grJob_(row) };
 }

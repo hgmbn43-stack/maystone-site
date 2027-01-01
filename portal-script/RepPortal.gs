@@ -400,6 +400,13 @@ function rpNever_(id, me) {
 
 /* ---------- the websites list. saveLead_ in Code.gs does the saving, so there's still only one place with those rules in ---------- */
 var RP_WEB_KEEP = ['Called (tick)', 'Outcome', 'Client email', 'Call notes', 'Next contact', 'Callback time', 'Do not call', 'Tries', 'Booked by', 'CB agreed', 'No reason'];
+/** "Tuesday after 5 (5 Jan)" as the nearest day and time: ['2027-01-05', '17:00']. Nothing in it to go on ("Any time"): today, now. */
+function rpNear_(s, at) {
+  var Z = 'Europe/London', two = function (n) { return (n < 10 ? '0' : '') + n; }, m = String(s).match(/\((\d{1,2}) ([A-Z][a-z]{2})\)/), mo = m ? 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[2]) / 3 + 1 : 0, w = String(s).replace(/\(.*?\)/g, '');
+  var day = Utilities.formatDate(/tomorrow/i.test(w) ? new Date(at.getTime() + 86400000) : at, Z, 'yyyy-MM-dd'); if (mo >= 1 && mo % 1 === 0) { var d = day.slice(0, 4) + '-' + two(mo) + '-' + two(Number(m[1])); day = d < day ? (Number(day.slice(0, 4)) + 1) + d.slice(4) : d; }
+  var n = w.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i), h = n ? Number(n[1]) : /afternoon/i.test(w) ? 14 : /evening|tonight/i.test(w) ? 18 : mo || /morning/i.test(w) ? 10 : -1; if (n && h < 12 && (/pm/i.test(n[3] || '') || (!n[3] && h < 8))) h += 12;
+  return [day, h < 0 || h > 23 ? Utilities.formatDate(at, Z, 'HH:mm') : two(h) + ':' + (n && n[2] || '00')];
+}
 function rpWebDo_(me, q, op, what, lock) {
   if (!onOffer_(me, OFFER_HGM) && !isStaff_(me)) return rpNo_('offer', 'You\'re not on websites any more, so that one wasn\'t saved.');
   if (onbLeadsLocked_(me)) return rpNo_('locked', 'Your list opens when your agreement\'s signed.');
@@ -420,10 +427,12 @@ function rpWebDo_(me, q, op, what, lock) {
     if (k.out === 'back') { f.Outcome = 'Call back'; f['Next contact'] = day(k.when); f['Callback time'] = rpText_(hm(k.when)); }
     if (k.out === 'no') { f.Outcome = /already got a website/i.test(k.why) ? 'Already has a website' : /not trading/i.test(k.why) ? 'Not trading' : 'Not interested'; f['No reason'] = k.why; if (RP_NEVER.test(k.why)) f['Do not call'] = true; }
     if (k.out === 'wrong') f.Outcome = 'Dead number';
-    if (k.out === 'book') { f.Outcome = 'Yes – send preview'; f['Client email'] = /@/.test(k.mobile) ? k.mobile : rpText_(k.mobile); if (k.when && !isNaN(k.when.getTime())) { f['CB agreed'] = 'Yes'; f['Next contact'] = day(k.when); f['Callback time'] = hm(k.when); } else f['CB agreed'] = 'No'; }
+    if (k.out === 'book') { f.Outcome = 'Yes – send preview'; f['Client email'] = k.mobile; if (k.when && !isNaN(k.when.getTime())) { f['CB agreed'] = 'Yes'; f['Next contact'] = day(k.when); f['Callback time'] = hm(k.when); } else f['CB agreed'] = 'No'; }
   } else if (what === 'move') { var w = new Date(Number(q.when)); if (isNaN(w.getTime())) { lock.releaseLock(); return rpNo_('bad', 'Pick when to call them back.'); } f.Outcome = 'Call back'; f['Next contact'] = day(w); f['Callback time'] = rpText_(hm(w)); }
   else if (what === 'again') { if (cur.s !== 'no') { lock.releaseLock(); return { ok: true, lead: cur }; } if (o['Do not call'] === true) { lock.releaseLock(); return rpNo_('never', 'They asked not to be rung again, so they stay off.'); } f.Outcome = ''; f['Called (tick)'] = ''; f['No reason'] = ''; }
-  var r = saveLead_(me, '', row, id, f); SpreadsheetApp.flush();
+  var r = saveLead_(me, '', row, id, f);
+  if (!r.ok && f['CB agreed'] === 'No' && /day and time/i.test(String(r.error))) { var near = rpNear_(k.best, at); f['Next contact'] = near[0]; f['Callback time'] = near[1]; r = saveLead_(me, '', row, id, f); }   // an older saveLead_ wants a day and a time for every booking. It gets the nearest to what they said, and CB agreed stays No
+  if (r.ok && k.out === 'book' && !/@/.test(k.mobile)) rpPut_(t, row, { 'Client email': rpText_(k.mobile) }); SpreadsheetApp.flush();   // the ' that keeps the 0 goes on after: saveLead_ doesn't know '07700 is a mobile, so it was refusing every website booked in with one
   if (!r.ok) { sv.getRange(old._row, RP_SAVES_HEAD.indexOf('Done') + 1).setValue('refused'); lock.releaseLock(); return rpNo_('bad', String(r.error).replace(/Harvey or Fin/g, 'Harvey')); }
   lock.releaseLock();
   // the Log: saveLead_ writes the time it got here, and only counts a second no-answer on the same lead as a "try". Both put right, on the lines it's just written.

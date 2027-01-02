@@ -141,7 +141,7 @@ function rpMs_(v) { var t = v instanceof Date ? v.getTime() : v ? new Date(v).ge
 var RP_S = { 'New': 'new', '': 'new', 'No answer': 'try', 'Call back': 'back', 'Not interested': 'no', 'Demo booked': 'demo' };
 /** One lead the way the page wants it, whichever list it's off. s: new, try, back, demo, no. */
 function rpRec_(o) {
-  var due = rpMs_(o['RC next call']), notes = str_(o['RC notes'], 500), m = notes.match(/^Ring: ([^.]*)\.\s*/), st = RP_S[String(o['RC status'] || '')] || 'new';
+  var due = rpMs_(o['RC next call']), notes = str_(o['RC notes'], 600), m = notes.match(/^Ring: ([^.]*)\.\s*/), st = RP_S[String(o['RC status'] || '')] || 'new';
   return { id: String(o['Lead ID']).trim(), o: 'rec', b: str_(o.Business, 120), t: str_(o.Trade, 60), w: str_(o.Town, 60), p: rcDigits_(o.Phone), s: st, n: Number(o['RC tries'] || 0), due: st === 'demo' ? 0 : due,
     c: str_(o['RC contact'], 80), m: rcDigits_(o['RC mobile']), best: m ? m[1] : st === 'demo' && due ? Utilities.formatDate(new Date(due), 'Europe/London', 'EEE d MMM, HH:mm') : '', why: str_(o['RC why'], 300), note: m ? notes.slice(m[0].length) : notes, first: rpMs_(o.Added), last: rpMs_(o['RC last call']), res: st === 'demo' ? str_(o['RC result'], 40) : '' };   // res: what Harvey's marked it as on the old page
 }
@@ -337,7 +337,7 @@ function rpAt_(q) { var n = Date.now(), t = Number(q.at) || n; return new Date(M
 function rpNext_(at, tries) { var d = new Date(at.getTime() + 3 * 3600000); if (Number(Utilities.formatDate(at, 'Europe/London', 'H')) >= 16) { d = new Date(at.getTime() + 86400000); d.setHours(10, 0, 0, 0); } if (tries >= RP_TRIES) d = new Date(at.getTime() + 14 * 86400000); return d; }
 /** Checks what they typed before anything's touched. Returns { error } or the clean version. */
 function rpCheck_(q, at) {
-  var out = String(q.out || ''), o = { out: out, contact: str_(q.contact, 80), note: q.note == null ? null : str_(q.note, 480), why: str_(q.why, 300), best: str_(q.best, 80).replace(/\./g, ''), when: q.when ? new Date(Number(q.when) || q.when) : null };
+  var out = String(q.out || ''), o = { out: out, contact: str_(q.contact, 80), note: q.note == null ? null : str_(q.note, q.o === 'web' ? 2900 : 480), why: str_(q.why, 300), best: str_(q.best, 80).replace(/(\d)\.(\d)/g, '$1:$2').replace(/\./g, ''), when: q.when ? new Date(Number(q.when) || q.when) : null };
   if (!RP_OUT.hasOwnProperty(out)) return { error: 'Pick how it went.' };
   if (out === 'back' && (!o.when || isNaN(o.when.getTime()) || o.when.getTime() < at.getTime() - 60000)) return { error: 'Pick when to call them back.' };
   if (out === 'no' && !o.why) return { error: 'Say what put them off.' };
@@ -377,7 +377,7 @@ function rpRecDo_(me, q, op, what, lock) {
     f = { 'RC status': k.out === 'wrong' ? 'Not interested' : RP_OUT[k.out], 'RC last call': at, 'RC tries': tries + 1, 'RC next call': '' };
     if (k.out === 'na') f['RC next call'] = rpNext_(at, tries + 1); if (k.out === 'back') f['RC next call'] = k.when; if (k.out === 'no') f['RC why'] = rpText_(k.why); if (k.out === 'wrong') f['RC why'] = 'Wrong number';
     if (k.contact) f['RC contact'] = rpText_(k.contact); if (k.out === 'book') { f['RC mobile'] = rpText_(k.mobile); if (k.when && !isNaN(k.when.getTime())) f['RC next call'] = k.when; }
-    var note = k.note === null ? str_(before['RC notes'], 480) : k.note; if (k.out === 'book' && k.best) f['RC notes'] = rpText_(('Ring: ' + k.best + '. ' + note).trim()); else if (k.note !== null) f['RC notes'] = rpText_(note);
+    var note = k.note === null ? str_(before['RC notes'], 600).replace(/^Ring: [^.]*\.\s*/, '') : k.note; if (k.out === 'book' && k.best) f['RC notes'] = rpText_(('Ring: ' + k.best + '. ' + note).trim()); else if (k.note !== null) f['RC notes'] = rpText_(note);
   } else if (what === 'move') {
     var w = new Date(Number(q.when)); if (isNaN(w.getTime()) || w.getTime() < at.getTime() - 60000) { lock.releaseLock(); return rpNo_('bad', 'Pick when to call them back.'); }
     f = { 'RC status': 'Call back', 'RC next call': w }; if (q.contact) f['RC contact'] = rpText_(str_(q.contact, 80)); if (q.note != null) f['RC notes'] = rpText_(str_(q.note, 480));
@@ -407,6 +407,13 @@ function rpNever_(id, me) {
 
 /* ---------- the websites list. saveLead_ in Code.gs does the saving, so there's still only one place with those rules in ---------- */
 var RP_WEB_KEEP = ['Called (tick)', 'Outcome', 'Client email', 'Call notes', 'Next contact', 'Callback time', 'Do not call', 'Tries', 'Booked by', 'CB agreed', 'No reason'];
+/** "Tuesday after 5 (5 Jan)" as the nearest day and time: ['2027-01-05', '17:00']. Nothing in it to go on ("Any time"): today, now. */
+function rpNear_(s, at) {
+  var Z = 'Europe/London', two = function (n) { return (n < 10 ? '0' : '') + n; }, m = String(s).match(/\((\d{1,2}) ([A-Z][a-z]{2})\)/), mo = m ? 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[2]) / 3 + 1 : 0, w = String(s).replace(/\(.*?\)/g, '');
+  var day = Utilities.formatDate(/tomorrow/i.test(w) ? new Date(at.getTime() + 86400000) : at, Z, 'yyyy-MM-dd'); if (mo >= 1 && mo % 1 === 0) { var d = day.slice(0, 4) + '-' + two(mo) + '-' + two(Number(m[1])); day = d < day ? (Number(day.slice(0, 4)) + 1) + d.slice(4) : d; }
+  var n = w.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i), h = n ? Number(n[1]) : /afternoon/i.test(w) ? 14 : /evening|tonight/i.test(w) ? 18 : mo || /morning/i.test(w) ? 10 : -1; if (n && h < 12 && (/pm/i.test(n[3] || '') || (!n[3] && h < 8))) h += 12;
+  return [day, h < 0 || h > 23 ? Utilities.formatDate(at, Z, 'HH:mm') : two(h) + ':' + (n && n[2] || '00')];
+}
 function rpWebDo_(me, q, op, what, lock) {
   if (!onOffer_(me, OFFER_HGM) && !isStaff_(me)) return rpNo_('offer', 'You\'re not on websites any more, so that one wasn\'t saved.');
   if (onbLeadsLocked_(me)) return rpNo_('locked', 'Your list opens when your agreement\'s signed.');
@@ -418,19 +425,21 @@ function rpWebDo_(me, q, op, what, lock) {
   var o = rpRow_(t, row); if (old && String(old.Done) === 'yes') { lock.releaseLock(); return { ok: true, lead: rpWeb_(o), had: true }; }
   if (old) rpPut_(t, row, rpUnpack_(JSON.parse(old.Before)));                                    // it fell over halfway: back to how it was, then do it properly
   else { old = { _row: sv.getLastRow() + 1 }; sv.getRange(old._row, 1, 1, RP_SAVES_HEAD.length).setValues([[op, at, email, what === 'log' ? k.out : what, id, 'web', '\'' + JSON.stringify(rpPack_(o, RP_WEB_KEEP)), '', '', '', new Date()]]); }
-  var cur = rpWeb_(o), f = {}, wantNote = what === 'log' ? k.note : q.note == null ? null : str_(q.note, 480), who = str_(q.contact, 60) || cur.c, note = (who ? 'Ask for ' + who.replace(/\./g, '') + '. ' : '') + (k.out === 'book' && k.best ? 'Ring: ' + k.best + '. ' : what === 'note' && cur.best && /Ring: /.test(String(o['Call notes'])) ? 'Ring: ' + cur.best + '. ' : '') + (wantNote === null ? cur.note : wantNote);
-  if (note.trim() !== String(o['Call notes'] || '').trim()) f['Call notes'] = note.trim();
+  var cur = rpWeb_(o), f = {}, wantNote = what === 'log' ? k.note : q.note == null ? null : str_(q.note, 2900), who = str_(q.contact, 60) || cur.c, note = (who ? 'Ask for ' + who.replace(/\./g, '') + '. ' : '') + (k.out === 'book' && k.best ? 'Ring: ' + k.best + '. ' : what === 'note' && cur.best && /Ring: /.test(String(o['Call notes'])) ? 'Ring: ' + cur.best + '. ' : '') + (wantNote === null ? cur.note : wantNote);
+  if (note.trim() !== String(o['Call notes'] || '').trim()) f['Call notes'] = rpText_(note.trim());
   var lg = sheet_('Log'), L0 = lg.getLastRow();
   if (what === 'log') {
     f['Called (tick)'] = { na: 'No answer', wrong: 'Not in service / not recognised' }[k.out] || 'Answered';
     if (k.out === 'na') f._try = true;
     if (k.out === 'back') { f.Outcome = 'Call back'; f['Next contact'] = day(k.when); f['Callback time'] = rpText_(hm(k.when)); }
-    if (k.out === 'no') { f.Outcome = /already got a website/i.test(k.why) ? 'Already has a website' : /not trading/i.test(k.why) ? 'Not trading' : 'Not interested'; f['No reason'] = k.why; if (RP_NEVER.test(k.why)) f['Do not call'] = true; }
+    if (k.out === 'no') { f.Outcome = /already got a website/i.test(k.why) ? 'Already has a website' : /not trading/i.test(k.why) ? 'Not trading' : 'Not interested'; f['No reason'] = rpText_(k.why); if (RP_NEVER.test(k.why)) f['Do not call'] = true; }
     if (k.out === 'wrong') f.Outcome = 'Dead number';
-    if (k.out === 'book') { f.Outcome = 'Yes – send preview'; f['Client email'] = /@/.test(k.mobile) ? k.mobile : rpText_(k.mobile); if (k.when && !isNaN(k.when.getTime())) { f['CB agreed'] = 'Yes'; f['Next contact'] = day(k.when); f['Callback time'] = hm(k.when); } else f['CB agreed'] = 'No'; }
+    if (k.out === 'book') { f.Outcome = 'Yes – send preview'; f['Client email'] = k.mobile; if (k.when && !isNaN(k.when.getTime())) { f['CB agreed'] = 'Yes'; f['Next contact'] = day(k.when); f['Callback time'] = hm(k.when); } else f['CB agreed'] = 'No'; }
   } else if (what === 'move') { var w = new Date(Number(q.when)); if (isNaN(w.getTime())) { lock.releaseLock(); return rpNo_('bad', 'Pick when to call them back.'); } f.Outcome = 'Call back'; f['Next contact'] = day(w); f['Callback time'] = rpText_(hm(w)); }
   else if (what === 'again') { if (cur.s !== 'no') { lock.releaseLock(); return { ok: true, lead: cur }; } if (o['Do not call'] === true) { lock.releaseLock(); return rpNo_('never', 'They asked not to be rung again, so they stay off.'); } f.Outcome = ''; f['Called (tick)'] = ''; f['No reason'] = ''; }
-  var r = saveLead_(me, '', row, id, f); SpreadsheetApp.flush();
+  var r = saveLead_(me, '', row, id, f);
+  if (!r.ok && f['CB agreed'] === 'No' && /day and time/i.test(String(r.error))) { var near = rpNear_(k.best, at); f['Next contact'] = near[0]; f['Callback time'] = near[1]; r = saveLead_(me, '', row, id, f); }   // an older saveLead_ wants a day and a time for every booking. It gets the nearest to what they said, and CB agreed stays No
+  if (r.ok && k.out === 'book' && !/@/.test(k.mobile)) rpPut_(t, row, { 'Client email': rpText_(k.mobile) }); SpreadsheetApp.flush();   // the ' that keeps the 0 goes on after: saveLead_ doesn't know '07700 is a mobile, so it was refusing every website booked in with one
   if (!r.ok) { sv.getRange(old._row, RP_SAVES_HEAD.indexOf('Done') + 1).setValue('refused'); lock.releaseLock(); return rpNo_('bad', String(r.error).replace(/Harvey or Fin/g, 'Harvey')); }
   lock.releaseLock();
   // the Log: saveLead_ writes the time it got here, and only counts a second no-answer on the same lead as a "try". Both put right, on the lines it's just written.
@@ -456,7 +465,7 @@ function rpUndo_(me, q, lock) {
   else if (String(o['Sent to client'] || '').trim() || String(o.Paid || '').trim()) { lock.releaseLock(); return rpNo_('late', 'Their preview\'s already gone out, so that can\'t be undone.'); }
   rpPut_(t, row, b); SpreadsheetApp.flush(); lock.releaseLock();
   var lg = sheet_('Log'), last = lg.getLastRow(), from = Math.max(2, last - 600), v = lg.getRange(from, 1, last - from + 1, 4).getValues(), acts = web ? ['call logged', 'preview booked', 'outcome'] : [RP_CALL];
-  v.forEach(function (x, i) { if (cleanEmail_(x[1]) === email && acts.indexOf(String(x[2])) !== -1 && String(x[3]).split(' · ')[0].trim() === id && Math.abs(rpMs_(x[0]) - at.getTime()) < 90000) lg.getRange(from + i, 3).setValue(x[2] + ' (undone)'); });
+  if (RP_OUT.hasOwnProperty(String(s.What))) v.forEach(function (x, i) { var gap = rpMs_(x[0]) - at.getTime(); if (cleanEmail_(x[1]) === email && acts.indexOf(String(x[2])) !== -1 && String(x[3]).split(' · ')[0].trim() === id && gap > -2000 && gap < (web ? 90000 : 2000)) lg.getRange(from + i, 3).setValue(x[2] + ' (undone)'); });   // moving a call-back or putting somebody back on the list isn't a call, so there's no line to take off. A website line can carry the time it got here, a bit after
   if (web && s.What === 'book' && sheet_('Callbacks')) { var cb = sheet_('Callbacks'), cv = cb.getDataRange().getValues(); for (var i = cv.length - 1; i >= 1; i--) if (String(cv[i][6]).indexOf(id + ' (') !== -1 && String(cv[i][7]) === 'Open') { cb.getRange(i + 1, 8).setValue('Deleted'); break; } }
   sheet_(RP_SAVES).getRange(s._row, RP_SAVES_HEAD.indexOf('Undone') + 1).setValue('yes');
   return { ok: true, lead: web ? rpWeb_(rpRow_(t, row)) : rpRec_(rpRow_(t, row)) };
@@ -556,9 +565,10 @@ function rpSay_(me, req, lock) {
   if (!x) return { ok: false, error: 'There\'s nothing to send.' };
   if (x.length > RP_CHAT_MAX) return { ok: false, error: 'That\'s too long for one message. Split it in two.' };
   if (to !== 'all') { var p = /^[a-f0-9]{12}$/.test(to) ? rpChatFolk_()[to] : null; if (!p || p.e === mine) return { ok: false, error: 'They\'re not on here any more.' }; toE = p.e; }
-  lock.waitLock(20000); var c = CacheService.getScriptCache(), at = Math.max(Date.now(), (Number(c.get('rp:chat:last')) || 0) + 1);   // never two at the same instant, so nobody misses one
+  lock.waitLock(20000); var c = CacheService.getScriptCache(), at = Math.max(Date.now(), (Number(c.get('rp:chat:last')) || 0) + 1), k = 'rp:chat:sent:' + sha_(mine + '|' + toE + '|' + x).slice(0, 24), was = Number(c.get(k)) || 0;   // never two at the same instant, so nobody misses one
+  if (was) return { ok: true, at: was, f: rpChatKey_(mine), t: to === 'all' ? 'all' : to, x: x };   // it went the first time but the answer got lost, so they've pressed Send again
   rpTab_(RP_CHAT, RP_CHAT_HEAD).appendRow([new Date(at), mine, toE, rpText_(x)]); SpreadsheetApp.flush();
-  try { c.put('rp:chat:last', String(at), 21600); } catch (e) {}
+  try { c.put('rp:chat:last', String(at), 21600); c.put(k, String(at), 100); } catch (e) {}
   rpChatBuzz_(me, mine, toE, x);
   return { ok: true, at: at, f: rpChatKey_(mine), t: to === 'all' ? 'all' : to, x: x };
 }
